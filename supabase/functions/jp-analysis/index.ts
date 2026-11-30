@@ -1,0 +1,107 @@
+// v0.1.0: private operator dashboard. No official list requests from server.
+const ORIGIN="https://guoer11.github.io", HASH="eeeeb292dc22c454247e7ba3c4f636134eb213d4512c0b37ddf65cff06aa9a59";
+const EXPIRES=Date.parse("2026-12-02T23:59:59+08:00"), EVENT=1115633;
+const cors={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Headers":"content-type,x-test-token,authorization","Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin","Cache-Control":"no-store"};
+const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:cors});
+const codeOK=(v:unknown)=>typeof v==="string"&&/^[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2}$/.test(v);
+const url=Deno.env.get("SUPABASE_URL")!, key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+async function db(path:string,body?:unknown,prefer?:string){
+ const r=await fetch(url+"/rest/v1/"+path,{method:body===undefined?"GET":"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json",...(prefer?{Prefer:prefer}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(15000)});
+ if(!r.ok){await r.body?.cancel();throw Error("Database HTTP "+r.status);}
+ const t=await r.text();return t?JSON.parse(t):null;
+}
+function parse(html:string,code:string){
+ const inputs=new Map<string,string>();
+ for(const m of html.matchAll(/<input\b[^>]*>/gi)){
+  const attrs=new Map<string,string>();
+  for(const x of m[0].matchAll(/([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g))attrs.set(x[1].toLowerCase(),x[2]??x[3]);
+  if(attrs.has("id"))inputs.set(attrs.get("id")!,attrs.get("value")??"");
+ }
+ if(inputs.get("copyDeckID")!==code)throw Error("deck code mismatch");
+ const lookup=(name:string)=>new Map([...html.matchAll(new RegExp("PCGDECK\\."+name+"\\[(\\d+)\\]\\s*=\\s*'([^']*)'","g"))].map(x=>[x[1],x[2]]));
+ const names=lookup("searchItemNameAlt"),full=lookup("searchItemName"),images=lookup("searchItemCardPict"),cards=[];
+ for(const category of ["pke","gds","tool","tech","sup","sta","ene","ajs"]){
+  if(!inputs.has("deck_"+category))throw Error("missing card category");
+  for(const item of inputs.get("deck_"+category)!.split("-").filter(Boolean)){
+   const m=/^(\d+)_(\d+)_\d+$/.exec(item);if(!m)throw Error("invalid card format");
+   const card_id=m[1],count=Number(m[2]),name_jp=names.get(card_id),image=images.get(card_id);
+   if(count<1||count>60||!name_jp||!full.get(card_id)||!image?.startsWith("/assets/images/card_images/"))throw Error("invalid card");
+   cards.push({card_id,count,name_jp,full_name:full.get(card_id),category,image_url:"https://www.pokemon-card.com"+image});
+  }
+ }
+ if(cards.reduce((s,c)=>s+c.count,0)!==60)throw Error("not 60 cards");
+ return cards;
+}
+
+const validId=(x:unknown)=>typeof x==="number"&&Number.isSafeInteger(x)&&x>0;
+async function patch(id:number,data:unknown){
+ const res=await fetch(url+"/rest/v1/jp_events?event_id=eq."+id,{method:"PATCH",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(data),signal:AbortSignal.timeout(15000)});
+ if(!res.ok)throw Error("Status update HTTP "+res.status);
+}
+async function getEvent(id:number){
+ const events=await db("jp_events?event_id=eq."+id+"&select=*");
+ if(!events.length)throw Error("Event not registered");
+ const results=await db("jp_results?event_id=eq."+id+"&select=result_no,rank,points,deck_code&order=result_no");
+ const codes=[...new Set<string>(results.map((x:any)=>x.deck_code).filter(codeOK))];
+ const decks=codes.length?await db("jp_decks?deck_code=in.("+codes.join(",")+")&select=deck_code,cards,total_cards,updated_at"): [];
+ const complete=new Set(decks.map((x:any)=>x.deck_code));
+ return {event:events[0],results,decks,missing:codes.filter(x=>!complete.has(x)),unpublished:results.filter((x:any)=>!x.deck_code).length};
+}
+async function authenticate(req:Request){
+ const bearer=req.headers.get("authorization");
+ if(bearer?.startsWith("Bearer ")){
+  const res=await fetch(url+"/auth/v1/user",{headers:{apikey:key,Authorization:bearer},signal:AbortSignal.timeout(10000)});
+  if(res.ok){const user=await res.json();if(user.app_metadata?.jp_analysis_admin===true)return "admin";}
+  return null;
+ }
+ const token=req.headers.get("x-test-token")??"";
+ if(!token||token.length>128||Date.now()>EXPIRES)return null;
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token)))).map(x=>x.toString(16).padStart(2,"0")).join("");
+ return hash===HASH?"sample":null;
+}
+Deno.serve(async(req)=>{
+ const origin=req.headers.get("origin");
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
+ if(req.method!=="POST"||(origin&&origin!==ORIGIN))return reply({error:"Forbidden"},403);
+ try{
+  const role=await authenticate(req);if(!role)return reply({error:"需要管理者登入或有效測試授權碼"},401);
+  const text=await req.text();if(text.length>50000)return reply({error:"Payload too large"},413);
+  const p=JSON.parse(text);
+  if(p.action==="events"){
+   const offset=p.offset??0;if(!Number.isInteger(offset)||offset<0||offset>10000)return reply({error:"Invalid offset"},400);
+   return reply({role,events:await db("jp_events?select=*&order=event_date.desc,event_id.desc&limit=100&offset="+offset+(role==="sample"?"&event_id=eq."+EVENT:""))});
+  }
+  const id=p.event_id;if(!validId(id)||(role==="sample"&&id!==EVENT))return reply({error:"Not authorized for event"},403);
+  if(p.action==="event")return reply(await getEvent(id));
+  if(p.action==="save"){
+   if(role!=="admin")return reply({error:"新增或更新賽事需正式管理者權限"},403);
+   const e=p.event,rows=p.results;
+   if(!e||e.event_id!==id||!/^\d{4}-\d{2}-\d{2}$/.test(e.event_date)||![1,2].includes(e.event_type)||!Array.isArray(rows)||rows.length<1||rows.length>64||p.source_count!==rows.length||rows.some((x:any)=>!Number.isInteger(x.rank)||x.rank<1||x.rank>100000||(x.points!==null&&(!Number.isInteger(x.points)||x.points<0))||(x.deck_code!==null&&!codeOK(x.deck_code))))return reply({error:"Invalid complete snapshot; maximum 64 rankings"},400);
+   for(const k of ["title","division","prefecture","shop_name"])if(typeof e[k]!=="string"||e[k].length>300)return reply({error:"Invalid event metadata"},400);
+   if(e.capacity!==null&&(!Number.isInteger(e.capacity)||e.capacity<1||e.capacity>100000))return reply({error:"Invalid capacity"},400);
+   await db("rpc/jp_save_event_v010",{p_event:e,p_results:rows});
+   const data=await getEvent(id);return reply({missing:data.missing,results:data.results.length,unpublished:data.unpublished});
+  }
+  if(p.action==="deck"){
+   const code=p.deck_code;if(!codeOK(code))return reply({error:"Invalid code"},400);
+   const allowed=await db("jp_results?event_id=eq."+id+"&deck_code=eq."+code+"&select=deck_code&limit=1");
+   if(!allowed.length)return reply({error:"Code not registered"},403);
+   const existing=await db("jp_decks?deck_code=eq."+code+"&select=total_cards");
+   if(existing.length)return reply({deck_code:code,total_cards:60,cached:true});
+   try{
+    const resp=await fetch("https://www.pokemon-card.com/deck/confirm.html/deckID/"+code,{redirect:"error",signal:AbortSignal.timeout(20000)});
+    if(!resp.ok){await resp.body?.cancel();throw Error("Official deck HTTP "+resp.status);}
+    const html=await resp.text();if(html.length>5000000)throw Error("oversized deck page");
+    const cards=parse(html,code);
+    await db("jp_decks",{deck_code:code,cards,total_cards:60,source_kind:"live",updated_at:new Date().toISOString()},"resolution=ignore-duplicates,return=minimal");
+    return reply({deck_code:code,total_cards:60,card_ids:cards.length,cached:false});
+   }catch(e){await patch(id,{sync_state:"partial",sync_error:String(e).slice(0,300)});throw e;}
+  }
+  if(p.action==="finish"){
+   const data=await getEvent(id);const state=data.missing.length?"partial":"complete";
+   await patch(id,{sync_state:state,sync_error:data.missing.length?"仍有公開牌組待補":null,last_sync_at:new Date().toISOString()});
+   return reply({state,results:data.results.length,complete:data.decks.length,missing:data.missing.length,unpublished:data.unpublished});
+  }
+  return reply({error:"Unknown action"},400);
+ }catch(e){return reply({error:e instanceof Error?e.message:"Unknown error"},500);}
+});
