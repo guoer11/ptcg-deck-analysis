@@ -1,36 +1,63 @@
-<!doctype html>
-<html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>日本牌組分析｜v0.0.1 連線測試</title><style>
-*{box-sizing:border-box}body{font:16px/1.65 system-ui,sans-serif;background:#f3f6fa;color:#15263b;margin:0}main{max-width:740px;margin:40px auto;padding:24px}section{background:#fff;border:1px solid #dbe2ea;border-radius:14px;padding:24px;margin-bottom:16px}h1{font-size:24px;margin:0 0 8px}h2{font-size:18px;margin:0 0 12px}button{font:inherit;cursor:pointer;padding:10px 18px;border:0;border-radius:8px;background:#154f9d;color:#fff}button:disabled{opacity:.5;cursor:default}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f8;padding:14px;border-radius:8px;font-size:14px;min-height:60px}.note{color:#536579;font-size:14px}
-</style></head><body><main><section><h1>日本牌組分析 · v0.0.1</h1><p>瀏覽器跨來源連線測試</p><p class="note">只測試兩個公開網址，各一次；不登入、不帶 Cookie、不使用特殊識別碼、不保存或上傳牌組及玩家資料。若遇拒絕存取，不重試。</p><p id="origin"></p><button id="run">開始連線測試</button></section><section><h2>官方賽事列表</h2><pre id="list">尚未測試</pre><h2>官方賽事排名</h2><pre id="results">尚未測試</pre><button id="copy" disabled>複製測試結果</button><p id="msg" role="status"></p></section></main><script>
+<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>日本牌組分析 v0.0.1</title><style>*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#15263b;font:16px/1.6 system-ui,sans-serif}main{max-width:850px;margin:auto;padding:24px}section{background:white;border:1px solid #dbe2ea;border-radius:14px;padding:20px;margin:14px 0}h1{font-size:25px}h2{font-size:18px}button,input{font:inherit;padding:10px 14px;border-radius:8px}button{border:0;background:#154f9d;color:white;cursor:pointer;margin:4px}button:disabled{opacity:.5}input{border:1px solid #b5c0ce;width:100%;max-width:380px}pre{background:#f4f6f8;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;border-radius:8px}.note{font-size:14px;color:#526477}progress{width:100%}</style></head><body><main><h1>日本牌組分析 · v0.0.1</h1><section><h2>第 1～4 項｜B＋C 串接測試</h2><p>限量測試：賽事列表兩頁、東京町田賽事 16 筆排名、最多 16 副完整卡表。不保存玩家姓名或 ID，不啟用排程。</p><button id="read">測試分頁與排名（不寫入）</button><div><label for="token">短效測試授權碼</label><br><input id="token" type="password" autocomplete="off" placeholder="貼上測試授權碼"></div><button id="run">完整串接測試（寫入樣本）</button><button id="status">查詢資料庫進度</button><p class="note">未授權不會寫入；若官網拒絕或格式異常即停止。授權碼僅存在目前頁面記憶體。</p><progress id="progress" max="16" value="0"></progress><pre id="log" role="status">尚未測試</pre><button id="copy">複製結果</button></section></main><script>
 "use strict";
-const el=id=>document.getElementById(id);
-el("origin").textContent="目前網頁來源："+location.origin;
-const targets=[
-["list","https://players.pokemon-card.com/event_search?offset=0&order=4&result_resist=1&event_type%5B%5D=3%3A1&event_type%5B%5D=3%3A2&event_type%5B%5D=3%3A7"],
-["results","https://players.pokemon-card.com/event_result_detail_search?event_holding_id=1115633&offset=0&per_page=16"]
-];
-let report=[];
-async function probe([id,url]){
- const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),15000), start=performance.now();
- const out={測試:id};
- el(id).textContent="測試中…";
- try{
-  const r=await fetch(url,{method:"GET",mode:"cors",credentials:"omit",redirect:"error",signal:controller.signal});
-  out.HTTP=r.status;out.內容類型=r.headers.get("content-type");
-  if(r.ok){
-   const v=await r.json();
-   out.API代碼=v.code;out.總筆數=id==="list"?v.eventCount:v.count;
-   out.回傳筆數=Array.isArray(id==="list"?v.event:v.results)?(id==="list"?v.event:v.results).length:null;
-   if(id==="results"&&Array.isArray(v.results))out.牌組代碼數=v.results.filter(x=>x.deck_id).length;
-   out.結果=v.code===200&&out.回傳筆數!==null?"成功":"資料格式不符";
-  }else{out.結果="HTTP 拒絕或錯誤";await r.body?.cancel();}
- }catch(e){out.結果="無法讀取";out.錯誤=e.name+": "+e.message;out.說明="可能是 CORS、網路、重新導向或網站拒絕；瀏覽器可能隱藏 HTTP 狀態。";}
- finally{clearTimeout(timer);out.耗時毫秒=Math.round(performance.now()-start);report.push(out);el(id).textContent=JSON.stringify(out,null,2);}
+const $=x=>document.getElementById(x), API="https://players.pokemon-card.com/", EDGE="https://gizxguchmaatxaopfnxo.supabase.co/functions/v1/jp-sample-import",ID=1115633, pause=()=>new Promise(r=>setTimeout(r,900));
+const line=x=>{$("log").textContent+="\n"+x;};
+const codeOK=x=>typeof x==="string"&&/^[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2}$/.test(x);
+async function api(path,params){
+ const q=new URLSearchParams(params),r=await fetch(API+path+"?"+q,{credentials:"omit",mode:"cors",redirect:"error",signal:AbortSignal.timeout(15000)});
+ if(!r.ok)throw Error("官方 HTTP "+r.status);
+ const v=await r.json();if(v.code!==200)throw Error("官方 API "+v.code);return v;
 }
-el("run").addEventListener("click",async()=>{
- el("run").disabled=true;report=[];el("msg").textContent="";
- await probe(targets[0]);await probe(targets[1]);
- el("copy").disabled=false;el("msg").textContent="測試完成，請將結果貼回對話。";
-});
-el("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(JSON.stringify({origin:location.origin,report},null,2));el("msg").textContent="已複製";}catch{el("msg").textContent="無法使用剪貼簿，請直接選取上方結果複製。";}});
+async function edge(action,data={}){
+ const token=$("token").value.trim();if(!token)throw Error("請輸入測試授權碼");
+ const r=await fetch(EDGE,{method:"POST",headers:{"Content-Type":"application/json","x-test-token":token},body:JSON.stringify({action,...data}),signal:AbortSignal.timeout(45000)});
+ const v=await r.json();if(!r.ok)throw Error("Supabase "+r.status+"："+(v.error||v.message||"失敗"));return v;
+}
+async function list(offset){
+ return api("event_search",[["offset",String(offset)],["order","4"],["result_resist","1"],["event_type[]","3:1"],["event_type[]","3:2"]]);
+}
+async function ranking(id,offset,per_page){
+ return api("event_result_detail_search",{event_holding_id:String(id),offset:String(offset),per_page:String(per_page)});
+}
+async function collect(){
+ const a=await list(0);if(!Array.isArray(a.event)||!a.event.length)throw Error("列表格式錯誤");
+ await pause();const b=await list(a.event.length);
+ if(!Array.isArray(b.event)||!b.event.length)throw Error("第二頁空白，需檢查 offset");
+ const ids=[...a.event,...b.event].map(x=>x.event_holding_id);
+ if(ids.some(x=>!Number.isSafeInteger(x))||new Set(ids).size!==ids.length)throw Error("列表分頁重複或 ID 格式異常");
+ line("1｜列表兩頁："+a.event.length+" + "+b.event.length+" 筆；不重複 "+ids.length+" 筆；官方總數 "+a.eventCount);
+ await pause();const p=await ranking(ID,0,8);await pause();const q=await ranking(ID,8,8);
+ if(p.count!==16||q.count!==16||!Array.isArray(p.results)||!Array.isArray(q.results)||p.results.length!==8||q.results.length!==8)throw Error("樣本排名筆數異常");
+ const all=[...p.results,...q.results];
+ if(new Set(all.map(x=>x.player_id)).size!==16||all.some(x=>!x.player_id||!codeOK(x.deck_id)))throw Error("排名分頁重複或牌組代碼不完整");
+ const m=p.event;
+ const event={event_id:ID,event_date:m.eventDate.date.slice(0,10),event_type:m.eventTypeId,title:m.event_title,division:m.league,prefecture:m.prefecture_name,capacity:m.capacity,shop_name:m.shopName};
+ const results=all.map(x=>({rank:x.rank,points:x.point,deck_code:x.deck_id}));
+ line("2｜樣本排名兩頁："+results.length+" 筆；牌組代碼 "+results.length+" 組；"+event.event_date+" "+event.shop_name);
+ const other=[...a.event,...b.event].find(x=>x.event_type===2&&x.event_holding_id!==ID);
+ if(other){await pause();const t=await ranking(other.event_holding_id,0,8);if(!Array.isArray(t.results))throw Error("第二場排名格式異常");line("2｜第二場唯讀測試：ID "+other.event_holding_id+"，回傳 "+t.results.length+" 筆");}
+ return {event,results};
+}
+function show(s){line("資料庫："+JSON.stringify(s));$("progress").value=s.complete||0;}
+async function run(mode){
+ for(const id of ["read","run","status"])$(id).disabled=true;
+ $("log").textContent="開始："+new Date().toLocaleString("zh-TW");$("progress").value=0;
+ try{
+  if(mode==="status"){show(await edge("status"));return;}
+  if(mode==="write")show(await edge("status"));
+  const payload=await collect();
+  if(mode==="read"){line("唯讀測試完成；未寫入。");return;}
+  show(await edge("save",payload));line("3｜資料庫賽事及排名寫入完成");
+  const codes=[...new Set(payload.results.map(x=>x.deck_code))];
+  for(const [i,code] of codes.entries()){
+   await pause();const d=await edge("deck",{deck_code:code});$("progress").value=i+1;
+   line("4｜"+(i+1)+"/"+codes.length+" "+code+"：60 張"+(d.cached?"（已有資料）":"（新增）"));
+  }
+  const s=await edge("status");show(s);
+  if(s.results!==16||s.complete!==codes.length||s.total_cards!==codes.length*60)throw Error("最終筆數不一致");
+  line("完整串接測試成功。");
+ }catch(e){line("停止："+e.message+"；不自動重試。已成功寫入的樣本保留，可查進度。");}
+ finally{for(const id of ["read","run","status"])$(id).disabled=false;}
+}
+$("read").onclick=()=>run("read");$("run").onclick=()=>run("write");$("status").onclick=()=>run("status");$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("log").textContent);}catch{line("請手動複製結果");}};
 </script></body></html>

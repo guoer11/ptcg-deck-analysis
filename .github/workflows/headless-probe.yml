@@ -1,8 +1,5 @@
 name: JP headless one-shot diagnostic
 on:
-  push:
-    branches: [main]
-    paths: ['scripts/headless-probe.cjs','.github/workflows/headless-probe.yml']
   workflow_dispatch:
 permissions:
   contents: read
