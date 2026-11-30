@@ -84,15 +84,32 @@ Deno.serve(async(req)=>{
   const raw=await req.text();if(raw.length>50000)return reply({error:"Payload too large"},413);const p=JSON.parse(raw);
   if(p.action==="lookup"){
    if(!Array.isArray(p.ids)||p.ids.length>500||p.ids.some((x:any)=>!idOK(x)))return reply({error:"Invalid ids"},400);
-   const ids=[...new Set<string>(p.ids)];const exact=ids.length?await db("card_name_mapping?jp_card_id=in.("+ids.join(",")+")&select=jp_card_id,jp_name,zh_name,tw_image_url"):[];return reply({exact});
+   const ids=[...new Set<string>(p.ids)];const exact=ids.length?await db("card_name_mapping?jp_card_id=in.("+ids.join(",")+")&select=jp_card_id,jp_name,zh_name,tw_image_url"):[];const names=p.names??[];
+   if(!Array.isArray(names)||names.length>200||names.some((x:any)=>typeof x!=="string"||!x||x.length>200))return reply({error:"Invalid names"},400);
+   const filter=encodeURIComponent("in.("+names.map((x:string)=>'"'+x.replaceAll("\\","\\\\").replaceAll('"','\\"')+'"').join(",")+")");
+   const officialNames=names.length?await db("card_name_by_name?jp_name="+filter+"&select=jp_name,zh_name"):[];
+   const manual=names.length?await db("card_name_overrides?jp_name="+filter+"&select=jp_name,zh_name"):[];
+   return reply({exact,officialNames,manual});
   }
   if(role!=="admin")return reply({error:"卡牌庫管理僅限管理者"},403);
+  if(p.action==="manual"){
+   const jp=typeof p.jp_name==="string"?p.jp_name.trim():"",zh=typeof p.zh_name==="string"?p.zh_name.trim():"";
+   if(!jp||jp.length>200||zh.length>200)return reply({error:"Invalid name"},400);
+   if(!zh){
+    const q=new URLSearchParams({jp_name:"eq."+jp});
+    const res=await fetch(url+"/rest/v1/card_name_overrides?"+q,{method:"DELETE",headers:{apikey:key,Authorization:"Bearer "+key},signal:AbortSignal.timeout(15000)});
+    if(!res.ok)throw Error("Delete HTTP "+res.status);
+   }else await db("card_name_overrides",{jp_name:jp,zh_name:zh,updated_at:new Date().toISOString()},"resolution=merge-duplicates,return=minimal");
+   return reply({saved:true});
+  }
   if(p.action==="status")return reply({jp:await count("jp_card_catalog"),tw:await count("tw_card_catalog"),matched:await count("card_name_mapping"),sync:await db("card_catalog_sync?select=*&order=last_sync_at.desc.nullslast&limit=100")});
   if(p.action==="list"){
    const {region,scope}=regionScope(p),page=p.page;
    if(!Number.isInteger(page)||page<1||page>1500)return reply({error:"Invalid page"},400);
    const result=await list(region,scope,page);if(!Number.isInteger(result.last)||result.last<page||result.ids.length<1||result.ids.length>100)throw Error("官方分頁格式異常");
-   return reply(result);
+   const present=await db(table(region)+"?card_id=in.("+result.ids.join(",")+")&select=card_id");
+   const known=new Set(present.map((x:any)=>x.card_id));
+   return reply({...result,missing:result.ids.filter(id=>!known.has(id))});
   }
   if(p.action==="card"){
    const {region}=regionScope(p),id=p.id;
