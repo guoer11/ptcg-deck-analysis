@@ -19,3 +19,7 @@ Deck thumbnails default on, full deck preview and lazy-loaded official individua
 
 ## v0.4.0 official regional card catalogs
 Private admin manual import, Japan standard search and Taiwan standard or expansion code pages. Bounded pages, saved cards skipped, completed-page checkpoints; no background job. Matching is an invoker view requiring exact series and collector number, artist and HP agreement, unique candidate; exact matched Taiwan images in zh mode. Unmatched use existing names or original Japanese. Initial verified MC Beldum pair only. Full catalog import, remaining parser variants and other set aliases require validation and permission.
+
+
+## v1.0.0 navigation and authentication transition
+Responsive sidebar, separate Japan events, Taiwan links, current-event analytics, event update, catalog and account pages. Google PKCE frontend prepared, existing admin email login retained until provider configuration and account linking verified. No change to Taiwan repository, database access rules or data. Google callback: https://gizxguchmaatxaopfnxo.supabase.co/auth/v1/callback; app redirect https://guoer11.github.io/ptcg-deck-analysis/.
