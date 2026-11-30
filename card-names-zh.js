@@ -171,5 +171,25 @@ const CARD_NAMES_ZH = Object.freeze({
   "基本炎エネルギー": {
     "zh": "基本火能量",
     "source": "https://asia.pokemon-card.com/tw/deck-build/recipe/UysWAW-amFCHF-qQkXkW/"
+  },
+  "ジャンボアイス": {
+    "zh": "超大冰淇淋",
+    "source": "https://asia.pokemon-card.com/tw/card-search/detail/14391/"
+  },
+  "ロケット団のラムダ": {
+    "zh": "火箭隊的拉姆達",
+    "source": "https://asia.pokemon-card.com/tw/card-search/detail/12927/"
+  },
+  "スグリ": {
+    "zh": "烏栗",
+    "source": "https://asia.pokemon-card.com/tw/card-search/detail/10574/"
+  },
+  "ジャミングタワー": {
+    "zh": "阻礙之塔",
+    "source": "https://asia.pokemon-card.com/tw/card-search/detail/12937/"
+  },
+  "グラビティーマウンテン": {
+    "zh": "引力山岳",
+    "source": "https://asia.pokemon-card.com/tw/card-search/detail/11491/"
   }
 });
