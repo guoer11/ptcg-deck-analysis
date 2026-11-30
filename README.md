@@ -7,3 +7,7 @@
 - Sample preview uses the existing expiring test token; permanent admin requires Supabase Auth user with server-controlled app_metadata.jp_analysis_admin = true.
 - Selected-event import is capped at 64 rankings, explicit permission confirmation, no automatic schedule. Source listing and results are read in browser; deck completion in Edge Function. No player IDs or names stored.
 - Existing event/deck data kept. Official thumbnails are opt-in and linked directly; statistics are among complete published ranked decks only.
+
+
+## v0.2.0 card-name localization
+`card-names-zh.js` contains an initial manually matched dictionary with official Taiwan source URLs. Exact Japanese names remain canonical. Unmatched names display original Japanese with a pending marker; no guessed translations. The language selector and search apply to deck details and statistics. This is not a full or automatically refreshed card catalog.

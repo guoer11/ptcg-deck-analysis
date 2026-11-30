@@ -1,6 +1,15 @@
 "use strict";
 const $=id=>document.getElementById(id), BASE="https://gizxguchmaatxaopfnxo.supabase.co", EDGE=BASE+"/functions/v1/jp-analysis", PUB="sb_publishable_BVZrbkLuwSc4Lt75QQ3syA_2fTzqc4K", API="https://players.pokemon-card.com/", pause=()=>new Promise(r=>setTimeout(r,1000));
 let credential=null,role="",events=[],current=null,candidates=[],busy=false,showThumbs=false,hasMore=false;
+let cardLang="zh";try{const saved=localStorage.getItem("jp-analysis-card-lang");if(["zh","jp","both"].includes(saved))cardLang=saved;}catch{}
+$("cardLang").value=cardLang;
+const entry=jp=>Object.hasOwn(CARD_NAMES_ZH,jp)?CARD_NAMES_ZH[jp]:null;
+const nameOf=jp=>cardLang==="jp"?jp:entry(jp)?.zh?(cardLang==="both"?entry(jp).zh+" / "+jp:entry(jp).zh):jp+"（待對照）";
+const matchesName=(jp,q)=>jp.toLowerCase().includes(q)||(entry(jp)?.zh||"").toLowerCase().includes(q);
+const uniqueNames=()=>[...new Set((current?.decks||[]).flatMap(d=>d.cards.map(c=>c.name_jp)))].sort((a,b)=>a.localeCompare(b,"ja"));
+function coverage(){const all=uniqueNames(),missing=all.filter(x=>!entry(x));$("nameCoverage").textContent="繁中名稱對照："+(all.length-missing.length)+" / "+all.length+" 種；待對照 "+missing.length+" 種";$("copyMissing").disabled=!missing.length;}
+$("copyMissing").onclick=async()=>{try{await navigator.clipboard.writeText(uniqueNames().filter(x=>!entry(x)).join("\n"));log("已複製待對照卡名");}catch{log("無法複製，請手動查看待對照卡名");}};
+$("cardLang").onchange=()=>{cardLang=$("cardLang").value;try{localStorage.setItem("jp-analysis-card-lang",cardLang);}catch{}if(current){renderDecks();renderStats();}};
 const codeOK=x=>typeof x==="string"&&/^[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2}$/.test(x);
 const elem=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const btn=(label,fn)=>{const b=elem("button",label);b.onclick=fn;return b;};
@@ -35,11 +44,11 @@ function renderDetail(){
  $("detail").hidden=false;$("eventTitle").textContent=e.title;$("eventMeta").textContent=[e.event_date,e.prefecture,e.shop_name,e.division].filter(Boolean).join(" ｜ ");
  $("rankN").textContent=results.length;$("deckN").textContent=decks.length;$("pendingN").textContent=missing.length;
  $("syncState").textContent=stateLabel(e.sync_state)+"｜最後同步 "+time(e.last_sync_at)+"｜未公開牌組 "+unpublished+(e.sync_error?"｜"+e.sync_error:"");
- $("syncState").className=missing.length?"warn":"ok";renderDecks();renderStats();
+ $("syncState").className=missing.length?"warn":"ok";coverage();renderDecks();renderStats();
 }
 function renderDecks(){
  if(!current)return;const root=$("decks"),q=$("deckSearch").value.trim().toLowerCase(),map=new Map(current.decks.map(x=>[x.deck_code,x]));root.replaceChildren();
- for(const r of current.results){const d=map.get(r.deck_code);if(q&&!String(r.deck_code||"").toLowerCase().includes(q)&&!d?.cards.some(c=>c.name_jp.toLowerCase().includes(q)))continue;
+ for(const r of current.results){const d=map.get(r.deck_code);if(q&&!String(r.deck_code||"").toLowerCase().includes(q)&&!d?.cards.some(c=>matchesName(c.name_jp,q)))continue;
  const a=elem("article",undefined,"deck");a.append(elem("h3","第 "+r.rank+" 名"));
  if(!r.deck_code){a.append(elem("p","官方未公開牌組","muted"));root.append(a);continue;}
  if(showThumbs&&codeOK(r.deck_code)){const img=elem("img",undefined,"thumb");img.loading="lazy";img.alt="官方牌組縮圖";img.referrerPolicy="no-referrer";img.src="https://www.pokemon-card.com/deck/deckView.php/deckID/"+r.deck_code+".png";img.onerror=()=>{img.replaceWith(elem("p","官方縮圖暫時無法顯示","muted"));};img.onclick=()=>openDeck(r,d);a.append(img);}
@@ -49,13 +58,13 @@ function renderDecks(){
  if(codeOK(r.deck_code)){const link=elem("a","官方卡表");link.href="https://www.pokemon-card.com/deck/confirm.html/deckID/"+r.deck_code;link.target="_blank";link.rel="noopener noreferrer";row.append(link);}a.append(row);root.append(a);
  }
 }
-function openDeck(r,d){if(!d)return;$("modalTitle").textContent="第 "+r.rank+" 名｜"+r.deck_code;$("modalCount").textContent="共 "+d.total_cards+" 張（依原卡牌版本列出）";const root=$("cardList");root.replaceChildren();for(const c of d.cards){const a=elem("div",undefined,"cardline");a.append(elem("strong",c.count+" × "+c.name_jp));root.append(a);}$("modal").showModal();}
+function openDeck(r,d){if(!d)return;$("modalTitle").textContent="第 "+r.rank+" 名｜"+r.deck_code;$("modalCount").textContent="共 "+d.total_cards+" 張（依原卡牌版本列出）";const root=$("cardList");root.replaceChildren();for(const c of d.cards){const a=elem("div",undefined,"cardline");a.append(elem("strong",c.count+" × "+nameOf(c.name_jp)));root.append(a);}$("modal").showModal();}
 $("close").onclick=()=>$("modal").close();$("thumbs").onclick=()=>{showThumbs=!showThumbs;$("thumbs").textContent=showThumbs?"隱藏官方縮圖":"載入官方縮圖";renderDecks();};$("deckSearch").oninput=renderDecks;
 function renderStats(){
  if(!current)return;const map=new Map(current.decks.map(d=>[d.deck_code,d])),stats=new Map();let n=0;
  for(const r of current.results){const d=map.get(r.deck_code);if(!d)continue;n++;const per=new Map();for(const c of d.cards){const k=c.category+"\0"+c.name_jp;const v=per.get(k)||{name:c.name_jp,category:c.category,total:0};v.total+=c.count;per.set(k,v);}for(const [k,v] of per){const s=stats.get(k)||{...v,total:0,used:0};s.total+=v.total;s.used++;stats.set(k,s);}}
  $("statsNote").textContent="以本場 "+n+" 副已公開且完整的排名牌組為分母；同名同類卡合併不同版本。使用率不是全場勝率；平均投入以有使用該卡的牌組計算。";
- const q=$("cardSearch").value.toLowerCase(),cat=$("category").value,root=$("statsRows");root.replaceChildren();for(const s of [...stats.values()].sort((a,b)=>b.used-a.used||b.total-a.total||a.name.localeCompare(b.name,"ja")).filter(s=>(!cat||s.category===cat)&&s.name.toLowerCase().includes(q))){const tr=elem("tr");[s.name,s.used,(s.used/n*100).toFixed(1)+"%",s.total,(s.total/s.used).toFixed(2)].forEach(x=>tr.append(elem("td",x)));root.append(tr);}
+ const q=$("cardSearch").value.toLowerCase(),cat=$("category").value,root=$("statsRows");root.replaceChildren();for(const s of [...stats.values()].sort((a,b)=>b.used-a.used||b.total-a.total||a.name.localeCompare(b.name,"ja")).filter(s=>(!cat||s.category===cat)&&matchesName(s.name,q))){const tr=elem("tr");[nameOf(s.name),s.used,(s.used/n*100).toFixed(1)+"%",s.total,(s.total/s.used).toFixed(2)].forEach(x=>tr.append(elem("td",x)));root.append(tr);}
 }
 $("cardSearch").oninput=renderStats;$("category").onchange=renderStats;
 function tab(stats){$("deckPane").hidden=stats;$("statsPane").hidden=!stats;$("tabDeck").classList.toggle("active",!stats);$("tabStats").classList.toggle("active",stats);}
