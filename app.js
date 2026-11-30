@@ -2,14 +2,16 @@
 const $=id=>document.getElementById(id), BASE="https://gizxguchmaatxaopfnxo.supabase.co", EDGE=BASE+"/functions/v1/jp-analysis", PUB="sb_publishable_BVZrbkLuwSc4Lt75QQ3syA_2fTzqc4K", API="https://players.pokemon-card.com/", pause=()=>new Promise(r=>setTimeout(r,1000));
 let credential=null,role="",events=[],current=null,candidates=[],busy=false,showThumbs=false,hasMore=false;
 let cardLang="zh";try{const saved=localStorage.getItem("jp-analysis-card-lang");if(["zh","jp","both"].includes(saved))cardLang=saved;}catch{}
-$("cardLang").value=cardLang;
+let activeDeck=null;
+function syncLangButtons(){document.querySelectorAll("button[data-lang]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.lang===cardLang)));}
+syncLangButtons();
 const entry=jp=>Object.hasOwn(CARD_NAMES_ZH,jp)?CARD_NAMES_ZH[jp]:null;
 const nameOf=jp=>cardLang==="jp"?jp:entry(jp)?.zh?(cardLang==="both"?entry(jp).zh+" / "+jp:entry(jp).zh):jp+"（待對照）";
 const matchesName=(jp,q)=>jp.toLowerCase().includes(q)||(entry(jp)?.zh||"").toLowerCase().includes(q);
 const uniqueNames=()=>[...new Set((current?.decks||[]).flatMap(d=>d.cards.map(c=>c.name_jp)))].sort((a,b)=>a.localeCompare(b,"ja"));
 function coverage(){const all=uniqueNames(),missing=all.filter(x=>!entry(x));$("nameCoverage").textContent="繁中名稱對照："+(all.length-missing.length)+" / "+all.length+" 種；待對照 "+missing.length+" 種";$("copyMissing").disabled=!missing.length;}
 $("copyMissing").onclick=async()=>{try{await navigator.clipboard.writeText(uniqueNames().filter(x=>!entry(x)).join("\n"));log("已複製待對照卡名");}catch{log("無法複製，請手動查看待對照卡名");}};
-$("cardLang").onchange=()=>{cardLang=$("cardLang").value;try{localStorage.setItem("jp-analysis-card-lang",cardLang);}catch{}if(current){renderDecks();renderStats();}};
+document.querySelectorAll("button[data-lang]").forEach(b=>b.onclick=()=>{cardLang=b.dataset.lang;syncLangButtons();try{localStorage.setItem("jp-analysis-card-lang",cardLang);}catch{}if(current){renderDecks();renderStats();}if($("modal").open&&activeDeck)openDeck(activeDeck.r,activeDeck.d);});
 const codeOK=x=>typeof x==="string"&&/^[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2}$/.test(x);
 const elem=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const btn=(label,fn)=>{const b=elem("button",label);b.onclick=fn;return b;};
@@ -58,8 +60,8 @@ function renderDecks(){
  if(codeOK(r.deck_code)){const link=elem("a","官方卡表");link.href="https://www.pokemon-card.com/deck/confirm.html/deckID/"+r.deck_code;link.target="_blank";link.rel="noopener noreferrer";row.append(link);}a.append(row);root.append(a);
  }
 }
-function openDeck(r,d){if(!d)return;$("modalTitle").textContent="第 "+r.rank+" 名｜"+r.deck_code;$("modalCount").textContent="共 "+d.total_cards+" 張（依原卡牌版本列出）";const root=$("cardList");root.replaceChildren();for(const c of d.cards){const a=elem("div",undefined,"cardline");a.append(elem("strong",c.count+" × "+nameOf(c.name_jp)));root.append(a);}$("modal").showModal();}
-$("close").onclick=()=>$("modal").close();$("thumbs").onclick=()=>{showThumbs=!showThumbs;$("thumbs").textContent=showThumbs?"隱藏官方縮圖":"載入官方縮圖";renderDecks();};$("deckSearch").oninput=renderDecks;
+function openDeck(r,d){if(!d)return;activeDeck={r,d};$("modalTitle").textContent="第 "+r.rank+" 名｜"+r.deck_code;$("modalCount").textContent="共 "+d.total_cards+" 張（依原卡牌版本列出）";const root=$("cardList");root.replaceChildren();for(const c of d.cards){const a=elem("div",undefined,"cardline");a.append(elem("strong",c.count+" × "+nameOf(c.name_jp)));root.append(a);}if(!$("modal").open)$("modal").showModal();}
+$("close").onclick=()=>$("modal").close();$("modal").addEventListener("close",()=>{activeDeck=null;});$("thumbs").onclick=()=>{showThumbs=!showThumbs;$("thumbs").textContent=showThumbs?"隱藏官方縮圖":"載入官方縮圖";renderDecks();};$("deckSearch").oninput=renderDecks;
 function renderStats(){
  if(!current)return;const map=new Map(current.decks.map(d=>[d.deck_code,d])),stats=new Map();let n=0;
  for(const r of current.results){const d=map.get(r.deck_code);if(!d)continue;n++;const per=new Map();for(const c of d.cards){const k=c.category+"\0"+c.name_jp;const v=per.get(k)||{name:c.name_jp,category:c.category,total:0};v.total+=c.count;per.set(k,v);}for(const [k,v] of per){const s=stats.get(k)||{...v,total:0,used:0};s.total+=v.total;s.used++;stats.set(k,s);}}
