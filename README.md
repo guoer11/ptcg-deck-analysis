@@ -1,3 +1,9 @@
 # PTCG 日本牌組分析 v0.0.1
 
 初始唯讀來源測試；最近七天 City League / CL，若無賽事則驗證 1115633。完整分頁、60 張驗證、限制請求速率及筆數。僅輸出統計，不公開玩家資料或金鑰。不下載圖片。尚未接上自動資料庫寫入或排程。遇到來源拒絕或錯誤停止，不繞過限制。
+
+
+## v0.1.0 private dashboard
+- Sample preview uses the existing expiring test token; permanent admin requires Supabase Auth user with server-controlled app_metadata.jp_analysis_admin = true.
+- Selected-event import is capped at 64 rankings, explicit permission confirmation, no automatic schedule. Source listing and results are read in browser; deck completion in Edge Function. No player IDs or names stored.
+- Existing event/deck data kept. Official thumbnails are opt-in and linked directly; statistics are among complete published ranked decks only.

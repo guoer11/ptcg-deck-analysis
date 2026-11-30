@@ -1,0 +1,69 @@
+"use strict";
+const $=id=>document.getElementById(id), BASE="https://gizxguchmaatxaopfnxo.supabase.co", EDGE=BASE+"/functions/v1/jp-analysis", PUB="sb_publishable_BVZrbkLuwSc4Lt75QQ3syA_2fTzqc4K", API="https://players.pokemon-card.com/", pause=()=>new Promise(r=>setTimeout(r,1000));
+let credential=null,role="",events=[],current=null,candidates=[],busy=false,showThumbs=false,hasMore=false;
+const codeOK=x=>typeof x==="string"&&/^[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2}$/.test(x);
+const elem=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
+const btn=(label,fn)=>{const b=elem("button",label);b.onclick=fn;return b;};
+const time=x=>x?new Date(x).toLocaleString("zh-TW",{timeZone:"Asia/Taipei"}):"尚未完成";
+const log=x=>{$("log").textContent+="\n"+x;$("log").scrollTop=$("log").scrollHeight;};
+const resetLog=()=>{$("log").textContent="開始："+time(new Date());$("progress").value=0;};
+const stateLabel=x=>({complete:"完成",partial:"待補",pending:"處理中／未完成"}[x]||"未知");
+async function edge(action,payload={}){
+ if(!credential)throw Error("請先登入");
+ const headers={"Content-Type":"application/json",...credential};
+ const r=await fetch(EDGE,{method:"POST",headers,body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(45000)});
+ const v=await r.json();if(!r.ok)throw Error("HTTP "+r.status+"："+(v.error||v.message||"操作失敗"));return v;
+}
+async function guarded(fn){if(busy)return;busy=true;const ids=["reload","logout","resume","verify","scan","import","more"];ids.forEach(i=>$(i).disabled=true);try{await fn();}catch(e){log("停止："+e.message+"；不自動重試。");}finally{busy=false;ids.forEach(i=>$(i).disabled=false);}}
+async function login(auth){$("loginmsg").textContent="驗證中…";credential=auth;try{const d=await edge("events");role=d.role;events=d.events;hasMore=events.length===100;$("login").hidden=true;$("app").hidden=false;$("role").textContent=role==="admin"?"管理者":"樣本測試模式（限既有賽事）";$("adminPanel").hidden=role!=="admin";$("token").value="";$("password").value="";renderEvents();if(events.length)await loadEvent(events[0].event_id);$("loginmsg").textContent="";}catch(e){credential=null;role="";$("app").hidden=true;$("login").hidden=false;$("loginmsg").textContent=e.message;}}
+$("preview").onclick=()=>login({"x-test-token":$("token").value.trim()});
+$("sign").onclick=async()=>{try{$("loginmsg").textContent="登入中…";const r=await fetch(BASE+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});const d=await r.json();if(!r.ok||!d.access_token)throw Error("登入失敗，請確認帳密及管理者授權");await login({Authorization:"Bearer "+d.access_token});}catch(e){$("loginmsg").textContent=e.message;}};
+$("logout").onclick=()=>{credential=null;role="";events=[];current=null;candidates=[];$("eventRows").replaceChildren();$("decks").replaceChildren();$("statsRows").replaceChildren();$("cardList").replaceChildren();$("candidates").replaceChildren();$("log").textContent="尚未更新";$("detail").hidden=true;$("app").hidden=true;$("login").hidden=false;};
+function renderEvents(){
+ $("eventsN").textContent=events.length+(hasMore?"+":"");$("more").hidden=!hasMore;
+ const f=$("filter").value.toLowerCase(),t=$("filterType").value,body=$("eventRows");body.replaceChildren();
+ for(const e of events.filter(e=>(!t||String(e.event_type)===t)&&[e.event_date,e.title,e.shop_name,e.prefecture,e.division].join(" ").toLowerCase().includes(f))){
+  const tr=elem("tr");[e.event_date,[e.title,e.shop_name].filter(Boolean).join(" / "),[e.prefecture,e.division].filter(Boolean).join(" / "),stateLabel(e.sync_state)].forEach(x=>tr.append(elem("td",x)));
+  const td=elem("td");td.append(btn("查看",()=>guarded(()=>loadEvent(e.event_id))));tr.append(td);body.append(tr);
+ }
+}
+async function refresh(){const d=await edge("events");events=d.events;hasMore=events.length===100;renderEvents();if(current)await loadEvent(current.event.event_id);else if(events.length)await loadEvent(events[0].event_id);}
+$("reload").onclick=()=>guarded(refresh);$("more").onclick=()=>guarded(async()=>{const d=await edge("events",{offset:events.length});const ids=new Set(events.map(e=>e.event_id));events.push(...d.events.filter(e=>!ids.has(e.event_id)));hasMore=d.events.length===100;renderEvents();});$("filter").oninput=renderEvents;$("filterType").onchange=renderEvents;
+async function loadEvent(id){current=await edge("event",{event_id:id});renderDetail();}
+function renderDetail(){
+ const {event:e,results,decks,missing,unpublished}=current;
+ $("detail").hidden=false;$("eventTitle").textContent=e.title;$("eventMeta").textContent=[e.event_date,e.prefecture,e.shop_name,e.division].filter(Boolean).join(" ｜ ");
+ $("rankN").textContent=results.length;$("deckN").textContent=decks.length;$("pendingN").textContent=missing.length;
+ $("syncState").textContent=stateLabel(e.sync_state)+"｜最後同步 "+time(e.last_sync_at)+"｜未公開牌組 "+unpublished+(e.sync_error?"｜"+e.sync_error:"");
+ $("syncState").className=missing.length?"warn":"ok";renderDecks();renderStats();
+}
+function renderDecks(){
+ if(!current)return;const root=$("decks"),q=$("deckSearch").value.trim().toLowerCase(),map=new Map(current.decks.map(x=>[x.deck_code,x]));root.replaceChildren();
+ for(const r of current.results){const d=map.get(r.deck_code);if(q&&!String(r.deck_code||"").toLowerCase().includes(q)&&!d?.cards.some(c=>c.name_jp.toLowerCase().includes(q)))continue;
+ const a=elem("article",undefined,"deck");a.append(elem("h3","第 "+r.rank+" 名"));
+ if(!r.deck_code){a.append(elem("p","官方未公開牌組","muted"));root.append(a);continue;}
+ if(showThumbs&&codeOK(r.deck_code)){const img=elem("img",undefined,"thumb");img.loading="lazy";img.alt="官方牌組縮圖";img.referrerPolicy="no-referrer";img.src="https://www.pokemon-card.com/deck/deckView.php/deckID/"+r.deck_code+".png";img.onerror=()=>{img.replaceWith(elem("p","官方縮圖暫時無法顯示","muted"));};img.onclick=()=>openDeck(r,d);a.append(img);}
+ a.append(elem("p",r.deck_code,"code"));const row=elem("div",undefined,"row");
+ row.append(btn("複製代碼",async()=>{try{await navigator.clipboard.writeText(r.deck_code);log("已複製："+r.deck_code);}catch{log("請手動複製代碼");}}));
+ if(d)row.append(btn("完整卡表",()=>openDeck(r,d)));else row.append(elem("span","待補","warn"));
+ if(codeOK(r.deck_code)){const link=elem("a","官方卡表");link.href="https://www.pokemon-card.com/deck/confirm.html/deckID/"+r.deck_code;link.target="_blank";link.rel="noopener noreferrer";row.append(link);}a.append(row);root.append(a);
+ }
+}
+function openDeck(r,d){if(!d)return;$("modalTitle").textContent="第 "+r.rank+" 名｜"+r.deck_code;$("modalCount").textContent="共 "+d.total_cards+" 張（依原卡牌版本列出）";const root=$("cardList");root.replaceChildren();for(const c of d.cards){const a=elem("div",undefined,"cardline");a.append(elem("strong",c.count+" × "+c.name_jp),elem("div","ID "+c.card_id+" · "+c.category,"muted"));root.append(a);}$("modal").showModal();}
+$("close").onclick=()=>$("modal").close();$("thumbs").onclick=()=>{showThumbs=!showThumbs;$("thumbs").textContent=showThumbs?"隱藏官方縮圖":"載入官方縮圖";renderDecks();};$("deckSearch").oninput=renderDecks;
+function renderStats(){
+ if(!current)return;const map=new Map(current.decks.map(d=>[d.deck_code,d])),stats=new Map();let n=0;
+ for(const r of current.results){const d=map.get(r.deck_code);if(!d)continue;n++;const per=new Map();for(const c of d.cards){const k=c.category+"\0"+c.name_jp;const v=per.get(k)||{name:c.name_jp,category:c.category,total:0};v.total+=c.count;per.set(k,v);}for(const [k,v] of per){const s=stats.get(k)||{...v,total:0,used:0};s.total+=v.total;s.used++;stats.set(k,s);}}
+ $("statsNote").textContent="以本場 "+n+" 副已公開且完整的排名牌組為分母；同名同類卡合併不同版本。使用率不是全場勝率；平均投入以有使用該卡的牌組計算。";
+ const q=$("cardSearch").value.toLowerCase(),cat=$("category").value,root=$("statsRows");root.replaceChildren();for(const s of [...stats.values()].sort((a,b)=>b.used-a.used||b.total-a.total||a.name.localeCompare(b.name,"ja")).filter(s=>(!cat||s.category===cat)&&s.name.toLowerCase().includes(q))){const tr=elem("tr");[s.name,s.used,(s.used/n*100).toFixed(1)+"%",s.total,(s.total/s.used).toFixed(2)].forEach(x=>tr.append(elem("td",x)));root.append(tr);}
+}
+$("cardSearch").oninput=renderStats;$("category").onchange=renderStats;
+function tab(stats){$("deckPane").hidden=stats;$("statsPane").hidden=!stats;$("tabDeck").classList.toggle("active",!stats);$("tabStats").classList.toggle("active",stats);}
+$("tabDeck").onclick=()=>tab(false);$("tabStats").onclick=()=>tab(true);
+async function complete(id,codes){$("progress").max=Math.max(1,codes.length);$("progress").value=0;let added=0,cached=0;for(const code of codes){await pause();const d=await edge("deck",{event_id:id,deck_code:code});d.cached?cached++:added++;$("progress").value=added+cached;log(code+"：60 張"+(d.cached?"（已有，未重新下載）":"（新增）"));}const s=await edge("finish",{event_id:id});log("新增 "+added+" 副，已存在 "+cached+" 副，待補 "+s.missing+" 副，未公開牌組 "+s.unpublished+" 筆。");await refresh();await loadEvent(id);}
+$("resume").onclick=()=>guarded(async()=>{if(!current)return;resetLog();await complete(current.event.event_id,current.missing);});
+$("verify").onclick=()=>guarded(async()=>{if(!current)return;resetLog();const id=current.event.event_id,codes=[...new Set(current.results.map(x=>x.deck_code).filter(codeOK))];if(current.missing.length)throw Error("尚有待補牌組，請先補齊");await complete(id,codes);});
+async function api(path,params){const q=new URLSearchParams(params);log("官方請求："+path+"?"+q);const r=await fetch(API+path+"?"+q,{mode:"cors",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error("官方 HTTP "+r.status);const v=await r.json();if(v.code!==200)throw Error("API "+v.code);return v;}
+function requireConsent(){if(role!=="admin"||!$("consent").checked)throw Error("需正式管理者及官方資料使用確認");}
+$("scan").onclick=()=>guarded(async()=>{requireConsent();resetLog();const fetchPage=offset=>api("event_search",[["offset",String(offset)],["order","4"],["result_resist","1"],["event_type[]","3:1"],["event_type[]","3:2"]]);const a=await fetchPage(0);await pause();const b=await fetchPage(a.event.length);const seen=new Set();candidates=[...a.event,...b.event].filter(e=>Number.isSafeInteger(e.event_holding_id)&&!seen.has(e.event_holding_id)&&seen.add(e.event_holding_id));const sel=$("candidates");sel.replaceChildren();for(const e of candidates){const o=elem("option",[e.event_date_params,e.prefecture_name,e.shop_name,e.event_title].filter(Boolean).join(" ｜ ")+(events.some(x=>x.event_id===e.event_holding_id)?"（已收錄）":""));o.value=String(e.event_holding_id);sel.append(o);}log("取得 "+candidates.length+" 筆候選賽事；尚未匯入。");});
+$("import").onclick=()=>guarded(async()=>{requireConsent();resetLog();const id=Number($("candidates").value);if(!candidates.some(e=>e.event_holding_id===id))throw Error("請先查詢並選擇賽事");const v=await api("event_result_detail_search",{event_holding_id:String(id),offset:"0",per_page:"64"});if(!Number.isInteger(v.count)||v.count<1||v.count>64||!Array.isArray(v.results)||v.results.length!==v.count)throw Error("排名尚未公布、超過64筆或單頁不完整；不寫入");const ids=v.results.map(x=>x.player_id);if(ids.some(x=>!x)||new Set(ids).size!==ids.length)throw Error("排名重複或識別碼異常");const m=v.event;const e={event_id:id,event_date:m.eventDate.date.slice(0,10),event_type:m.eventTypeId,title:m.event_title,division:m.league,prefecture:m.prefecture_name??"",capacity:m.capacity??null,shop_name:m.shopName??""};const results=v.results.map(x=>({rank:x.rank,points:x.point??null,deck_code:x.deck_id||null}));if(results.some(x=>x.deck_code!==null&&!codeOK(x.deck_code)))throw Error("牌組代碼格式異常");const s=await edge("save",{event_id:id,event:e,results,source_count:v.count});log("排名寫入 "+s.results+" 筆，待補 "+s.missing.length+" 副。");await complete(id,s.missing);});
