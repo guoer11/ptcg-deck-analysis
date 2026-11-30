@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id), BASE="https://gizxguchmaatxaopfnxo.supabase.co", EDGE=BASE+"/functions/v1/jp-analysis", PUB="sb_publishable_BVZrbkLuwSc4Lt75QQ3syA_2fTzqc4K", API="https://players.pokemon-card.com/", pause=()=>new Promise(r=>setTimeout(r,1000));
-let credential=null,role="",events=[],current=null,candidates=[],busy=false,showThumbs=false,hasMore=false;
+let credential=null,role="",events=[],current=null,candidates=[],busy=false,showThumbs=true,hasMore=false;
 let cardLang="zh";try{const saved=localStorage.getItem("jp-analysis-card-lang");if(["zh","jp","both"].includes(saved))cardLang=saved;}catch{}
 let activeDeck=null;
 function syncLangButtons(){document.querySelectorAll("button[data-lang]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.lang===cardLang)));}
@@ -12,6 +12,8 @@ const uniqueNames=()=>[...new Set((current?.decks||[]).flatMap(d=>d.cards.map(c=
 function coverage(){const all=uniqueNames(),missing=all.filter(x=>!entry(x));$("nameCoverage").textContent="繁中名稱對照："+(all.length-missing.length)+" / "+all.length+" 種；待對照 "+missing.length+" 種";$("copyMissing").disabled=!missing.length;}
 $("copyMissing").onclick=async()=>{try{await navigator.clipboard.writeText(uniqueNames().filter(x=>!entry(x)).join("\n"));log("已複製待對照卡名");}catch{log("無法複製，請手動查看待對照卡名");}};
 document.querySelectorAll("button[data-lang]").forEach(b=>b.onclick=()=>{cardLang=b.dataset.lang;syncLangButtons();try{localStorage.setItem("jp-analysis-card-lang",cardLang);}catch{}if(current){renderDecks();renderStats();}if($("modal").open&&activeDeck)openDeck(activeDeck.r,activeDeck.d);});
+const deckImage=code=>"https://www.pokemon-card.com/deck/deckView.php/deckID/"+code+".png";
+const safeCardImage=url=>typeof url==="string"&&/^https:\/\/www\.pokemon-card\.com\/assets\/images\/card_images\/[A-Za-z0-9_./%-]+\.(?:jpg|jpeg|png)$/i.test(url);
 const codeOK=x=>typeof x==="string"&&/^[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2}$/.test(x);
 const elem=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const btn=(label,fn)=>{const b=elem("button",label);b.onclick=fn;return b;};
@@ -28,8 +30,11 @@ async function edge(action,payload={}){
 async function guarded(fn){if(busy)return;busy=true;const ids=["reload","logout","resume","verify","scan","import","more"];ids.forEach(i=>$(i).disabled=true);try{await fn();}catch(e){log("停止："+e.message+"；不自動重試。");}finally{busy=false;ids.forEach(i=>$(i).disabled=false);}}
 async function login(auth){$("loginmsg").textContent="驗證中…";credential=auth;try{const d=await edge("events");role=d.role;events=d.events;hasMore=events.length===100;$("login").hidden=true;$("app").hidden=false;$("role").textContent=role==="admin"?"管理者":"樣本測試模式（限既有賽事）";$("adminPanel").hidden=role!=="admin";$("token").value="";$("password").value="";renderEvents();if(events.length)await loadEvent(events[0].event_id);$("loginmsg").textContent="";}catch(e){credential=null;role="";$("app").hidden=true;$("login").hidden=false;$("loginmsg").textContent=e.message;}}
 $("preview").onclick=()=>login({"x-test-token":$("token").value.trim()});
-$("sign").onclick=async()=>{try{$("loginmsg").textContent="登入中…";const r=await fetch(BASE+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});const d=await r.json();if(!r.ok||!d.access_token)throw Error("登入失敗，請確認帳密及管理者授權");await login({Authorization:"Bearer "+d.access_token});}catch(e){$("loginmsg").textContent=e.message;}};
-$("logout").onclick=()=>{credential=null;role="";events=[];current=null;candidates=[];$("eventRows").replaceChildren();$("decks").replaceChildren();$("statsRows").replaceChildren();$("cardList").replaceChildren();$("candidates").replaceChildren();$("log").textContent="尚未更新";$("detail").hidden=true;$("app").hidden=true;$("login").hidden=false;};
+async function signIn(){try{$("loginmsg").textContent="登入中…";const r=await fetch(BASE+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});const d=await r.json();if(!r.ok||!d.access_token)throw Error("登入失敗，請確認帳密及管理者授權");await login({Authorization:"Bearer "+d.access_token});}catch(e){$("loginmsg").textContent=e.message;}}
+$("loginForm").onsubmit=e=>{e.preventDefault();signIn();};
+$("setup").onclick=async()=>{const email=$("email").value.trim(),password=$("password").value,code=$("setupCode").value.trim();if(!$("email").checkValidity()||!email||password.length<12||!code){$("loginmsg").textContent="請填寫有效電子郵件、至少12字元密碼與首次開通碼";return;}if(!confirm("確認以此信箱建立日本站的唯一管理者帳號？"))return;$("setup").disabled=true;$("sign").disabled=true;try{$("loginmsg").textContent="建立管理者帳號中…";const r=await fetch(BASE+"/functions/v1/jp-admin-setup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,code}),signal:AbortSignal.timeout(45000)});const d=await r.json();if(!r.ok||!d.success)throw Error(d.error||"開通失敗");$("setupCode").value="";$("setupPanel").hidden=true;$("loginmsg").textContent="管理者帳號建立成功，正在登入…";await signIn();}catch(e){$("loginmsg").textContent=e.message;}finally{$("setup").disabled=false;$("sign").disabled=false;}};
+
+$("logout").onclick=()=>{credential=null;role="";events=[];current=null;candidates=[];$("eventRows").replaceChildren();$("decks").replaceChildren();$("statsRows").replaceChildren();$("cardList").replaceChildren();$("textCardRows").replaceChildren();$("deckPicture").replaceChildren();$("candidates").replaceChildren();$("log").textContent="尚未更新";$("detail").hidden=true;$("app").hidden=true;$("login").hidden=false;};
 function renderEvents(){
  $("eventsN").textContent=events.length+(hasMore?"+":"");$("more").hidden=!hasMore;
  const f=$("filter").value.toLowerCase(),t=$("filterType").value,body=$("eventRows");body.replaceChildren();
@@ -53,14 +58,17 @@ function renderDecks(){
  for(const r of current.results){const d=map.get(r.deck_code);if(q&&!String(r.deck_code||"").toLowerCase().includes(q)&&!d?.cards.some(c=>matchesName(c.name_jp,q)))continue;
  const a=elem("article",undefined,"deck");a.append(elem("h3","第 "+r.rank+" 名"));
  if(!r.deck_code){a.append(elem("p","官方未公開牌組","muted"));root.append(a);continue;}
- if(showThumbs&&codeOK(r.deck_code)){const img=elem("img",undefined,"thumb");img.loading="lazy";img.alt="官方牌組縮圖";img.referrerPolicy="no-referrer";img.src="https://www.pokemon-card.com/deck/deckView.php/deckID/"+r.deck_code+".png";img.onerror=()=>{img.replaceWith(elem("p","官方縮圖暫時無法顯示","muted"));};img.onclick=()=>openDeck(r,d);a.append(img);}
+ if(showThumbs&&codeOK(r.deck_code)){const img=elem("img",undefined,"thumb");img.loading="lazy";img.alt="官方牌組縮圖";img.referrerPolicy="no-referrer";img.src=deckImage(r.deck_code);img.decoding="async";img.onerror=()=>{img.replaceWith(elem("p","官方縮圖暫時無法顯示","muted"));};img.onclick=()=>openDeck(r,d);a.append(img);}
  a.append(elem("p",r.deck_code,"code"));const row=elem("div",undefined,"row");
  row.append(btn("複製代碼",async()=>{try{await navigator.clipboard.writeText(r.deck_code);log("已複製："+r.deck_code);}catch{log("請手動複製代碼");}}));
- if(d)row.append(btn("完整卡表",()=>openDeck(r,d)));else row.append(elem("span","待補","warn"));
+ if(d)row.append(btn("牌組詳情",()=>openDeck(r,d)));else row.append(elem("span","待補","warn"));
  if(codeOK(r.deck_code)){const link=elem("a","官方卡表");link.href="https://www.pokemon-card.com/deck/confirm.html/deckID/"+r.deck_code;link.target="_blank";link.rel="noopener noreferrer";row.append(link);}a.append(row);root.append(a);
  }
 }
-function openDeck(r,d){if(!d)return;activeDeck={r,d};$("modalTitle").textContent="第 "+r.rank+" 名｜"+r.deck_code;$("modalCount").textContent="共 "+d.total_cards+" 張（依原卡牌版本列出）";const root=$("cardList");root.replaceChildren();for(const c of d.cards){const a=elem("div",undefined,"cardline");a.append(elem("strong",c.count+" × "+nameOf(c.name_jp)));root.append(a);}if(!$("modal").open)$("modal").showModal();}
+function openDeck(r,d){if(!d)return;const changed=activeDeck?.r.deck_code!==r.deck_code;activeDeck={r,d};$("modalTitle").textContent="第 "+r.rank+" 名｜"+r.deck_code;$("modalCount").textContent="共 "+d.total_cards+" 張（依原卡牌版本列出）";const picture=$("deckPicture");if(changed||!picture.childNodes.length){picture.replaceChildren();picture.classList.remove("zoom");if(codeOK(r.deck_code)){const img=elem("img");img.alt="日本官方完整牌組圖片";img.referrerPolicy="no-referrer";img.decoding="async";img.src=deckImage(r.deck_code);img.onclick=()=>picture.classList.toggle("zoom");img.onerror=()=>{picture.replaceChildren(elem("p","官網完整牌組圖片暫時無法讀取，仍可查看下方個別卡牌與文字明細。","muted"));};picture.append(img);$("modalOfficial").href="https://www.pokemon-card.com/deck/confirm.html/deckID/"+r.deck_code;}}
+ const root=$("cardList"),rows=$("textCardRows");root.replaceChildren();rows.replaceChildren();$("textDetails").querySelector("summary").textContent="卡牌明細（"+d.total_cards+" 張）";if(changed)$("textDetails").open=false;
+ for(const c of d.cards){const a=elem("div",undefined,"cardline");if(safeCardImage(c.image_url)){const link=elem("a",undefined,"card-image-link");link.href=c.image_url;link.target="_blank";link.rel="noopener noreferrer";link.title="開啟單張官方卡圖";const img=elem("img",undefined,"card-image");img.alt=nameOf(c.name_jp);img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";img.src=c.image_url;img.onerror=()=>{img.replaceWith(elem("span","卡圖暫時無法顯示","muted"));};link.append(img,elem("span","×"+c.count,"card-count"));a.append(link);}else{a.append(elem("span","×"+c.count,"muted"));}a.append(elem("strong",nameOf(c.name_jp),"card-name"));root.append(a);const tr=elem("tr");tr.append(elem("td",nameOf(c.name_jp)),elem("td",c.count));rows.append(tr);}
+ if(!$("modal").open)$("modal").showModal();}
 $("close").onclick=()=>$("modal").close();$("modal").addEventListener("close",()=>{activeDeck=null;});$("thumbs").onclick=()=>{showThumbs=!showThumbs;$("thumbs").textContent=showThumbs?"隱藏官方縮圖":"載入官方縮圖";renderDecks();};$("deckSearch").oninput=renderDecks;
 function renderStats(){
  if(!current)return;const map=new Map(current.decks.map(d=>[d.deck_code,d])),stats=new Map();let n=0;

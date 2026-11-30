@@ -11,3 +11,7 @@
 
 ## v0.2.0 card-name localization
 `card-names-zh.js` contains an initial manually matched dictionary with official Taiwan source URLs. Exact Japanese names remain canonical. Unmatched names display original Japanese with a pending marker; no guessed translations. The language selector and search apply to deck details and statistics. This is not a full or automatically refreshed card catalog.
+
+
+## v0.3.0 visual deck details and admin setup
+Deck thumbnails default on, full deck preview and lazy-loaded official individual card images with counts, expandable text list retained. No image files are mirrored. One-use admin setup lets the operator choose email/password; backend assigns server-controlled admin metadata. Existing sample token is separate and expiring.
