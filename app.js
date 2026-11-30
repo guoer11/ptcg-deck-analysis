@@ -6,6 +6,8 @@ let activeDeck=null;
 function syncLangButtons(){document.querySelectorAll("button[data-lang]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.lang===cardLang)));}
 syncLangButtons();
 let catalogById=new Map(),catalogByName=new Map(),manualNames=new Map(),catalogStatus=null,catalogStop=false,refreshToken=null,expiresAt=0;
+const SESSION_KEY="ptcg-deck-analysis:auth-session:v1";
+let refreshInFlight=null,sessionEpoch=0;
 const entry=jp=>catalogByName.get(jp)||(Object.hasOwn(CARD_NAMES_ZH,jp)?CARD_NAMES_ZH[jp]:null)||(manualNames.has(jp)?{zh:manualNames.get(jp),manual:true}:null);
 function cardNameOf(c){const exact=catalogById.get(String(c.card_id));if(!exact||cardLang==="jp")return nameOf(c.name_jp);return cardLang==="both"?exact.zh_name+" / "+c.name_jp:exact.zh_name;}
 function cardImageOf(c){return cardLang==="zh"?(catalogById.get(String(c.card_id))?.tw_image_url||c.image_url):c.image_url;}
@@ -29,16 +31,17 @@ async function edge(action,payload={}){
  if(!credential)throw Error("請先登入");
  const headers={"Content-Type":"application/json",...credential};
  const r=await fetch(EDGE,{method:"POST",headers,body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(45000)});
- const v=await r.json();if(!r.ok)throw Error("HTTP "+r.status+"："+(v.error||v.message||"操作失敗"));return v;
+ const v=await r.json();if(!r.ok){if((r.status===401||(r.status===403&&action==="events"))&&credential?.Authorization)resetLocalLogin();throw Object.assign(Error("HTTP "+r.status+"："+(v.error||v.message||"操作失敗")),{status:r.status});}return v;
 }
 async function guarded(fn){if(busy)return;busy=true;const ids=["reload","logout","resume","verify","scan","import","more","updateJp","updateTw","updateBoth","catalogRefresh","manualSave","manualDelete"];ids.forEach(i=>$(i).disabled=true);try{await fn();}catch(e){log("停止："+e.message+"；不自動重試。");}finally{busy=false;ids.forEach(i=>$(i).disabled=false);}}
-async function login(auth){$("loginmsg").textContent="驗證中…";credential=auth;try{const d=await edge("events");role=d.role;events=d.events;hasMore=events.length===100;$("login").hidden=true;$("app").hidden=false;$("role").textContent=role==="admin"?"管理者":"樣本測試模式（限既有賽事）";$("adminPanel").hidden=role!=="admin";$("catalogPanel").hidden=role!=="admin";$("token").value="";$("password").value="";$("navToggle").hidden=false;document.querySelectorAll("[data-admin]").forEach(el=>el.hidden=role!=="admin");$("accountRole").textContent=role==="admin"?"管理者":"樣本模式";renderEvents();showPage("jp");if(events.length)await loadEvent(events[0].event_id);$("loginmsg").textContent="";loadAccount().catch(()=>{});if(role==="admin")readCatalogStatus().catch(e=>clog(e.message));}catch(e){credential=null;role="";$("app").hidden=true;$("login").hidden=false;$("loginmsg").textContent=e.message;}}
+async function login(auth){$("loginmsg").textContent="驗證中…";credential=auth;try{const d=await edge("events");role=d.role;saveSession();events=d.events;hasMore=events.length===100;$("login").hidden=true;$("app").hidden=false;$("role").textContent=role==="admin"?"管理者":"樣本測試模式（限既有賽事）";$("adminPanel").hidden=role!=="admin";$("catalogPanel").hidden=role!=="admin";$("token").value="";$("password").value="";$("navToggle").hidden=false;document.querySelectorAll("[data-admin]").forEach(el=>el.hidden=role!=="admin");$("accountRole").textContent=role==="admin"?"管理者":"樣本模式";renderEvents();showPage("jp");if(events.length){try{await loadEvent(events[0].event_id);}catch(e){if(!credential)throw e;log("停止：賽事資料讀取失敗："+e.message);}}$("loginmsg").textContent="";loadAccount().catch(()=>{});if(role==="admin")readCatalogStatus().catch(e=>clog(e.message));}catch(e){if([400,401,403].includes(e.status))clearSession();credential=null;role="";$("navToggle").hidden=true;$("app").hidden=true;$("login").hidden=false;$("loginmsg").textContent=e.message;}}
 $("preview").onclick=()=>login({"x-test-token":$("token").value.trim()});
 async function signIn(){try{$("loginmsg").textContent="登入中…";const r=await fetch(BASE+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});const d=await r.json();if(!r.ok||!d.access_token)throw Error("登入失敗，請確認帳密及管理者授權");refreshToken=d.refresh_token||null;expiresAt=Date.now()+Number(d.expires_in||3600)*1000;await login({Authorization:"Bearer "+d.access_token});}catch(e){$("loginmsg").textContent=e.message;}}
 $("loginForm").onsubmit=e=>{e.preventDefault();signIn();};
 $("setup").onclick=async()=>{const email=$("email").value.trim(),password=$("password").value,code=$("setupCode").value.trim();if(!$("email").checkValidity()||!email||password.length<12||!code){$("loginmsg").textContent="請填寫有效電子郵件、至少12字元密碼與首次開通碼";return;}if(!confirm("確認以此信箱建立日本站的唯一管理者帳號？"))return;$("setup").disabled=true;$("sign").disabled=true;try{$("loginmsg").textContent="建立管理者帳號中…";const r=await fetch(BASE+"/functions/v1/jp-admin-setup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,code}),signal:AbortSignal.timeout(45000)});const d=await r.json();if(!r.ok||!d.success)throw Error(d.error||"開通失敗");$("setupCode").value="";$("setupPanel").hidden=true;$("loginmsg").textContent="管理者帳號建立成功，正在登入…";await signIn();}catch(e){$("loginmsg").textContent=e.message;}finally{$("setup").disabled=false;$("sign").disabled=false;}};
 
-$("logout").onclick=async()=>{if(credential?.Authorization){try{await fetch(BASE+"/auth/v1/logout?scope=local",{method:"POST",headers:{apikey:PUB,...credential},signal:AbortSignal.timeout(10000)});}catch{}}closeNav();$("navToggle").hidden=true;credential=null;refreshToken=null;expiresAt=0;manualNames.clear();role="";events=[];current=null;candidates=[];$("eventRows").replaceChildren();$("decks").replaceChildren();$("statsRows").replaceChildren();$("cardList").replaceChildren();$("textCardRows").replaceChildren();$("deckPicture").replaceChildren();$("candidates").replaceChildren();$("log").textContent="尚未更新";$("detail").hidden=true;$("catalogPanel").hidden=true;catalogById.clear();catalogByName.clear();catalogStatus=null;$("app").hidden=true;$("login").hidden=false;};
+function resetLocalLogin(){sessionEpoch++;clearSession();closeNav();$("navToggle").hidden=true;credential=null;refreshToken=null;expiresAt=0;manualNames.clear();role="";events=[];current=null;candidates=[];$("eventRows").replaceChildren();$("decks").replaceChildren();$("statsRows").replaceChildren();$("cardList").replaceChildren();$("textCardRows").replaceChildren();$("deckPicture").replaceChildren();$("candidates").replaceChildren();$("log").textContent="尚未更新";$("detail").hidden=true;$("catalogPanel").hidden=true;catalogById.clear();catalogByName.clear();catalogStatus=null;$("app").hidden=true;$("login").hidden=false;if($("modal").open)$("modal").close();$("accountEmail").textContent="—";$("accountProvider").textContent="—";$("accountRole").textContent="—";}
+$("logout").onclick=async()=>{const auth=credential;resetLocalLogin();if(auth?.Authorization){try{await fetch(BASE+"/auth/v1/logout?scope=local",{method:"POST",headers:{apikey:PUB,...auth},signal:AbortSignal.timeout(10000)});}catch{}}};
 function renderEvents(){
  $("eventsN").textContent=events.length+(hasMore?"+":"");$("more").hidden=!hasMore;renderAnalysisEvents();
  const f=$("filter").value.toLowerCase(),t=$("filterType").value,body=$("eventRows");body.replaceChildren();
@@ -92,11 +95,37 @@ $("scan").onclick=()=>guarded(async()=>{requireConsent();resetLog();const fetchP
 $("import").onclick=()=>guarded(async()=>{requireConsent();resetLog();const id=Number($("candidates").value);if(!candidates.some(e=>e.event_holding_id===id))throw Error("請先查詢並選擇賽事");const v=await api("event_result_detail_search",{event_holding_id:String(id),offset:"0",per_page:"64"});if(!Number.isInteger(v.count)||v.count<1||v.count>64||!Array.isArray(v.results)||v.results.length!==v.count)throw Error("排名尚未公布、超過64筆或單頁不完整；不寫入");const ids=v.results.map(x=>x.player_id);if(ids.some(x=>!x)||new Set(ids).size!==ids.length)throw Error("排名重複或識別碼異常");const m=v.event;const e={event_id:id,event_date:m.eventDate.date.slice(0,10),event_type:m.eventTypeId,title:m.event_title,division:m.league,prefecture:m.prefecture_name??"",capacity:m.capacity??null,shop_name:m.shopName??""};const results=v.results.map(x=>({rank:x.rank,points:x.point??null,deck_code:x.deck_id||null}));if(results.some(x=>x.deck_code!==null&&!codeOK(x.deck_code)))throw Error("牌組代碼格式異常");const s=await edge("save",{event_id:id,event:e,results,source_count:v.count});log("排名寫入 "+s.results+" 筆，待補 "+s.missing.length+" 副。");await complete(id,s.missing);});
 
 
+
+function saveSession(){
+ if(role!=="admin"||!credential?.Authorization||!refreshToken||!Number.isFinite(expiresAt))return;
+ try{sessionStorage.setItem(SESSION_KEY,JSON.stringify({access_token:credential.Authorization.slice(7),refresh_token:refreshToken,expires_at:expiresAt}));}catch{}
+}
+function readSession(){
+ try{const s=JSON.parse(sessionStorage.getItem(SESSION_KEY)||"null");if(!s)return null;
+ if(typeof s.access_token!=="string"||!s.access_token||typeof s.refresh_token!=="string"||!s.refresh_token||!Number.isFinite(s.expires_at)){clearSession();return null;}
+ return s;}catch{clearSession();return null;}
+}
+function clearSession(){try{sessionStorage.removeItem(SESSION_KEY);}catch{}}
 async function refreshCredential(){
  if(!credential?.Authorization||!refreshToken||Date.now()<expiresAt-90000)return;
+ if(refreshInFlight)return refreshInFlight;
+ const epoch=sessionEpoch;
+ refreshInFlight=(async()=>{
  const r=await fetch(BASE+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:refreshToken}),signal:AbortSignal.timeout(15000)});
- const d=await r.json();if(!r.ok||!d.access_token)throw Error("登入已逾期，請重新登入後繼續");
+ const d=await r.json();if(epoch!==sessionEpoch)return;
+ if(!r.ok||!d.access_token){
+  if([400,401,403].includes(r.status)){resetLocalLogin();throw Object.assign(Error("登入已逾期，請重新登入"),{status:r.status});}
+  throw Error("登入服務暫時無法連線，請稍後再試");
+ }
  credential={Authorization:"Bearer "+d.access_token};refreshToken=d.refresh_token||refreshToken;expiresAt=Date.now()+Number(d.expires_in||3600)*1000;
+ if(role==="admin")saveSession();else if(readSession()){try{sessionStorage.setItem(SESSION_KEY,JSON.stringify({access_token:d.access_token,refresh_token:refreshToken,expires_at:expiresAt}));}catch{}}
+ })();
+ try{await refreshInFlight;}finally{refreshInFlight=null;}
+}
+async function restoreSession(){
+ const s=readSession();if(!s)return;
+ refreshToken=s.refresh_token;expiresAt=s.expires_at;
+ await login({Authorization:"Bearer "+s.access_token});
 }
 async function catalog(action,payload={}){
  await refreshCredential();
@@ -197,12 +226,12 @@ $("googleSign").onclick=async()=>{if(!googleEnabled)return;try{
  const u=new URL(BASE+"/auth/v1/authorize");u.search=new URLSearchParams({provider:"google",redirect_to:GOOGLE_REDIRECT,code_challenge:challenge,code_challenge_method:"s256"}).toString();location.assign(u.href);
  }catch{$("loginmsg").textContent="無法啟動 Google 登入，請確認瀏覽器設定。";}};
 async function finishGoogle(){
- const u=new URL(location.href),code=u.searchParams.get("code"),error=u.searchParams.get("error")||u.searchParams.get("error_code");if(!code&&!error)return;
+ const u=new URL(location.href),code=u.searchParams.get("code"),error=u.searchParams.get("error")||u.searchParams.get("error_code");if(!code&&!error){await restoreSession();return;}
  let pending=null;try{pending=JSON.parse(sessionStorage.getItem(PKCE_KEY)||"null");sessionStorage.removeItem(PKCE_KEY);}catch{}
  history.replaceState(null,"",GOOGLE_REDIRECT);
  if(error||!pending||Date.now()-pending.created>15*60*1000||!code){$("loginmsg").textContent="Google 登入未完成，請重新登入。";return;}
  try{const r=await fetch(BASE+"/auth/v1/token?grant_type=pkce",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json"},body:JSON.stringify({auth_code:code,code_verifier:pending.verifier}),signal:AbortSignal.timeout(15000)});const d=await r.json();if(!r.ok||!d.access_token)throw Error("Google 認證未完成");
- refreshToken=d.refresh_token||null;expiresAt=Date.now()+Number(d.expires_in||3600)*1000;await login({Authorization:"Bearer "+d.access_token});if(!credential){refreshToken=null;expiresAt=0;$("loginmsg").textContent="Google 認證成功，但此帳號未取得本站管理者授權。";}
+ refreshToken=d.refresh_token||null;expiresAt=Date.now()+Number(d.expires_in||3600)*1000;await login({Authorization:"Bearer "+d.access_token});if(!credential){refreshToken=null;expiresAt=0;}
  }catch(e){$("loginmsg").textContent=e.message;}
 }
-$("googleSign").disabled=true;checkGoogle();finishGoogle();
+$("googleSign").disabled=true;checkGoogle();finishGoogle().catch(e=>{$("loginmsg").textContent=e.message;});
