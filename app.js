@@ -49,7 +49,7 @@ function renderDecks(){
  if(codeOK(r.deck_code)){const link=elem("a","官方卡表");link.href="https://www.pokemon-card.com/deck/confirm.html/deckID/"+r.deck_code;link.target="_blank";link.rel="noopener noreferrer";row.append(link);}a.append(row);root.append(a);
  }
 }
-function openDeck(r,d){if(!d)return;$("modalTitle").textContent="第 "+r.rank+" 名｜"+r.deck_code;$("modalCount").textContent="共 "+d.total_cards+" 張（依原卡牌版本列出）";const root=$("cardList");root.replaceChildren();for(const c of d.cards){const a=elem("div",undefined,"cardline");a.append(elem("strong",c.count+" × "+c.name_jp),elem("div","ID "+c.card_id+" · "+c.category,"muted"));root.append(a);}$("modal").showModal();}
+function openDeck(r,d){if(!d)return;$("modalTitle").textContent="第 "+r.rank+" 名｜"+r.deck_code;$("modalCount").textContent="共 "+d.total_cards+" 張（依原卡牌版本列出）";const root=$("cardList");root.replaceChildren();for(const c of d.cards){const a=elem("div",undefined,"cardline");a.append(elem("strong",c.count+" × "+c.name_jp));root.append(a);}$("modal").showModal();}
 $("close").onclick=()=>$("modal").close();$("thumbs").onclick=()=>{showThumbs=!showThumbs;$("thumbs").textContent=showThumbs?"隱藏官方縮圖":"載入官方縮圖";renderDecks();};$("deckSearch").oninput=renderDecks;
 function renderStats(){
  if(!current)return;const map=new Map(current.decks.map(d=>[d.deck_code,d])),stats=new Map();let n=0;
