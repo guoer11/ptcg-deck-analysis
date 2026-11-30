@@ -15,3 +15,7 @@
 
 ## v0.3.0 visual deck details and admin setup
 Deck thumbnails default on, full deck preview and lazy-loaded official individual card images with counts, expandable text list retained. No image files are mirrored. One-use admin setup lets the operator choose email/password; backend assigns server-controlled admin metadata. Existing sample token is separate and expiring.
+
+
+## v0.4.0 official regional card catalogs
+Private admin manual import, Japan standard search and Taiwan standard or expansion code pages. Bounded pages, saved cards skipped, completed-page checkpoints; no background job. Matching is an invoker view requiring exact series and collector number, artist and HP agreement, unique candidate; exact matched Taiwan images in zh mode. Unmatched use existing names or original Japanese. Initial verified MC Beldum pair only. Full catalog import, remaining parser variants and other set aliases require validation and permission.
