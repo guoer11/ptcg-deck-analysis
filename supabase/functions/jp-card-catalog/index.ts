@@ -33,9 +33,24 @@ async function official(u:string){
  if(!r.ok){await r.body?.cancel();throw Error("官方 HTTP "+r.status+"；停止，不重試");}
  const s=await r.text();if(s.length>3000000)throw Error("官方回應太大");return s;
 }
+function twSeries(html:string){
+ const section=cap(html,/<section\b[^>]*class=["'][^"']*\bexpansionLinkColumn\b[^"']*["'][^>]*>([\s\S]*?)<\/section>/i);
+ const found=new Map<string,string>();
+ for(const m of section.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
+  const link=m[1].replace(/&amp;/g,"&");
+  const code=cap(link,/^(?:https:\/\/asia\.pokemon-card\.com)?\/tw\/card-search\/list\/\?expansionCodes=([A-Za-z0-9_-]{1,30})$/i);
+  const name=clean(m[2]);if(code&&name&&name.length<=200)found.set(code.toUpperCase(),name);
+ }
+ if(found.size===1){const [code,name]=[...found][0];return {code,name};}
+ if(found.size>1)return {code:"",name:null};
+ const block=cap(html,/<span\b[^>]*class=["'][^"']*\bexpansionSymbol\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
+ const file=cap(block,/\/card-img\/mark\/([A-Za-z0-9_-]+)\.(?:png|gif)/i);
+ const code=cap(file,/^(?:twhk|tw)_exp_([A-Za-z0-9_-]+)$/i)||cap(file,/^([A-Za-z0-9-]+)_F$/i);
+ return {code:code.toUpperCase(),name:null};
+}
 function parseCard(region:string,id:string,html:string,source:string){
  const name=clean(cap(html,/<title[^>]*>([\s\S]*?)\s*\|/i));
- let set="",number="",image="",artist="",hpText="";
+ let set="",number="",image="",artist="",hpText="",productName:string|null=null;
  if(region==="jp"){
   const block=cap(html,/<div[^>]*class=["']subtext[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
   set=cap(block,/regulation_logo_1\/([A-Za-z0-9_-]+)\.(?:gif|png)/i);
@@ -44,7 +59,7 @@ function parseCard(region:string,id:string,html:string,source:string){
   artist=clean(cap(html,/<div[^>]*class=["']author["'][^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i));
   hpText=cap(html,/<span[^>]*class=["']hp["'][^>]*>\s*(\d+)/i)||cap(html,/HP\s*<\/[^>]+>\s*<[^>]+>\s*(\d+)/i);
  }else{
-  set=cap(html,/\/card-img\/mark\/(?:twhk|tw)_([A-Za-z0-9_-]+)_exp\.(?:png|gif)/i);
+  const series=twSeries(html);set=series.code;productName=series.name;
   number=num(clean(cap(html,/<span[^>]*class=["']collectorNumber["'][^>]*>([\s\S]*?)<\/span>/i)));
   image=cap(html,/<div[^>]*class=["']cardImage["'][^>]*>\s*<img[^>]*src=["']([^"']+)["']/i).replace(/^http:/,"https:");
   artist=clean(cap(html,/<div[^>]*class=["']illustrator["'][^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i));
@@ -52,7 +67,7 @@ function parseCard(region:string,id:string,html:string,source:string){
  }
  if(!name||name.length>200||!image||!(region==="jp"?image.startsWith(JP+"/assets/images/card_images/"):image.startsWith(TW+"/tw/card-img/")))throw Error("卡片 "+id+" 詳細頁格式異常");
  // No collector number or artist: save source metadata, but never infer a match.
- return {card_id:id,name,set_code:set.toUpperCase(),collector_number:number,illustrator:artist||null,hp:hpText?Number(hpText):null,image_url:image,source_url:source,updated_at:new Date().toISOString()};
+ return {card_id:id,name,set_code:set.toUpperCase(),collector_number:number,illustrator:artist||null,hp:hpText?Number(hpText):null,image_url:image,source_url:source,updated_at:new Date().toISOString(),...(region==="tw"?{product_name:productName,series_checked:true}:{})};
 }
 async function count(table:string){
  const r=await fetch(url+"/rest/v1/"+table+"?select=*",{method:"HEAD",headers:{apikey:key,Authorization:"Bearer "+key,Prefer:"count=exact",Range:"0-0"}});
@@ -102,7 +117,26 @@ Deno.serve(async(req)=>{
    }else await db("card_name_overrides",{jp_name:jp,zh_name:zh,updated_at:new Date().toISOString()},"resolution=merge-duplicates,return=minimal");
    return reply({saved:true});
   }
-  if(p.action==="status")return reply({jp:await count("jp_card_catalog"),tw:await count("tw_card_catalog"),matched:await count("card_name_mapping"),sync:await db("card_catalog_sync?select=*&order=last_sync_at.desc.nullslast&limit=100")});
+  if(p.action==="status")return reply({jp:await count("jp_card_catalog"),tw:await count("tw_card_catalog"),matched:await count("card_name_mapping"),nameMatched:await count("card_name_by_name"),repairPending:await count("card_catalog_repair_pending"),sync:await db("card_catalog_sync?select=*&order=last_sync_at.desc.nullslast&limit=100")});
+  if(p.action==="repair_list"){
+   return reply({pending:await db("card_catalog_repair_pending?select=card_id,name,set_code&order=card_id.asc&limit=40")});
+  }
+  if(p.action==="repair"){
+   const id=p.id;if(!idOK(id))return reply({error:"Invalid card id"},400);
+   const rows=await db("tw_card_catalog?card_id=eq."+id+"&select=card_id,name,set_code,collector_number,illustrator,hp,product_name,series_checked");
+   if(rows.length!==1)return reply({error:"Unknown card id"},404);
+   const old=rows[0];
+   if(old.series_checked)return reply({cached:true,id,name:old.name,set_code:old.set_code});
+   if(!(await db("card_catalog_repair_pending?card_id=eq."+id+"&select=card_id")).length)return reply({cached:true,id,name:old.name,set_code:old.set_code});
+   const source=TW+"/tw/card-search/detail/"+id+"/";
+   const card=parseCard("tw",id,await official(source),source);
+   if(card.name!==old.name)throw Error("官方卡名與既有資料不同，保留原資料，請人工確認");
+   const next={series_checked:true,updated_at:new Date().toISOString(),...(card.set_code?{set_code:card.set_code}:{}),...(card.product_name?{product_name:card.product_name}:{}),...(!old.collector_number&&card.collector_number?{collector_number:card.collector_number}:{}),...(!old.illustrator&&card.illustrator?{illustrator:card.illustrator}:{}),...(old.hp==null&&card.hp!=null?{hp:card.hp}:{})};
+   const res=await fetch(url+"/rest/v1/tw_card_catalog?card_id=eq."+id+"&series_checked=eq.false",{method:"PATCH",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify(next),signal:AbortSignal.timeout(15000)});
+   if(!res.ok){await res.body?.cancel();throw Error("Database HTTP "+res.status);}
+   const saved=await res.json();if(!Array.isArray(saved))throw Error("修復回傳格式錯誤");
+   return reply({cached:!saved.length,id,name:old.name,set_code:card.set_code||old.set_code,verified:!!card.set_code,changed:!!saved.length&&!!card.set_code&&card.set_code!==old.set_code});
+  }
   if(p.action==="list"){
    const {region,scope}=regionScope(p),page=p.page;
    if(!Number.isInteger(page)||page<1||page>1500)return reply({error:"Invalid page"},400);
