@@ -1,0 +1,52 @@
+// v1.1.0 read-only research plus admin environment configuration; does not touch legacy writers.
+const ORIGIN="https://guoer11.github.io",BASE=Deno.env.get("SUPABASE_URL")!,KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const cors={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Headers":"content-type,authorization,apikey","Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin","Cache-Control":"no-store"};
+const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:cors});
+const idOK=(x:unknown)=>typeof x==="string"&&/^\d{1,10}$/.test(x);
+const envOK=(x:unknown)=>typeof x==="string"&&(x===""||x==="unassigned"||/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x));
+const str=(x:unknown,max:number)=>typeof x==="string"&&x.length<=max?x:null;
+async function db(path:string,body?:unknown,prefer?:string){
+ const r=await fetch(BASE+"/rest/v1/"+path,{method:body===undefined?"GET":"POST",headers:{apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json",...(prefer?{Prefer:prefer}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(25000)});
+ if(!r.ok){await r.body?.cancel();throw Error("資料庫 HTTP "+r.status);}
+ const s=await r.text();return s?JSON.parse(s):null;
+}
+async function admin(req:Request){
+ const auth=req.headers.get("authorization");if(!auth?.startsWith("Bearer "))return false;
+ const r=await fetch(BASE+"/auth/v1/user",{headers:{apikey:KEY,Authorization:auth},signal:AbortSignal.timeout(10000)});
+ if(!r.ok)return false;return (await r.json()).app_metadata?.jp_analysis_admin===true;
+}
+Deno.serve(async(req)=>{
+ const origin=req.headers.get("origin");if(origin&&origin!==ORIGIN)return reply({error:"Forbidden"},403);
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
+ if(req.method!=="POST")return reply({error:"Forbidden"},403);
+ try{
+  if(!await admin(req))return reply({error:"需要管理者登入"},401);
+  const body=await req.text();if(body.length>10000)return reply({error:"Payload too large"},413);
+  const p=JSON.parse(body);
+  if(p.action==="series"){
+   return reply({series:await db("research_series?select=*&order=release_date.desc.nullslast,set_code.asc&limit=1000"),products:await db("catalog_product?select=market_code,series_code,product_name,release_date,image_url,source_url&source_system=eq.official&market_code=in.(JP,TW)&order=release_date.desc.nullslast&limit=1000")});
+  }
+  if(p.action==="search"){
+   const market=p.market,query=str(p.query,120),series=str(p.series,40),category=str(p.category,12),family=p.family??null,offset=p.offset??0;
+   if(!["JP","TW","ALL"].includes(market)||query===null||series===null||!["","pke","gds","tool","sup","sta","ene","unknown"].includes(category??"!")||family!==null&&(!Number.isInteger(family)||family<1||family>10000)||!Number.isInteger(offset)||offset<0||offset>100000)return reply({error:"查詢條件錯誤"},400);
+   return reply(await db("rpc/research_search",{p_market:market,p_query:query.trim(),p_series:series,p_family:family,p_category:category,p_offset:offset}));
+  }
+  if(p.action==="usage"){
+   if(!["JP","TW"].includes(p.market)||!idOK(p.card_id))return reply({error:"Invalid card"},400);
+   return reply(await db("rpc/research_usage",{p_market:p.market,p_card_id:p.card_id}));
+  }
+  if(p.action==="environments")return reply({rows:await db("research_environment?select=*&order=effective_from.desc,market_code.asc&limit=1000")});
+  if(p.action==="environment_save"){
+   const market=p.market,date=str(p.date,10),label=str(p.label,200),series=str(p.series??"",40);
+   if(!["JP","TW"].includes(market)||!date||!(/^\d{4}-\d{2}-\d{2}$/).test(date)||!label?.trim()||series===null)return reply({error:"請確認市場、環境日期、名稱"},400);
+   const d=new Date(date+"T00:00:00Z");if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==date||date<"2000-01-01"||date>"2100-12-31")return reply({error:"日期格式異常"},400);
+   const saved=await db("research_environment?on_conflict=market_code,effective_from",{market_code:market,effective_from:date,label:label.trim(),series_code:series.trim()||null,source_url:null},"resolution=merge-duplicates,return=representation");
+   return reply({saved:saved[0]});
+  }
+  if(p.action==="stats"){
+   const q=str(p.query??"",120);if(!envOK(p.environment)||q===null)return reply({error:"Invalid query"},400);
+   return reply(await db("rpc/research_stats",{p_environment:p.environment,p_query:q.trim()}));
+  }
+  return reply({error:"Unknown action"},400);
+ }catch(e){return reply({error:e instanceof Error?e.message:"研究資料暫時無法讀取"},500);}
+});

@@ -40,22 +40,23 @@ async function signIn(){try{$("loginmsg").textContent="登入中…";const r=awa
 $("loginForm").onsubmit=e=>{e.preventDefault();signIn();};
 $("setup").onclick=async()=>{const email=$("email").value.trim(),password=$("password").value,code=$("setupCode").value.trim();if(!$("email").checkValidity()||!email||password.length<12||!code){$("loginmsg").textContent="請填寫有效電子郵件、至少12字元密碼與首次開通碼";return;}if(!confirm("確認以此信箱建立日本站的唯一管理者帳號？"))return;$("setup").disabled=true;$("sign").disabled=true;try{$("loginmsg").textContent="建立管理者帳號中…";const r=await fetch(BASE+"/functions/v1/jp-admin-setup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,code}),signal:AbortSignal.timeout(45000)});const d=await r.json();if(!r.ok||!d.success)throw Error(d.error||"開通失敗");$("setupCode").value="";$("setupPanel").hidden=true;$("loginmsg").textContent="管理者帳號建立成功，正在登入…";await signIn();}catch(e){$("loginmsg").textContent=e.message;}finally{$("setup").disabled=false;$("sign").disabled=false;}};
 
-function resetLocalLogin(){sessionEpoch++;clearSession();closeNav();$("navToggle").hidden=true;credential=null;refreshToken=null;expiresAt=0;manualNames.clear();role="";events=[];current=null;candidates=[];$("eventRows").replaceChildren();$("decks").replaceChildren();$("statsRows").replaceChildren();$("cardList").replaceChildren();$("textCardRows").replaceChildren();$("deckPicture").replaceChildren();$("candidates").replaceChildren();$("log").textContent="尚未更新";$("detail").hidden=true;$("catalogPanel").hidden=true;catalogById.clear();catalogByName.clear();catalogStatus=null;$("app").hidden=true;$("login").hidden=false;if($("modal").open)$("modal").close();$("accountEmail").textContent="—";$("accountProvider").textContent="—";$("accountRole").textContent="—";}
+function resetLocalLogin(){sessionEpoch++;if(typeof researchReset==="function")researchReset();clearSession();closeNav();$("navToggle").hidden=true;credential=null;refreshToken=null;expiresAt=0;manualNames.clear();role="";events=[];current=null;candidates=[];$("eventRows").replaceChildren();$("decks").replaceChildren();$("statsRows").replaceChildren();$("cardList").replaceChildren();$("textCardRows").replaceChildren();$("deckPicture").replaceChildren();$("candidates").replaceChildren();$("log").textContent="尚未更新";$("detail").hidden=true;$("catalogPanel").hidden=true;catalogById.clear();catalogByName.clear();catalogStatus=null;$("app").hidden=true;$("login").hidden=false;if($("modal").open)$("modal").close();$("accountEmail").textContent="—";$("accountProvider").textContent="—";$("accountRole").textContent="—";}
 $("logout").onclick=async()=>{const auth=credential;resetLocalLogin();if(auth?.Authorization){try{await fetch(BASE+"/auth/v1/logout?scope=local",{method:"POST",headers:{apikey:PUB,...auth},signal:AbortSignal.timeout(10000)});}catch{}}};
 function renderEvents(){
  $("eventsN").textContent=events.length+(hasMore?"+":"");$("more").hidden=!hasMore;renderAnalysisEvents();
- const f=$("filter").value.toLowerCase(),t=$("filterType").value,body=$("eventRows");body.replaceChildren();
+ const f=$("filter").value.toLowerCase(),t=$("filterType").value,env=$("filterEnv").value,body=$("eventRows");body.replaceChildren();let priorEnv=null;
  for(const e of events.filter(e=>(!t||String(e.event_type)===t)&&[e.event_date,e.title,e.shop_name,e.prefecture,e.division].join(" ").toLowerCase().includes(f))){
-  const tr=elem("tr");[e.event_date,[e.title,e.shop_name].filter(Boolean).join(" / "),[e.prefecture,e.division].filter(Boolean).join(" / "),stateLabel(e.sync_state)].forEach(x=>tr.append(elem("td",x)));
+  const group=typeof researchEnvironmentFor==="function"?researchEnvironmentFor("JP",e.event_date):null;const groupId=group?.id||"unassigned";if(env&&env!==groupId)continue;const groupName=group?.label||"尚未設定環境";if(groupId!==priorEnv){const head=elem("tr",undefined,"environment-group"),cell=elem("td",groupName+(group?" ｜ "+group.effective_from+" 起":""));cell.colSpan=6;head.append(cell);body.append(head);priorEnv=groupId;}
+  const tr=elem("tr");[e.event_date,groupName,[e.title,e.shop_name].filter(Boolean).join(" / "),[e.prefecture,e.division].filter(Boolean).join(" / "),stateLabel(e.sync_state)].forEach(x=>tr.append(elem("td",x)));
   const td=elem("td");td.append(btn("查看",()=>guarded(()=>loadEvent(e.event_id))));tr.append(td);body.append(tr);
  }
 }
 async function refresh(){const d=await edge("events");events=d.events;hasMore=events.length===100;renderEvents();if(current)await loadEvent(current.event.event_id);else if(events.length)await loadEvent(events[0].event_id);}
-$("reload").onclick=()=>guarded(refresh);$("more").onclick=()=>guarded(async()=>{const d=await edge("events",{offset:events.length});const ids=new Set(events.map(e=>e.event_id));events.push(...d.events.filter(e=>!ids.has(e.event_id)));hasMore=d.events.length===100;renderEvents();});$("filter").oninput=renderEvents;$("filterType").onchange=renderEvents;
+$("reload").onclick=()=>{if(typeof researchReload==="function"&&researchReload(activePage))return;guarded(refresh);};$("more").onclick=()=>guarded(async()=>{const d=await edge("events",{offset:events.length});const ids=new Set(events.map(e=>e.event_id));events.push(...d.events.filter(e=>!ids.has(e.event_id)));hasMore=d.events.length===100;renderEvents();});$("filter").oninput=renderEvents;$("filterType").onchange=renderEvents;$("filterEnv").onchange=renderEvents;
 async function loadEvent(id){current=await edge("event",{event_id:id});await loadCatalogMapping();renderDetail();renderAnalysisEvents();}
 function renderDetail(){
  const {event:e,results,decks,missing,unpublished}=current;
- $("detail").hidden=false;$("eventTitle").textContent=e.title;$("eventMeta").textContent=[e.event_date,e.prefecture,e.shop_name,e.division].filter(Boolean).join(" ｜ ");
+ $("detail").hidden=false;$("eventTitle").textContent=e.title;$("eventMeta").textContent=[e.event_date,e.prefecture,e.shop_name,e.division,typeof researchEnvironmentFor==="function"?researchEnvironmentFor("JP",e.event_date)?.label:null].filter(Boolean).join(" ｜ ");
  $("rankN").textContent=results.length;$("deckN").textContent=decks.length;$("pendingN").textContent=missing.length;
  $("syncState").textContent=stateLabel(e.sync_state)+"｜最後同步 "+time(e.last_sync_at)+"｜未公開牌組 "+unpublished+(e.sync_error?"｜"+e.sync_error:"");
  $("syncState").className=missing.length?"warn":"ok";coverage();renderDecks();renderStats();
@@ -270,13 +271,13 @@ $("catalogRepair").onclick=runCatalogRepair;
 
 $("catalogRefresh").onclick=()=>guarded(async()=>{await readCatalogStatus();if(current){await loadCatalogMapping();renderDetail();}clog("已重新讀取即時對照結果。");});
 
-const PAGE_INFO={jp:["賽事資料","日本城市賽","查閱日本城市賽與大型賽事的官方排名、牌組與卡牌明細。"],tw:["賽事資料","台灣賽事","台灣排名網站及賽事入口。"],analysis:["牌組研究","環境分析","依已收錄的排名牌組分析卡牌使用情形。"],sync:["資料管理","更新賽事","查詢官方賽事、收錄排名與補齊牌組。"],catalog:["資料管理","更新卡牌","維護兩地官方卡牌庫及中文名稱對照。"],account:["設定","我的帳號","登入資訊、權限與顯示偏好。"]};
+const PAGE_INFO={jp:["賽事資料","日本城市賽","查閱日本城市賽與大型賽事的官方排名、牌組與卡牌明細。"],tw:["賽事資料","台灣賽事","台灣排名網站及賽事入口。"],analysis:["牌組研究","環境分析","依已收錄的排名牌組分析卡牌使用情形。"],cards:["賽事與研究","卡牌查詢","依名稱、系列及進化家族查詢中日官方卡牌。"],environments:["資料管理","環境管理","分別管理日本與台灣環境的起始日期。"],sync:["資料管理","更新賽事","查詢官方賽事、收錄排名與補齊牌組。"],catalog:["資料管理","更新卡牌","維護兩地官方卡牌庫及中文名稱對照。"],account:["設定","我的帳號","登入資訊、權限與顯示偏好。"]};
 function closeNav(){$("sideNav").classList.remove("open");$("navBackdrop").hidden=true;$("navToggle").setAttribute("aria-expanded","false");}
-function showPage(page){if(!Object.hasOwn(PAGE_INFO,page)||(["sync","catalog"].includes(page)&&role!=="admin"))return;activePage=page;
+function showPage(page){if(!Object.hasOwn(PAGE_INFO,page)||(["sync","catalog","cards","environments"].includes(page)&&role!=="admin"))return;activePage=page;
  document.querySelectorAll("[data-view]").forEach(el=>el.hidden=el.dataset.view!==page);
  document.querySelectorAll("button[data-page]").forEach(el=>{if(el.dataset.page===page)el.setAttribute("aria-current","page");else el.removeAttribute("aria-current");});
  const [eyebrow,title,desc]=PAGE_INFO[page];$("pageEyebrow").textContent=eyebrow;$("pageTitle").textContent=title;$("pageDescription").textContent=desc;closeNav();window.scrollTo({top:0,behavior:"auto"});
- if(page==="analysis")renderStats();if(page==="catalog"&&!busy)readCatalogStatus().catch(e=>clog(e.message));
+ if(page==="analysis")renderStats();if(page==="catalog"&&!busy)readCatalogStatus().catch(e=>clog(e.message));if(typeof researchOnPage==="function")researchOnPage(page);
 }
 document.querySelectorAll("button[data-page]").forEach(el=>el.onclick=()=>showPage(el.dataset.page));
 $("navToggle").onclick=()=>{const open=$("sideNav").classList.toggle("open");$("navBackdrop").hidden=!open;$("navToggle").setAttribute("aria-expanded",String(open));};

@@ -1,0 +1,82 @@
+"use strict";
+// All requests require the existing admin session. Catalog results are native prints, not guessed translations.
+let researchSeriesRows=[],researchProductRows=[],researchEnvs=[],researchFamily=null,researchOffset=0,researchTotal=0,researchMode="cards",researchLoading=0,researchEnvLoading=null,researchSeriesLoading=null,researchCrossLoading=0,researchDetailLoading=0;
+const researchPageSize=48,catLabels={pke:"寶可夢",gds:"物品",tool:"寶可夢道具",sup:"支援者",sta:"競技場",ene:"能量",unknown:"尚未分類"};
+async function researchCall(action,payload={}){
+ await refreshCredential();if(role!=="admin"||!credential?.Authorization)throw Error("需要管理者登入");
+ const r=await fetch(BASE+"/functions/v1/jp-research",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json",...credential},body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(45000)});
+ const v=await r.json();if(!r.ok)throw Error(v.error||"研究資料 HTTP "+r.status);return v;
+}
+const marketName=x=>x==="JP"?"日本":"台灣";
+function researchEnvironmentFor(market,date){return researchEnvs.filter(x=>x.market_code===market&&x.effective_from<=String(date).slice(0,10)).sort((a,b)=>b.effective_from.localeCompare(a.effective_from))[0]||null;}
+function researchOption(value,label){const o=elem("option",label);o.value=value;return o;}
+function researchEnvOptions(){for(const id of ["filterEnv","crossEnv"]){const select=$(id),old=select.value;select.replaceChildren(researchOption("",id==="crossEnv"?"全部日本環境":"全部環境"),researchOption("unassigned","尚未設定環境"));for(const e of researchEnvs.filter(x=>x.market_code==="JP"))select.append(researchOption(e.id,e.label+"（"+e.effective_from+" 起）"));select.value=[...select.options].some(o=>o.value===old)?old:"";}}
+async function loadResearchEnvs(force=false){
+ if(researchEnvLoading)return researchEnvLoading;
+ if(researchEnvs.length&&!force)return;
+ const epoch=sessionEpoch;
+ researchEnvLoading=(async()=>{const v=await researchCall("environments");if(epoch!==sessionEpoch)return;researchEnvs=v.rows;researchEnvOptions();renderEvents();if(current)renderDetail();renderEnvRows();})();
+ try{await researchEnvLoading;}finally{researchEnvLoading=null;}
+}
+function renderEnvRows(){
+ const root=$("envRows"),market=$("envMarket").value;root.replaceChildren();
+ for(const e of researchEnvs.filter(x=>x.market_code===market)){
+  const tr=elem("tr");[marketName(e.market_code),e.effective_from,e.label,e.series_code||"—"].forEach(v=>tr.append(elem("td",v)));
+  const td=elem("td");td.append(btn("編輯",()=>{$("envMarket").value=e.market_code;$("envDate").value=e.effective_from;$("envLabel").value=e.label;$("envSeries").value=e.series_code||"";$("envStatus").textContent="同一市場、同一日期儲存會更新該環境；新日期會新增一筆。";}));tr.append(td);root.append(tr);
+ }
+}
+$("envMarket").onchange=renderEnvRows;
+$("envSave").onclick=async()=>{const market=$("envMarket").value,date=$("envDate").value,label=$("envLabel").value.trim(),series=$("envSeries").value.trim();if(!date||!label){$("envStatus").textContent="請填入起始日期與環境名稱";return;}const old=researchEnvs.find(x=>x.market_code===market&&x.effective_from===date);if(old&&!confirm("更新 "+old.label+" 的設定？既有賽事將依新設定重新歸類。"))return;$("envSave").disabled=true;try{await researchCall("environment_save",{market,date,label,series});await loadResearchEnvs(true);$("envStatus").textContent="已儲存；賽事分類已重新計算。";}catch(e){$("envStatus").textContent=e.message;}finally{$("envSave").disabled=false;}};
+async function loadResearchSeries(force=false){if(researchSeriesLoading)return researchSeriesLoading;if(researchSeriesRows.length&&!force)return;const epoch=sessionEpoch;researchSeriesLoading=(async()=>{const v=await researchCall("series");if(epoch!==sessionEpoch)return;researchSeriesRows=v.series;researchProductRows=v.products;renderResearchSeries();})();try{await researchSeriesLoading;}finally{researchSeriesLoading=null;}}
+function renderResearchSeries(){
+ const select=$("researchSeries"),old=select.value,market=$("researchMarket").value,group=new Map();select.replaceChildren(researchOption("","全部系列"));
+ for(const x of researchSeriesRows.filter(x=>market==="ALL"||x.market===market)){
+  if(!x.set_code)continue;const p=group.get(x.set_code)||{code:x.set_code,n:0,name:null,date:null};p.n+=Number(x.n);if(!p.name||x.market==="TW")p.name=x.product_name||p.name;if(x.release_date&&(!p.date||x.release_date>p.date))p.date=x.release_date;group.set(x.set_code,p);
+ }
+ for(const p of [...group.values()].sort((a,b)=>(b.date||"").localeCompare(a.date||"")||b.code.localeCompare(a.code,undefined,{numeric:true})))select.append(researchOption(p.code,p.code+" · "+(p.name||"系列名稱待補")+"（"+p.n+" 張）"));
+ select.value=[...select.options].some(x=>x.value===old)?old:"";
+}
+function researchSetMode(mode){researchMode=mode;$("researchCardMode").classList.toggle("active",mode==="cards");$("researchProductMode").classList.toggle("active",mode==="products");$("researchGrid").hidden=mode!=="cards";$("researchPager").hidden=mode!=="cards";$("researchProducts").hidden=mode!=="products";if(mode==="products")renderResearchProducts();}
+function renderResearchProducts(){
+ const root=$("researchProducts"),market=$("researchMarket").value;root.replaceChildren();const products=researchProductRows.filter(x=>market==="ALL"||x.market_code===market);
+ for(const p of products){const card=elem("button",undefined,"research-product");const image=p.image_url;if(typeof image==="string"&&/^https:\/\/asia\.pokemon-card\.com\/tw\/card-img\/products\/[A-Za-z0-9_.%-]+\.(png|jpe?g)$/i.test(image)){const img=elem("img");img.src=image;img.loading="lazy";img.alt="";img.onerror=()=>img.remove();card.append(img);}const box=elem("div");box.append(elem("strong",p.product_name),elem("span",marketName(p.market_code)+" · "+p.series_code+" · "+(p.release_date||"發售日待補"),"muted"));card.append(box);card.onclick=()=>{$("researchMarket").value=p.market_code;renderResearchSeries();$("researchSeries").value=p.series_code;$("researchQuery").value="";$("researchCategory").value="";researchFamily=null;updateFamilyUI();researchOffset=0;researchSetMode("cards");searchResearchCards();};root.append(card);}
+ $("researchStatus").textContent="已取得 "+products.length+" 筆有官方商品資料的系列；其他系列仍可由卡牌搜尋選擇代碼。";
+}
+function updateFamilyUI(){$("familyFilter").hidden=!researchFamily;$("familyLabel").textContent=researchFamily?"進化鏈： "+researchFamily.label+"（全部進化家族）":"";}
+async function searchResearchCards(){
+ if(role!=="admin")return;researchSetMode("cards");const ticket=++researchLoading,epoch=sessionEpoch;
+ $("researchStatus").textContent="正在搜尋卡牌…";$("researchGo").disabled=true;$("researchPrev").disabled=true;$("researchNext").disabled=true;
+ try{await loadResearchSeries();const v=await researchCall("search",{market:$("researchMarket").value,query:$("researchQuery").value,series:$("researchSeries").value,category:$("researchCategory").value,family:researchFamily?.id??null,offset:researchOffset});if(ticket!==researchLoading||epoch!==sessionEpoch)return;
+  researchTotal=Number(v.total);const root=$("researchGrid");root.replaceChildren();for(const card of v.rows){const box=elem("button",undefined,"research-tile");box.type="button";if(safeCardImage(card.image_url)){const img=elem("img",undefined,"card-image");img.src=card.image_url;img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";img.alt=card.name;img.onerror=()=>{img.removeAttribute("src");img.alt="官方卡圖暫時無法顯示";};box.append(img);}box.append(elem("strong",card.name,"card-name"),elem("span",marketName(card.market)+" · "+(card.set_code||"未分類")+" "+(card.collector_number||""),"research-card-meta"));if(card.other_name)box.append(elem("span",card.other_name,"research-other-name"));box.onclick=()=>openResearchCard(card);root.append(box);}
+  $("researchStatus").textContent="找到 "+researchTotal.toLocaleString("zh-TW")+" 張印刷版本"+(researchFamily?"（同進化家族）":"")+(researchTotal?"":"；請調整搜尋條件");$("researchPageText").textContent=researchTotal?"第 "+(Math.floor(researchOffset/researchPageSize)+1)+" / "+Math.ceil(researchTotal/researchPageSize)+" 頁":"無結果";
+  $("researchPrev").disabled=researchOffset===0;$("researchNext").disabled=researchOffset+researchPageSize>=researchTotal;
+ }catch(e){if(ticket===researchLoading){$("researchStatus").textContent="查詢失敗："+e.message;$("researchGrid").replaceChildren();}}finally{if(ticket===researchLoading)$("researchGo").disabled=false;}
+}
+function researchNewSearch(){researchOffset=0;searchResearchCards();}
+$("researchGo").onclick=researchNewSearch;$("researchQuery").onkeydown=e=>{if(e.key==="Enter")researchNewSearch();};
+$("researchSeries").onchange=researchNewSearch;$("researchCategory").onchange=researchNewSearch;
+$("researchMarket").onchange=()=>{renderResearchSeries();if(researchMode==="products")renderResearchProducts();else researchNewSearch();};
+$("researchCardMode").onclick=()=>{researchSetMode("cards");researchNewSearch();};
+$("researchProductMode").onclick=async()=>{try{await loadResearchSeries();researchSetMode("products");}catch(e){$("researchStatus").textContent=e.message;}};
+$("researchClear").onclick=()=>{$("researchQuery").value="";$("researchSeries").value="";$("researchCategory").value="";researchFamily=null;updateFamilyUI();researchNewSearch();};
+$("familyClear").onclick=()=>{researchFamily=null;updateFamilyUI();researchNewSearch();};
+$("researchPrev").onclick=()=>{researchOffset=Math.max(0,researchOffset-researchPageSize);searchResearchCards();};$("researchNext").onclick=()=>{if(researchOffset+researchPageSize<researchTotal){researchOffset+=researchPageSize;searchResearchCards();}};
+function officialCardLink(card){if(card.market==="JP"&&/^\d{1,10}$/.test(card.card_id))return "https://www.pokemon-card.com/card-search/details.php/card/"+card.card_id;if(card.market==="TW"&&/^\d{1,10}$/.test(card.card_id))return "https://asia.pokemon-card.com/tw/card-search/detail/"+card.card_id+"/";return "";}
+function researchLink(label,url){const a=elem("a",label);a.href=url;a.target="_blank";a.rel="noopener noreferrer";return a;}
+function openResearchCard(card){
+ const ticket=++researchDetailLoading,epoch=sessionEpoch,root=$("researchModalBody");root.replaceChildren();$("researchModalTitle").textContent=card.name;
+ if(safeCardImage(card.image_url)){const a=researchLink("",card.image_url);const img=elem("img",undefined,"research-detail-image");img.src=card.image_url;img.alt=card.name;img.referrerPolicy="no-referrer";a.append(img);root.append(a);}
+ const detail=elem("div",undefined,"research-detail-text");detail.append(elem("h3",card.name));if(card.other_name)detail.append(elem("p",card.other_name,"muted"));for(const [label,value] of [["市場",marketName(card.market)],["商品系列",card.product_name||card.set_code||"未分類"],["編號",[card.set_code,card.collector_number].filter(Boolean).join(" ")],["發售日期",card.release_date],["繪師",card.illustrator],["HP",card.hp],["卡牌類別",catLabels[card.category]||"尚未分類"]])if(value!=null&&value!=="")detail.append(elem("p",label+"："+value));
+ const controls=elem("div",undefined,"row");const family=btn("搜尋進化鏈",()=>{researchFamily={id:card.family_id,label:card.market==="TW"?(card.species_zh||card.name):(card.species_ja||card.name)};$("researchModal").close();$("researchQuery").value="";$("researchSeries").value="";$("researchCategory").value="pke";updateFamilyUI();researchNewSearch();});family.className="primary";family.disabled=!card.family_id;controls.append(family,btn("搜尋同名版本",()=>{$("researchModal").close();researchFamily=null;updateFamilyUI();$("researchQuery").value=card.name;$("researchSeries").value="";$("researchCategory").value="";researchNewSearch();}));if(!card.family_id)detail.append(elem("p","尚未建立此卡的進化家族對照。","muted"));detail.append(controls);const official=officialCardLink(card);if(official)detail.append(researchLink("查看官方卡牌資料 ↗",official));root.append(detail);
+ $("researchUsage").textContent="正在讀取使用情形…";if(!$("researchModal").open)$("researchModal").showModal();
+ researchCall("usage",{market:card.market,card_id:card.card_id}).then(v=>{if(ticket!==researchDetailLoading||epoch!==sessionEpoch||!$("researchModal").open)return;const node=$("researchUsage");node.replaceChildren();if(!v.linked){node.textContent="尚無精確中日版本對照，暫不能計算這張台灣卡的日本賽事使用率。";return;}node.append(elem("p","以 "+v.decks+" 副已收錄日本排名牌組為分母：使用 "+v.used+" 副（"+(v.decks?(100*v.used/v.decks).toFixed(1):"0")+"%），平均 "+(v.used?(v.copies/v.used).toFixed(2):"—")+" 張。僅計算此印刷版本，不等於整張卡的所有版本使用率。"));for(const e of v.rows){const row=elem("div",undefined,"research-usage-row");row.append(elem("span",e.event_date+" ｜ "+(e.shop_name||e.title)+" ｜ 第 "+e.rank+" 名 ×"+e.copies));row.append(btn("查看賽事",()=>{$("researchModal").close();showPage("jp");guarded(()=>loadEvent(e.event_id));}));node.append(row);}}).catch(e=>{if(ticket===researchDetailLoading)$("researchUsage").textContent=e.message;});
+}
+$("researchModalClose").onclick=()=>$("researchModal").close();
+async function loadResearchCross(){
+ if(role!=="admin")return;const ticket=++researchCrossLoading,epoch=sessionEpoch;$("crossRun").disabled=true;$("crossNote").textContent="正在分析已收錄的日本排名牌組…";
+ try{await loadResearchEnvs();const v=await researchCall("stats",{environment:$("crossEnv").value,query:$("crossQuery").value});if(ticket!==researchCrossLoading||epoch!==sessionEpoch)return;$("crossEvents").textContent=v.events;$("crossDecks").textContent=v.decks;$("crossNote").textContent="統計 "+v.events+" 場、"+v.decks+" 副完整排名牌組；依單卡印刷版本，最多顯示前150筆。平均投入以有使用的牌組為分母；不是全體選手使用率或勝率。";const root=$("crossRows");root.replaceChildren();for(const x of v.rows){const tr=elem("tr"),label=(x.zh_name||x.name_jp)+(x.zh_name?" / "+x.name_jp:"")+" "+[x.set_code,x.collector_number].filter(Boolean).join(" ");[label,x.used,(v.decks?100*x.used/v.decks:0).toFixed(1)+"%",x.copies,(x.copies/x.used).toFixed(2)].forEach(y=>tr.append(elem("td",y)));root.append(tr);}}catch(e){if(ticket===researchCrossLoading)$("crossNote").textContent=e.message;}finally{if(ticket===researchCrossLoading)$("crossRun").disabled=false;}
+}
+$("crossRun").onclick=loadResearchCross;$("crossEnv").onchange=loadResearchCross;$("crossQuery").onkeydown=e=>{if(e.key==="Enter")loadResearchCross();};
+function researchOnPage(page){if(role!=="admin")return;if(page==="jp"||page==="environments"||page==="analysis")loadResearchEnvs().catch(e=>{$("envStatus").textContent=e.message;});if(page==="cards"&&!$("researchGrid").children.length)searchResearchCards();if(page==="analysis")loadResearchCross();}
+function researchReload(page){if(role!=="admin")return false;if(page==="cards"){loadResearchSeries(true).then(()=>researchMode==="products"?renderResearchProducts():searchResearchCards()).catch(e=>$("researchStatus").textContent=e.message);return true;}if(page==="environments"){loadResearchEnvs(true).catch(e=>$("envStatus").textContent=e.message);return true;}if(page==="analysis"){loadResearchCross();return false;}return false;}
+function researchReset(){researchLoading++;researchDetailLoading++;researchCrossLoading++;researchEnvs=[];researchSeriesRows=[];researchProductRows=[];researchFamily=null;researchOffset=0;researchTotal=0;researchEnvLoading=null;researchSeriesLoading=null;for(const id of ["researchGrid","researchProducts","envRows","crossRows","researchModalBody","researchUsage"])$(id).replaceChildren();if($("researchModal").open)$("researchModal").close();researchEnvOptions();renderResearchSeries();updateFamilyUI();}
