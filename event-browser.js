@@ -1,6 +1,6 @@
 "use strict";
 // Private archive browser: native result cards and provisional, curated deck groups.
-let browserMode="events",browserGroup="",browserOffset=0,browserData=null,browserKey="",browserTicket=0,browserPending=false;
+let browserMode="events",browserGroup="",browserSubgroup="",browserOffset=0,browserData=null,browserKey="",browserTicket=0,browserPending=false;
 const browserSize=36,divisionLabels={"ジュニア":"孩童組","シニア":"少年組","オープン":"公開組","マスター":"大師組"};
 const browserDivision=x=>divisionLabels[x]||x||"未標示組別";
 const browserType=x=>Number(x)===1?"冠軍聯盟賽":Number(x)===2?"城市聯盟賽":"其他賽事";
@@ -49,30 +49,30 @@ function browserGroupCard(g,total){
  const line=elem("div",undefined,"browser-share-bar"),bar=elem("div");bar.style.width=(total?Math.min(100,100*g.n/total):0)+"%";line.append(bar);content.append(line,elem("span",(total?(100*g.n/total).toFixed(1):"0")+"% 收錄占比","browser-percent"));
  card.append(content);
  if(safeCardImage(g.image)){const img=elem("img",undefined,"browser-art");img.src=g.image;img.alt=g.label+"代表卡";img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";img.onerror=()=>img.remove();card.append(img);}
- card.onclick=()=>{browserGroup=g.group_key;browserOffset=0;$("filter").value="";browserInvalidate();renderEventBrowser();};return card;
+ card.onclick=()=>{browserGroup=g.group_key;browserSubgroup="";browserOffset=0;$("filter").value="";browserInvalidate();renderEventBrowser();};return card;
 }
 function browserDeckCard(e){
  const card=elem("button",undefined,"browser-deck-card");card.type="button";
  const head=browserHeader(e);head.append(elem("span","第 "+e.rank+" 名","browser-rank"));card.append(head);
  if(codeOK(e.deck_code)){const img=elem("img",undefined,"browser-deck-picture");img.src=deckImage(e.deck_code);img.alt="日本官方60張牌組縮圖";img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";img.onerror=()=>img.replaceWith(elem("span","官方縮圖暫無法顯示","muted"));card.append(img);}
  card.append(browserMeta(e),elem("strong",browserEventTitle(e),"browser-event-title"));
- if(e.shop_name)card.append(elem("span",browserShop(e.shop_name),"browser-shop"));card.append(elem("span",e.deck_code,"browser-code"));
+ if(e.shop_name)card.append(elem("span",browserShop(e.shop_name),"browser-shop"));if(e.leaf_label)card.append(elem("span",e.leaf_label,"browser-env"));if(e.method==="tie")card.append(elem("span","同優先候選："+(e.candidates||[]).filter(x=>x.top).map(x=>x.label).join("／"),"browser-partial"));if(e.method==="unknown")card.append(elem("span","未符合辨識規則","browser-partial"));card.append(elem("span",e.deck_code,"browser-code"));
  card.onclick=()=>guarded(async()=>{await loadEvent(Number(e.event_id));const result=current.results.find(x=>x.result_no===e.result_no)||current.results.find(x=>x.deck_code===e.deck_code&&x.rank===e.rank);const deck=current.decks.find(x=>x.deck_code===e.deck_code);if(!result||!deck)throw Error("牌組資料尚未完整");openDeck(result,deck);});return card;
 }
 function browserInvalidate(){browserTicket++;browserKey="";browserData=null;browserPending=false;}
-function browserReset(){browserInvalidate();browserMode="events";browserGroup="";browserOffset=0;$("filter").value="";$("filterDivision").value="";$("eventRows").replaceChildren();}
-function browserRequestKey(){return JSON.stringify([$("filterEnv").value,$("filterDivision").value,Number($("filterType").value||0),browserGroup,browserOffset]);}
+function browserReset(){browserInvalidate();browserMode="events";browserGroup="";browserSubgroup="";browserOffset=0;$("filter").value="";$("filterDivision").value="";$("eventRows").replaceChildren();}
+function browserRequestKey(){return JSON.stringify([$("filterEnv").value,$("filterDivision").value,Number($("filterType").value||0),browserGroup,browserSubgroup,browserOffset]);}
 function renderBrowserGroups(){
  if(!browserData)return;const root=$("eventRows");root.replaceChildren();const q=$("filter").value.trim().toLowerCase(),data=browserData;
  if(browserGroup){
-  const group=data.groups.find(g=>g.group_key===browserGroup);$("browserGroupTitle").textContent=group?.label||"牌組分類";
-  $("browserStatus").textContent="符合 "+data.count+" 副完整排名牌組｜暫定主流分類，非官方牌組名稱。";
+  const group=data.groups.find(g=>g.group_key===browserGroup);$("browserGroupTitle").textContent=group?.label||"牌組分類";const sub=$("browserSubgroup");sub.replaceChildren(researchOption("","全部子類型"));for(const x of data.subgroups||[])sub.append(researchOption(x.key,x.label+"（"+x.n+" 副）"));sub.hidden=(data.subgroups||[]).length<=1;sub.value=browserSubgroup;
+  $("browserStatus").textContent="符合 "+data.count+" 副完整排名牌組｜依手動指定、自訂規則及預設分類。";
   for(const row of data.rows)root.append(browserDeckCard(row));
   if(!data.rows.length)browserEmpty("目前沒有符合此篩選條件的牌組。");
   $("browserPager").hidden=data.count<=browserSize;$("browserPageText").textContent="第 "+(Math.floor(browserOffset/browserSize)+1)+" / "+Math.max(1,Math.ceil(data.count/browserSize))+" 頁";$("browserPrev").disabled=browserOffset===0;$("browserNext").disabled=browserOffset+browserSize>=data.count;
  }else{
   const groups=data.groups.filter(g=>!q||[g.label,g.jp,g.group_key].join(" ").toLowerCase().includes(q));
-  $("browserStatus").textContent="共 "+data.total+" 副完整排名牌組｜"+groups.length+" 種顯示分類。依主力卡及投入張數暫定分類；未確認構築不強制歸類，占比不是勝率。";
+  $("browserStatus").textContent="共 "+data.total+" 副完整排名牌組｜"+groups.length+" 種顯示分類。自訂規則優先，未確認構築保留待分類，占比不是勝率。";
   for(const g of groups)root.append(browserGroupCard(g,data.total));
   if(!groups.length)browserEmpty("沒有符合條件的牌組類型。");
  }
@@ -81,7 +81,7 @@ async function fetchBrowserGroups(){
  const key=browserRequestKey();if(browserKey===key&&browserData){renderBrowserGroups();return;}if(browserPending&&browserKey===key)return;
  const ticket=++browserTicket,epoch=sessionEpoch;browserPending=true;browserKey=key;browserData=null;browserEmpty("正在讀取牌組分類…");$("browserStatus").textContent="正在統計已收錄的完整牌組…";
  try{
-  const data=await researchCall("deck_browser",{environment:$("filterEnv").value,division:$("filterDivision").value,type:Number($("filterType").value||0),group:browserGroup,offset:browserOffset});
+  const data=await researchCall("deck_browser",{environment:$("filterEnv").value,division:$("filterDivision").value,type:Number($("filterType").value||0),group:browserGroup,subgroup:browserSubgroup,offset:browserOffset});
   if(ticket!==browserTicket||epoch!==sessionEpoch||browserMode!=="decks")return;
   browserData=data;renderBrowserGroups();
  }catch(e){if(ticket===browserTicket){browserKey="";$("browserStatus").textContent="牌組分類讀取失敗："+e.message;browserEmpty("可切換篩選或重新讀取。");}}
@@ -91,11 +91,13 @@ function renderEventBrowser(){
  if(role!=="admin"&&browserMode==="decks")browserMode="events";
  const decks=browserMode==="decks";$("jpPage").dataset.browseMode=browserMode;
  for(const [id,active] of [["browseEvents",!decks],["browseDecks",decks]]){$(id).classList.toggle("active",active);$(id).setAttribute("aria-pressed",String(active));}
- $("browserBreadcrumb").hidden=!decks||!browserGroup;$("browserPager").hidden=true;$("filter").hidden=decks&&!!browserGroup;
+ $("browserBreadcrumb").hidden=!decks||!browserGroup;if(!decks||!browserGroup)$("browserSubgroup").hidden=true;$("browserPager").hidden=true;$("filter").hidden=decks&&!!browserGroup;
  $("filter").placeholder=decks?"搜尋牌組名稱，例如多龍":"搜尋日期、地區、店家、組別";$("filter").setAttribute("aria-label",decks?"搜尋牌組":"搜尋賽事");
  if(decks){$("more").hidden=true;fetchBrowserGroups();}else browserEventList();
 }
-function browserSwitch(mode){if(mode==="decks"&&role!=="admin")return;browserMode=mode;browserGroup="";browserOffset=0;$("filter").value="";browserInvalidate();renderEventBrowser();}
-$("browseEvents").onclick=()=>browserSwitch("events");$("browseDecks").onclick=()=>browserSwitch("decks");$("browserBack").onclick=()=>{browserGroup="";browserOffset=0;browserInvalidate();renderEventBrowser();};
+function browserSwitch(mode){if(mode==="decks"&&role!=="admin")return;browserMode=mode;browserGroup="";browserSubgroup="";browserOffset=0;$("filter").value="";browserInvalidate();renderEventBrowser();}
+$("browseEvents").onclick=()=>browserSwitch("events");$("browseDecks").onclick=()=>browserSwitch("decks");$("browserBack").onclick=()=>{browserGroup="";browserSubgroup="";browserOffset=0;browserInvalidate();renderEventBrowser();};
 for(const id of ["filterType","filterDivision","filterEnv"])$(id).onchange=()=>{browserOffset=0;if(browserMode==="decks")browserInvalidate();renderEventBrowser();};
 $("filter").oninput=()=>renderEventBrowser();$("browserPrev").onclick=()=>{browserOffset=Math.max(0,browserOffset-browserSize);browserInvalidate();renderEventBrowser();};$("browserNext").onclick=()=>{if(browserData&&browserOffset+browserSize<browserData.count){browserOffset+=browserSize;browserInvalidate();renderEventBrowser();}};
+
+$("browserSubgroup").onchange=()=>{browserSubgroup=$("browserSubgroup").value;browserOffset=0;browserInvalidate();renderEventBrowser();};

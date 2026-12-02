@@ -43,10 +43,31 @@ Deno.serve(async(req)=>{
    const saved=await db("research_environment?on_conflict=market_code,effective_from",{market_code:market,effective_from:date,label:label.trim(),series_code:series.trim()||null,source_url:null},"resolution=merge-duplicates,return=representation");
    return reply({saved:saved[0]});
   }
+  if(p.action==="rule_list"){
+   return reply({types:await db("research_deck_type?select=*&order=label.asc&limit=1000"),rules:await db("research_deck_rule?select=*&order=priority.desc&limit=1000"),builtin:await db("research_builtin_deck_rules?select=*&limit=1000")});
+  }
+  const groupOK=(x:unknown)=>typeof x==="string"&&/^[a-z0-9-]{1,40}$/.test(x)&&!["mixed","unknown","pending"].includes(x);
+  const deckOK=(x:unknown)=>typeof x==="string"&&/^[A-Za-z0-9]{6}-[A-Za-z0-9]{6}-[A-Za-z0-9]{6}$/.test(x);
+  if(p.action==="rule_save"){
+   const key=p.key||"c-"+crypto.randomUUID(),label=str(p.label,80),parent=p.parent??null,market=p.image_market??"KEEP",image=p.image_id??null;
+   const validCond=(x:any)=>x&&["name","print"].includes(x.kind)&&typeof x.value==="string"&&x.value.length>=1&&x.value.length<=160&&Number.isInteger(x.min)&&x.min>=1&&x.min<=60;
+   if(!groupOK(key)||!label?.trim()||parent!==null&&!groupOK(parent)||!["JP","TW","KEEP","NONE"].includes(market)||image!==null&&(!idOK(image)||!["JP","TW"].includes(market))||!Number.isInteger(p.priority)||p.priority<0||p.priority>10000||typeof p.enabled!=="boolean"||!Array.isArray(p.required)||p.required.length<1||p.required.length>20||!p.required.every(validCond)||!Array.isArray(p.excluded)||p.excluded.length>20||!p.excluded.every(validCond))return reply({error:"請檢查名稱、優先度及必要／排除卡牌"},400);
+   return reply(await db("rpc/research_rule_save",{p_key:key,p_label:label.trim(),p_parent:parent,p_image_market:market,p_image_id:image,p_priority:p.priority,p_enabled:p.enabled,p_required:p.required.map(({kind,value,min}:any)=>({kind,value,min})),p_excluded:p.excluded.map(({kind,value,min}:any)=>({kind,value,min}))}));
+  }
+  if(p.action==="deck_test"){
+   if(!deckOK(p.deck_code))return reply({error:"請輸入有效的官方 Deck Code"},400);
+   const v=await db("rpc/research_deck_test",{p_deck:p.deck_code});
+   if(!v)return reply({error:"尚未收錄此完整牌組"},404);return reply(v);
+  }
+  if(p.action==="override_save"){
+   if(!deckOK(p.deck_code)||p.key!==null&&!groupOK(p.key))return reply({error:"分類或牌組代碼錯誤"},400);
+   return reply(await db("rpc/research_override_save",{p_deck:p.deck_code,p_key:p.key}));
+  }
   if(p.action==="deck_browser"){
    const division=p.division??"",type=p.type??0,group=str(p.group??"",40),offset=p.offset??0;
    if(!envOK(p.environment)||!["","ジュニア","シニア","オープン","マスター"].includes(division)||![0,1,2].includes(type)||group===null||!/^[a-z0-9-]*$/.test(group)||!Number.isInteger(offset)||offset<0||offset>100000)return reply({error:"查詢條件錯誤"},400);
-   return reply(await db("rpc/research_deck_browser",{p_environment:p.environment,p_division:division,p_type:type,p_group:group,p_offset:offset}));
+   const sub=str(p.subgroup??"",40);if(sub===null||!/^[a-z0-9-]*$/.test(sub))return reply({error:"子類型錯誤"},400);
+   return reply(await db("rpc/research_deck_browser_v130",{p_environment:p.environment,p_division:division,p_type:type,p_group:group,p_offset:offset,p_subgroup:sub}));
   }
   if(p.action==="stats"){
    const q=str(p.query??"",120);if(!envOK(p.environment)||q===null)return reply({error:"Invalid query"},400);
