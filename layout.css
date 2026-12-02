@@ -23,3 +23,6 @@ body{background:#f4f6f9}header.topbar{position:sticky;top:0;z-index:20;padding:1
 
 /* v1.3.2 independent event detail view */
 .event-detail-nav{margin:0 0 12px;gap:10px;align-items:center}.event-detail-nav .grow{min-width:0;overflow-wrap:anywhere}.event-detail-nav button{flex:none}#eventDetailPage[hidden],#eventDetailRetry[hidden],#detail[hidden]{display:none!important}#eventMappingStatus:empty{display:none}#eventMappingStatus{font-size:12px}@media(max-width:600px){.event-detail-nav{flex-wrap:wrap}.event-detail-nav .grow{flex:1 1 100%;font-size:12px}}
+
+/* v1.3.2 event ranking archetype labels */
+.event-deck-label{font-size:15px;font-weight:700;color:#1b559a;line-height:1.45;margin:10px 0;overflow-wrap:anywhere}.event-deck-label.unclassified{font-size:13px;font-weight:500;color:#62758b}@media(max-width:600px){.event-deck-label{font-size:13px}}

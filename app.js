@@ -55,6 +55,7 @@ async function loadEvent(id){
  current=data;eventMappingTicket++;catalogById.clear();catalogByName.clear();manualNames.clear();
  $("eventMappingStatus").textContent="繁中對照載入中…";
  renderDetail();renderAnalysisEvents();
+ loadEventDeckLabels(data).catch(()=>{});
  if(activePage==="eventDetail"&&Number(eventDetailTarget?.event_id)===Number(id)){$("eventDetailStatus").textContent="已載入 "+data.results.length+" 筆排名｜"+data.decks.length+" 副完整牌組";$("eventDetailRetry").hidden=true;}
  await loadCatalogMapping();
  if(!valid()||current!==data)return false;
@@ -83,14 +84,36 @@ function renderDetail(){
  $("syncState").textContent=stateLabel(e.sync_state)+"｜最後同步 "+time(e.last_sync_at)+"｜未公開牌組 "+unpublished+(e.sync_error?"｜"+e.sync_error:"");
  $("syncState").className=missing.length?"warn":"ok";coverage();renderDecks();renderStats();
 }
+function eventDeckLabel(snapshot,code,complete){
+ if(!complete)return "牌組待補";
+ const row=snapshot?.deckLabels?.get(code);
+ if(row)return row.leaf_label||row.group_label||"尚未分類";
+ return snapshot?.deckLabelState==="error"?"分類暫時無法讀取":snapshot?.deckLabelState==="ready"?"尚未分類":role!=="admin"?"未提供分類":"辨識結果載入中…";
+}
+async function loadEventDeckLabels(snapshot){
+ if(role!=="admin")return;
+ const epoch=sessionEpoch;const valid=()=>current===snapshot&&epoch===sessionEpoch;
+ snapshot.deckLabelState="loading";snapshot.deckLabels=new Map();
+ const codes=[...new Set(snapshot.decks.filter(d=>d.total_cards===60&&codeOK(d.deck_code)).map(d=>d.deck_code))];
+ try{
+  const tasks=[];for(let i=0;i<codes.length;i+=64)tasks.push(researchCall("event_deck_labels",{codes:codes.slice(i,i+64)}));
+  const values=await Promise.all(tasks);if(!valid())return;
+  const allowed=new Set(codes);
+  for(const v of values)for(const row of v.rows||[])if(allowed.has(row.deck_code))snapshot.deckLabels.set(row.deck_code,row);
+  snapshot.deckLabelState="ready";
+ }catch(e){if(!valid())return;snapshot.deckLabelState="error";}
+ if(!valid())return;
+ if($("deckSearch").value.trim())renderDecks();
+ else for(const label of $("decks").querySelectorAll(".event-deck-label")){const code=label.dataset.deckCode;label.textContent=eventDeckLabel(snapshot,code,label.dataset.complete==="true");label.classList.toggle("unclassified",!snapshot.deckLabels.has(code)||["tie","unknown"].includes(snapshot.deckLabels.get(code)?.method));}
+}
 function renderDecks(){
  if(!current)return;const root=$("decks"),q=$("deckSearch").value.trim().toLowerCase(),map=new Map(current.decks.map(x=>[x.deck_code,x]));root.replaceChildren();
- for(const r of current.results){const d=map.get(r.deck_code);if(q&&!String(r.deck_code||"").toLowerCase().includes(q)&&!d?.cards.some(c=>matchesName(c.name_jp,q)))continue;
+ for(const r of current.results){const d=map.get(r.deck_code),classification=current.deckLabels?.get(r.deck_code),labelText=eventDeckLabel(current,r.deck_code,d?.total_cards===60);if(q&&!String(r.deck_code||"").toLowerCase().includes(q)&&!labelText.toLowerCase().includes(q)&&!String(classification?.group_label||"").toLowerCase().includes(q)&&!d?.cards.some(c=>matchesName(c.name_jp,q)))continue;
  const a=elem("article",undefined,"deck");a.append(elem("h3","第 "+r.rank+" 名"));
  if(!r.deck_code){a.append(elem("p","官方未公開牌組","muted"));root.append(a);continue;}
  if(showThumbs&&codeOK(r.deck_code)){const img=elem("img",undefined,"thumb");img.loading="lazy";img.alt="官方牌組縮圖";img.referrerPolicy="no-referrer";img.src=deckImage(r.deck_code);img.decoding="async";img.onerror=()=>{img.replaceWith(elem("p","官方縮圖暫時無法顯示","muted"));};img.onclick=()=>openDeck(r,d);a.append(img);}
- a.append(elem("p",r.deck_code,"code"));const row=elem("div",undefined,"row");
- row.append(btn("複製代碼",async()=>{try{await navigator.clipboard.writeText(r.deck_code);log("已複製："+r.deck_code);}catch{log("請手動複製代碼");}}));
+ const label=elem("p",labelText,"event-deck-label");label.dataset.deckCode=r.deck_code;label.dataset.complete=String(d?.total_cards===60);label.classList.toggle("unclassified",!classification||["tie","unknown"].includes(classification.method));a.append(label);const row=elem("div",undefined,"row");
+ const copy=btn("複製代碼",async()=>{try{await navigator.clipboard.writeText(r.deck_code);copy.textContent="已複製";setTimeout(()=>{copy.textContent="複製代碼";},1500);}catch{window.prompt("請複製牌組代碼",r.deck_code);}});row.append(copy);
  if(d)row.append(btn("牌組詳情",()=>openDeck(r,d)));else row.append(elem("span","待補","warn"));
  if(codeOK(r.deck_code)){const link=elem("a","官方卡表");link.href="https://www.pokemon-card.com/deck/confirm.html/deckID/"+r.deck_code;link.target="_blank";link.rel="noopener noreferrer";row.append(link);}a.append(row);root.append(a);
  }

@@ -60,6 +60,12 @@ Deno.serve(async(req)=>{
    if(!groupOK(key)||!label?.trim()||parent!==null&&!groupOK(parent)||!["JP","TW","KEEP","NONE"].includes(market)||image!==null&&(!idOK(image)||!["JP","TW"].includes(market))||!Number.isInteger(p.priority)||p.priority<0||p.priority>10000||typeof p.enabled!=="boolean"||!Array.isArray(p.required)||p.required.length<1||p.required.length>20||!p.required.every(validCond)||!Array.isArray(p.excluded)||p.excluded.length>20||!p.excluded.every(validCond))return reply({error:"請檢查名稱、優先度及必要／排除卡牌"},400);
    return reply(await db("rpc/research_rule_save",{p_key:key,p_label:label.trim(),p_parent:parent,p_image_market:market,p_image_id:image,p_priority:p.priority,p_enabled:p.enabled,p_required:p.required.map(({kind,value,min}:any)=>({kind,value,min})),p_excluded:p.excluded.map(({kind,value,min}:any)=>({kind,value,min}))}));
   }
+  if(p.action==="event_deck_labels"){
+   if(!Array.isArray(p.codes)||p.codes.length>64||!p.codes.every(deckOK))return reply({error:"牌組代碼格式錯誤"},400);
+   const codes=[...new Set<string>(p.codes)];
+   if(!codes.length)return reply({rows:[]});
+   return reply({rows:await db("research_deck_classified?deck_code=in.("+codes.join(",")+")&select=deck_code,leaf_label,group_label,method")});
+  }
   if(p.action==="deck_detail"){
    if(!deckOK(p.deck_code))return reply({error:"牌組代碼格式錯誤"},400);
    const rows=await db("jp_decks?deck_code=eq."+p.deck_code+"&total_cards=eq.60&select=deck_code,total_cards,cards&limit=1");
