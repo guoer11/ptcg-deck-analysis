@@ -43,6 +43,11 @@ Deno.serve(async(req)=>{
    const saved=await db("research_environment?on_conflict=market_code,effective_from",{market_code:market,effective_from:date,label:label.trim(),series_code:series.trim()||null,source_url:null},"resolution=merge-duplicates,return=representation");
    return reply({saved:saved[0]});
   }
+  if(p.action==="deck_browser"){
+   const division=p.division??"",type=p.type??0,group=str(p.group??"",40),offset=p.offset??0;
+   if(!envOK(p.environment)||!["","ジュニア","シニア","オープン","マスター"].includes(division)||![0,1,2].includes(type)||group===null||!/^[a-z0-9-]*$/.test(group)||!Number.isInteger(offset)||offset<0||offset>100000)return reply({error:"查詢條件錯誤"},400);
+   return reply(await db("rpc/research_deck_browser",{p_environment:p.environment,p_division:division,p_type:type,p_group:group,p_offset:offset}));
+  }
   if(p.action==="stats"){
    const q=str(p.query??"",120);if(!envOK(p.environment)||q===null)return reply({error:"Invalid query"},400);
    return reply(await db("rpc/research_stats",{p_environment:p.environment,p_query:q.trim()}));
