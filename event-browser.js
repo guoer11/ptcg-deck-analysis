@@ -57,7 +57,7 @@ function browserDeckCard(e){
  if(codeOK(e.deck_code)){const img=elem("img",undefined,"browser-deck-picture");img.src=deckImage(e.deck_code);img.alt="日本官方60張牌組縮圖";img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";img.onerror=()=>img.replaceWith(elem("span","官方縮圖暫無法顯示","muted"));card.append(img);}
  card.append(browserMeta(e),elem("strong",browserEventTitle(e),"browser-event-title"));
  if(e.shop_name)card.append(elem("span",browserShop(e.shop_name),"browser-shop"));if(e.leaf_label)card.append(elem("span",e.leaf_label,"browser-env"));if(e.method==="tie")card.append(elem("span","同優先候選："+(e.candidates||[]).filter(x=>x.top).map(x=>x.label).join("／"),"browser-partial"));if(e.method==="unknown")card.append(elem("span","未符合辨識規則","browser-partial"));card.append(elem("span",e.deck_code,"browser-code"));
- card.onclick=()=>guarded(async()=>{await loadEvent(Number(e.event_id));const result=current.results.find(x=>x.result_no===e.result_no)||current.results.find(x=>x.deck_code===e.deck_code&&x.rank===e.rank);const deck=current.decks.find(x=>x.deck_code===e.deck_code);if(!result||!deck)throw Error("牌組資料尚未完整");openDeck(result,deck);});return card;
+ card.onclick=()=>openBrowserDeck(e);return card;
 }
 function browserInvalidate(){browserTicket++;browserKey="";browserData=null;browserPending=false;}
 function browserReset(){browserInvalidate();browserMode="events";browserGroup="";browserSubgroup="";browserOffset=0;$("filter").value="";$("filterDivision").value="";$("eventRows").replaceChildren();}

@@ -60,6 +60,22 @@ Deno.serve(async(req)=>{
    if(!groupOK(key)||!label?.trim()||parent!==null&&!groupOK(parent)||!["JP","TW","KEEP","NONE"].includes(market)||image!==null&&(!idOK(image)||!["JP","TW"].includes(market))||!Number.isInteger(p.priority)||p.priority<0||p.priority>10000||typeof p.enabled!=="boolean"||!Array.isArray(p.required)||p.required.length<1||p.required.length>20||!p.required.every(validCond)||!Array.isArray(p.excluded)||p.excluded.length>20||!p.excluded.every(validCond))return reply({error:"請檢查名稱、優先度及必要／排除卡牌"},400);
    return reply(await db("rpc/research_rule_save",{p_key:key,p_label:label.trim(),p_parent:parent,p_image_market:market,p_image_id:image,p_priority:p.priority,p_enabled:p.enabled,p_required:p.required.map(({kind,value,min}:any)=>({kind,value,min})),p_excluded:p.excluded.map(({kind,value,min}:any)=>({kind,value,min}))}));
   }
+  if(p.action==="deck_detail"){
+   if(!deckOK(p.deck_code))return reply({error:"牌組代碼格式錯誤"},400);
+   const rows=await db("jp_decks?deck_code=eq."+p.deck_code+"&total_cards=eq.60&select=deck_code,total_cards,cards&limit=1");
+   if(!rows.length)return reply({error:"尚未收錄此完整牌組"},404);
+   const deck=rows[0];
+   const ids=[...new Set<string>(deck.cards.map((x:any)=>String(x.card_id)).filter((x:string)=>idOK(x)))];
+   const names=[...new Set<string>(deck.cards.map((x:any)=>x.name_jp).filter((x:unknown)=>typeof x==="string"&&x.length>0&&x.length<=200))];
+   const filter=encodeURIComponent("in.("+names.map(x=>'"'+x.replaceAll("\\","\\\\").replaceAll('"','\\"')+'"').join(",")+")");
+   const results=await Promise.allSettled([
+    ids.length?db("card_name_mapping?jp_card_id=in.("+ids.join(",")+")&select=jp_card_id,jp_name,zh_name,tw_image_url"):Promise.resolve([]),
+    names.length?db("card_name_by_name?jp_name="+filter+"&select=jp_name,zh_name"):Promise.resolve([]),
+    names.length?db("card_name_overrides?jp_name="+filter+"&select=jp_name,zh_name"):Promise.resolve([])
+   ]);
+   const values=results.map(x=>x.status==="fulfilled"?x.value:[]);
+   return reply({deck,exact:values[0],officialNames:values[1],manual:values[2],mappingIncomplete:results.some(x=>x.status==="rejected")});
+  }
   if(p.action==="deck_test"){
    if(!deckOK(p.deck_code))return reply({error:"請輸入有效的官方 Deck Code"},400);
    const v=await db("rpc/research_deck_test",{p_deck:p.deck_code});

@@ -2,21 +2,21 @@
 const $=id=>document.getElementById(id), BASE="https://gizxguchmaatxaopfnxo.supabase.co", EDGE=BASE+"/functions/v1/jp-analysis", PUB="sb_publishable_BVZrbkLuwSc4Lt75QQ3syA_2fTzqc4K", API="https://players.pokemon-card.com/", pause=()=>new Promise(r=>setTimeout(r,1000));
 let credential=null,role="",events=[],current=null,candidates=[],busy=false,showThumbs=true,hasMore=false,activePage="jp";
 let cardLang="zh";try{const saved=localStorage.getItem("jp-analysis-card-lang");if(["zh","jp","both"].includes(saved))cardLang=saved;}catch{}
-let activeDeck=null;
+let activeDeck=null,deckModalTicket=0;const quickDeckCache=new Map();
 function syncLangButtons(){document.querySelectorAll("button[data-lang]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.lang===cardLang)));}
 syncLangButtons();
 let catalogById=new Map(),catalogByName=new Map(),manualNames=new Map(),catalogStatus=null,catalogStop=false,refreshToken=null,expiresAt=0;
 const SESSION_KEY="ptcg-deck-analysis:auth-session:v1";
 let refreshInFlight=null,sessionEpoch=0;
 const entry=jp=>catalogByName.get(jp)||(Object.hasOwn(CARD_NAMES_ZH,jp)?CARD_NAMES_ZH[jp]:null)||(manualNames.has(jp)?{zh:manualNames.get(jp),manual:true}:null);
-function cardNameOf(c){const exact=catalogById.get(String(c.card_id));if(!exact||cardLang==="jp")return nameOf(c.name_jp);return cardLang==="both"?exact.zh_name+" / "+c.name_jp:exact.zh_name;}
-function cardImageOf(c){return cardLang==="zh"?(catalogById.get(String(c.card_id))?.tw_image_url||c.image_url):c.image_url;}
+function cardNameOf(c,mapping=null){const exact=(mapping?.byId||catalogById).get(String(c.card_id));if(cardLang==="jp")return c.name_jp;if(exact)return cardLang==="both"?exact.zh_name+" / "+c.name_jp:exact.zh_name;if(!mapping)return nameOf(c.name_jp);const jp=c.name_jp,e=mapping.byName.get(jp)||(Object.hasOwn(CARD_NAMES_ZH,jp)?CARD_NAMES_ZH[jp]:null)||(mapping.manual.has(jp)?{zh:mapping.manual.get(jp),manual:true}:null);return e?.zh?(cardLang==="both"?e.zh+" / "+jp:e.zh+(e.manual?"（暫譯）":"")):jp+"（待對照）";}
+function cardImageOf(c,mapping=null){return cardLang==="zh"?((mapping?.byId||catalogById).get(String(c.card_id))?.tw_image_url||c.image_url):c.image_url;}
 const nameOf=jp=>cardLang==="jp"?jp:entry(jp)?.zh?(cardLang==="both"?entry(jp).zh+" / "+jp:entry(jp).zh+(entry(jp).manual?"（暫譯）":"")):jp+"（待對照）";
 const matchesName=(jp,q)=>jp.toLowerCase().includes(q)||(entry(jp)?.zh||"").toLowerCase().includes(q);
 const uniqueNames=()=>[...new Set((current?.decks||[]).flatMap(d=>d.cards.map(c=>c.name_jp)))].sort((a,b)=>a.localeCompare(b,"ja"));
 function coverage(){const all=uniqueNames(),missing=all.filter(x=>!entry(x));$("nameCoverage").textContent="繁中名稱對照："+(all.length-missing.length)+" / "+all.length+" 種；待對照 "+missing.length+" 種";$("copyMissing").disabled=!missing.length;}
 $("copyMissing").onclick=async()=>{try{await navigator.clipboard.writeText(uniqueNames().filter(x=>!entry(x)).join("\n"));log("已複製待對照卡名");}catch{log("無法複製，請手動查看待對照卡名");}};
-document.querySelectorAll("button[data-lang]").forEach(b=>b.onclick=()=>{cardLang=b.dataset.lang;syncLangButtons();try{localStorage.setItem("jp-analysis-card-lang",cardLang);}catch{}if(current){renderDecks();renderStats();}if($("modal").open&&activeDeck)openDeck(activeDeck.r,activeDeck.d);});
+document.querySelectorAll("button[data-lang]").forEach(b=>b.onclick=()=>{cardLang=b.dataset.lang;syncLangButtons();try{localStorage.setItem("jp-analysis-card-lang",cardLang);}catch{}if(current){renderDecks();renderStats();}if($("modal").open&&activeDeck)openDeck(activeDeck.r,activeDeck.d,activeDeck.mapping);});
 const deckImage=code=>"https://www.pokemon-card.com/deck/deckView.php/deckID/"+code+".png";
 const safeCardImage=url=>typeof url==="string"&&(/^https:\/\/www\.pokemon-card\.com\/assets\/images\/card_images\/[A-Za-z0-9_./%-]+\.(?:jpg|jpeg|png)$/i.test(url)||/^https:\/\/asia\.pokemon-card\.com\/tw\/card-img\/[A-Za-z0-9_.%-]+\.(?:jpg|jpeg|png)$/i.test(url));
 const codeOK=x=>typeof x==="string"&&/^[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2}$/.test(x);
@@ -40,7 +40,7 @@ async function signIn(){try{$("loginmsg").textContent="登入中…";const r=awa
 $("loginForm").onsubmit=e=>{e.preventDefault();signIn();};
 $("setup").onclick=async()=>{const email=$("email").value.trim(),password=$("password").value,code=$("setupCode").value.trim();if(!$("email").checkValidity()||!email||password.length<12||!code){$("loginmsg").textContent="請填寫有效電子郵件、至少12字元密碼與首次開通碼";return;}if(!confirm("確認以此信箱建立日本站的唯一管理者帳號？"))return;$("setup").disabled=true;$("sign").disabled=true;try{$("loginmsg").textContent="建立管理者帳號中…";const r=await fetch(BASE+"/functions/v1/jp-admin-setup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,code}),signal:AbortSignal.timeout(45000)});const d=await r.json();if(!r.ok||!d.success)throw Error(d.error||"開通失敗");$("setupCode").value="";$("setupPanel").hidden=true;$("loginmsg").textContent="管理者帳號建立成功，正在登入…";await signIn();}catch(e){$("loginmsg").textContent=e.message;}finally{$("setup").disabled=false;$("sign").disabled=false;}};
 
-function resetLocalLogin(){sessionEpoch++;if(typeof ruleReset==="function")ruleReset();if(typeof browserReset==="function")browserReset();if(typeof resetBatch==="function")resetBatch();if(typeof researchReset==="function")researchReset();clearSession();closeNav();$("navToggle").hidden=true;credential=null;refreshToken=null;expiresAt=0;manualNames.clear();role="";events=[];current=null;candidates=[];$("eventRows").replaceChildren();$("decks").replaceChildren();$("statsRows").replaceChildren();$("cardList").replaceChildren();$("textCardRows").replaceChildren();$("deckPicture").replaceChildren();$("candidates").replaceChildren();$("log").textContent="尚未更新";for(const id of ["eventsN","rankN","deckN","pendingN"])$(id).textContent="—";$("syncMetricContext").textContent="本場數字為最近查看的賽事，並非此次批次更新的進度。";$("detail").hidden=true;$("catalogPanel").hidden=true;catalogById.clear();catalogByName.clear();catalogStatus=null;$("app").hidden=true;$("login").hidden=false;if($("modal").open)$("modal").close();$("accountEmail").textContent="—";$("accountProvider").textContent="—";$("accountRole").textContent="—";}
+function resetLocalLogin(){sessionEpoch++;deckModalTicket++;quickDeckCache.clear();activeDeck=null;if(typeof ruleReset==="function")ruleReset();if(typeof browserReset==="function")browserReset();if(typeof resetBatch==="function")resetBatch();if(typeof researchReset==="function")researchReset();clearSession();closeNav();$("navToggle").hidden=true;credential=null;refreshToken=null;expiresAt=0;manualNames.clear();role="";events=[];current=null;candidates=[];$("eventRows").replaceChildren();$("decks").replaceChildren();$("statsRows").replaceChildren();$("cardList").replaceChildren();$("textCardRows").replaceChildren();$("deckPicture").replaceChildren();$("candidates").replaceChildren();$("log").textContent="尚未更新";for(const id of ["eventsN","rankN","deckN","pendingN"])$(id).textContent="—";$("syncMetricContext").textContent="本場數字為最近查看的賽事，並非此次批次更新的進度。";$("detail").hidden=true;$("catalogPanel").hidden=true;catalogById.clear();catalogByName.clear();catalogStatus=null;$("app").hidden=true;$("login").hidden=false;if($("modal").open)$("modal").close();$("accountEmail").textContent="—";$("accountProvider").textContent="—";$("accountRole").textContent="—";}
 $("logout").onclick=async()=>{const auth=credential;resetLocalLogin();if(auth?.Authorization){try{await fetch(BASE+"/auth/v1/logout?scope=local",{method:"POST",headers:{apikey:PUB,...auth},signal:AbortSignal.timeout(10000)});}catch{}}};
 function renderEvents(){
  $("eventsN").textContent=events.length+(hasMore?"+":"");renderAnalysisEvents();
@@ -69,11 +69,39 @@ function renderDecks(){
  if(codeOK(r.deck_code)){const link=elem("a","官方卡表");link.href="https://www.pokemon-card.com/deck/confirm.html/deckID/"+r.deck_code;link.target="_blank";link.rel="noopener noreferrer";row.append(link);}a.append(row);root.append(a);
  }
 }
-function openDeck(r,d){if(!d)return;const changed=activeDeck?.r.deck_code!==r.deck_code;activeDeck={r,d};$("modalTitle").textContent="第 "+r.rank+" 名｜"+r.deck_code;$("modalCount").textContent="共 "+d.total_cards+" 張（依原卡牌版本列出）";const picture=$("deckPicture");if(changed||!picture.childNodes.length){picture.replaceChildren();picture.classList.remove("zoom");if(codeOK(r.deck_code)){const img=elem("img");img.alt="日本官方完整牌組圖片";img.referrerPolicy="no-referrer";img.decoding="async";img.src=deckImage(r.deck_code);img.onclick=()=>picture.classList.toggle("zoom");img.onerror=()=>{picture.replaceChildren(elem("p","官網完整牌組圖片暫時無法讀取，仍可查看下方個別卡牌與文字明細。","muted"));};picture.append(img);$("modalOfficial").href="https://www.pokemon-card.com/deck/confirm.html/deckID/"+r.deck_code;}}
- const root=$("cardList"),rows=$("textCardRows");root.replaceChildren();rows.replaceChildren();$("textDetails").querySelector("summary").textContent="卡牌明細（"+d.total_cards+" 張）";if(changed)$("textDetails").open=false;
- for(const c of d.cards){const a=elem("div",undefined,"cardline");const imageUrl=cardImageOf(c);if(safeCardImage(imageUrl)){const link=elem("a",undefined,"card-image-link");link.href=imageUrl;link.target="_blank";link.rel="noopener noreferrer";link.title="開啟單張官方卡圖";const img=elem("img",undefined,"card-image");img.alt=cardNameOf(c);img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";img.src=imageUrl;img.onerror=()=>{img.replaceWith(elem("span","卡圖暫時無法顯示","muted"));};link.append(img,elem("span","×"+c.count,"card-count"));a.append(link);}else{a.append(elem("span","×"+c.count,"muted"));}a.append(elem("strong",cardNameOf(c),"card-name"));root.append(a);const tr=elem("tr");tr.append(elem("td",cardNameOf(c)),elem("td",c.count));rows.append(tr);}
+function prepareDeckModal(r){
+ const picture=$("deckPicture"),changed=picture.dataset.deckCode!==r.deck_code;
+ $("modalTitle").textContent="第 "+r.rank+" 名｜"+r.deck_code;
+ if(changed||!picture.childNodes.length){
+  picture.dataset.deckCode=r.deck_code;picture.replaceChildren();picture.classList.remove("zoom");
+  if(codeOK(r.deck_code)){const img=elem("img");img.alt="日本官方完整牌組圖片";img.referrerPolicy="no-referrer";img.decoding="async";img.src=deckImage(r.deck_code);img.onclick=()=>picture.classList.toggle("zoom");img.onerror=()=>{if(picture.dataset.deckCode===r.deck_code&&picture.contains(img))picture.replaceChildren(elem("p","官網完整牌組圖片暫時無法讀取，仍可查看個別卡牌與文字明細。","muted"));};picture.append(img);}
+ }
+ if(codeOK(r.deck_code))$("modalOfficial").href="https://www.pokemon-card.com/deck/confirm.html/deckID/"+r.deck_code;
+ if(changed)$("textDetails").open=false;
+ if(!$("modal").open){$("modal").showModal();$("modal").scrollTop=0;}
+}
+function quickDeckMapping(v){return {byId:new Map((v.exact||[]).map(x=>[String(x.jp_card_id),x])),byName:new Map((v.officialNames||[]).map(x=>[x.jp_name,{zh:x.zh_name}])),manual:new Map((v.manual||[]).map(x=>[x.jp_name,x.zh_name])),incomplete:!!v.mappingIncomplete};}
+async function openBrowserDeck(r){
+ if(role!=="admin"||!codeOK(r.deck_code))return;
+ const ticket=++deckModalTicket,epoch=sessionEpoch,code=r.deck_code;
+ activeDeck=null; $("ruleModalActions").hidden=true;$("modalCount").textContent="正在讀取這副牌組的卡表及繁中對照…";
+ $("cardList").replaceChildren(elem("p","正在載入個別卡牌…","muted"));$("textCardRows").replaceChildren();$("textDetails").open=false;$("textDetails").querySelector("summary").textContent="卡牌明細（載入中）";
+ prepareDeckModal(r);
+ const valid=()=>ticket===deckModalTicket&&epoch===sessionEpoch&&$("modal").open;
+ try{
+  let v=quickDeckCache.get(code);
+  if(!v||Date.now()-v.at>60000){const data=await researchCall("deck_detail",{deck_code:code});if(!valid())return;if(!data.deck||data.deck.deck_code!==code||data.deck.total_cards!==60||!Array.isArray(data.deck.cards))throw Error("牌組資料不完整");
+   v={at:Date.now(),deck:data.deck,mapping:quickDeckMapping(data)};
+   if(!v.mapping.incomplete){quickDeckCache.delete(code);quickDeckCache.set(code,v);while(quickDeckCache.size>24)quickDeckCache.delete(quickDeckCache.keys().next().value);}
+  }
+  if(valid())openDeck(r,v.deck,v.mapping);
+ }catch(e){if(valid()){$("modalCount").textContent="詳細卡表讀取失敗："+e.message;$("cardList").replaceChildren(btn("重新讀取這副牌組",()=>openBrowserDeck(r)));$("textDetails").querySelector("summary").textContent="卡牌明細（待重試）";}}
+}
+function openDeck(r,d,mapping=null){if(!d)return;deckModalTicket++;activeDeck={r,d,mapping};prepareDeckModal(r);$("modalCount").textContent="共 "+d.total_cards+" 張（依原卡牌版本列出）"+(mapping?.incomplete?"；部分繁中對照暫時無法取得":"");
+ const root=$("cardList"),rows=$("textCardRows");root.replaceChildren();rows.replaceChildren();$("textDetails").querySelector("summary").textContent="卡牌明細（"+d.total_cards+" 張）";
+ for(const c of d.cards){const a=elem("div",undefined,"cardline");const imageUrl=cardImageOf(c,mapping);if(safeCardImage(imageUrl)){const link=elem("a",undefined,"card-image-link");link.href=imageUrl;link.target="_blank";link.rel="noopener noreferrer";link.title="開啟單張官方卡圖";const img=elem("img",undefined,"card-image");img.alt=cardNameOf(c,mapping);img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";img.src=imageUrl;img.onerror=()=>{img.replaceWith(elem("span","卡圖暫時無法顯示","muted"));};link.append(img,elem("span","×"+c.count,"card-count"));a.append(link);}else{a.append(elem("span","×"+c.count,"muted"));}a.append(elem("strong",cardNameOf(c,mapping),"card-name"));root.append(a);const tr=elem("tr");tr.append(elem("td",cardNameOf(c,mapping)),elem("td",c.count));rows.append(tr);}
  $("ruleModalActions").hidden=role!=="admin";if(!$("modal").open)$("modal").showModal();}
-$("close").onclick=()=>$("modal").close();$("modal").addEventListener("close",()=>{activeDeck=null;});$("thumbs").onclick=()=>{showThumbs=!showThumbs;$("thumbs").textContent=showThumbs?"隱藏官方縮圖":"載入官方縮圖";renderDecks();};$("deckSearch").oninput=renderDecks;
+$("close").onclick=()=>$("modal").close();$("modal").addEventListener("close",()=>{if(!$("modal").open){deckModalTicket++;activeDeck=null;}});$("thumbs").onclick=()=>{showThumbs=!showThumbs;$("thumbs").textContent=showThumbs?"隱藏官方縮圖":"載入官方縮圖";renderDecks();};$("deckSearch").oninput=renderDecks;
 function renderStats(){
  if(!current)return;const map=new Map(current.decks.map(d=>[d.deck_code,d])),stats=new Map();let n=0;
  for(const r of current.results){const d=map.get(r.deck_code);if(!d)continue;n++;const per=new Map();for(const c of d.cards){const k=c.category+"\0"+c.name_jp;const v=per.get(k)||{name:c.name_jp,category:c.category,total:0};v.total+=c.count;per.set(k,v);}for(const [k,v] of per){const s=stats.get(k)||{...v,total:0,used:0};s.total+=v.total;s.used++;stats.set(k,s);}}
@@ -239,7 +267,7 @@ function renderManualOptions(){
  select.firstChild.value="";for(const name of uniqueNames()){const e=entry(name),o=elem("option",name+(e?" — "+e.zh:"（待對照）"));o.value=name;select.append(o);}select.value=old;
 }
 $("manualPick").onchange=()=>{const name=$("manualPick").value;$("manualJp").value=name;$("manualZh").value=manualNames.get(name)||"";};
-function manualWrite(remove){guarded(async()=>{const jp=$("manualJp").value.trim(),zh=remove?"":$("manualZh").value.trim();if(!jp||(!remove&&!zh)){ $("manualStatus").textContent="請填寫日文原名及繁中暫譯";return;}try{await catalog("manual",{jp_name:jp,zh_name:zh});$("manualStatus").textContent=remove?"暫譯已移除":"暫譯已儲存，官方名稱仍優先";if(current){await loadCatalogMapping();renderDetail();}}catch(e){$("manualStatus").textContent=e.message;}});}
+function manualWrite(remove){guarded(async()=>{const jp=$("manualJp").value.trim(),zh=remove?"":$("manualZh").value.trim();if(!jp||(!remove&&!zh)){ $("manualStatus").textContent="請填寫日文原名及繁中暫譯";return;}try{await catalog("manual",{jp_name:jp,zh_name:zh});quickDeckCache.clear();$("manualStatus").textContent=remove?"暫譯已移除":"暫譯已儲存，官方名稱仍優先";if(current){await loadCatalogMapping();renderDetail();}}catch(e){$("manualStatus").textContent=e.message;}});}
 $("manualSave").onclick=()=>manualWrite(false);$("manualDelete").onclick=()=>manualWrite(true);
 function clog(x){$("catalogLog").textContent+="\n"+x;$("catalogLog").scrollTop=$("catalogLog").scrollHeight;}
 async function readCatalogStatus(retry=false){
