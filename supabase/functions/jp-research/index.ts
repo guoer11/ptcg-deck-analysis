@@ -48,6 +48,12 @@ Deno.serve(async(req)=>{
   }
   const groupOK=(x:unknown)=>typeof x==="string"&&/^[a-z0-9-]{1,40}$/.test(x)&&!["mixed","unknown","pending"].includes(x);
   const deckOK=(x:unknown)=>typeof x==="string"&&/^[A-Za-z0-9]{6}-[A-Za-z0-9]{6}-[A-Za-z0-9]{6}$/.test(x);
+  if(p.action==="rule_retire"){
+   if(!groupOK(p.key)||typeof p.retired!=="boolean")return reply({error:"分類設定錯誤"},400);
+   const v=await db("rpc/research_rule_retire",{p_key:p.key,p_retired:p.retired});
+   if(!v.ok)return reply({error:v.error||"無法變更分類"},409);
+   return reply(v);
+  }
   if(p.action==="rule_save"){
    const key=p.key||"c-"+crypto.randomUUID(),label=str(p.label,80),parent=p.parent??null,market=p.image_market??"KEEP",image=p.image_id??null;
    const validCond=(x:any)=>x&&["name","print"].includes(x.kind)&&typeof x.value==="string"&&x.value.length>=1&&x.value.length<=160&&Number.isInteger(x.min)&&x.min>=1&&x.min<=60;
