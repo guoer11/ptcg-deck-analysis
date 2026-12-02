@@ -23,3 +23,6 @@ Private admin manual import, Japan standard search and Taiwan standard or expans
 
 ## v1.0.0 navigation and authentication transition
 Responsive sidebar, separate Japan events, Taiwan links, current-event analytics, event update, catalog and account pages. Google PKCE frontend prepared, existing admin email login retained until provider configuration and account linking verified. No change to Taiwan repository, database access rules or data. Google callback: https://gizxguchmaatxaopfnxo.supabase.co/auth/v1/callback; app redirect https://guoer11.github.io/ptcg-deck-analysis/.
+
+## v1.4.0 optional secondary archetype artwork
+Main card and optional overlapping secondary card, selected from existing official JP/TW card catalogs. Secondary art is stored on research_deck_type and saved with the rule via research_rule_save_v140; existing rules and single-card art are retained. The existing classification algorithm and Taiwan site are unchanged.

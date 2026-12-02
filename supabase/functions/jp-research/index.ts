@@ -58,7 +58,9 @@ Deno.serve(async(req)=>{
    const key=p.key||"c-"+crypto.randomUUID(),label=str(p.label,80),parent=p.parent??null,market=p.image_market??"KEEP",image=p.image_id??null;
    const validCond=(x:any)=>x&&["name","print"].includes(x.kind)&&typeof x.value==="string"&&x.value.length>=1&&x.value.length<=160&&Number.isInteger(x.min)&&x.min>=1&&x.min<=60;
    if(!groupOK(key)||!label?.trim()||parent!==null&&!groupOK(parent)||!["JP","TW","KEEP","NONE"].includes(market)||image!==null&&(!idOK(image)||!["JP","TW"].includes(market))||!Number.isInteger(p.priority)||p.priority<0||p.priority>10000||typeof p.enabled!=="boolean"||!Array.isArray(p.required)||p.required.length<1||p.required.length>20||!p.required.every(validCond)||!Array.isArray(p.excluded)||p.excluded.length>20||!p.excluded.every(validCond))return reply({error:"請檢查名稱、優先度及必要／排除卡牌"},400);
-   return reply(await db("rpc/research_rule_save",{p_key:key,p_label:label.trim(),p_parent:parent,p_image_market:market,p_image_id:image,p_priority:p.priority,p_enabled:p.enabled,p_required:p.required.map(({kind,value,min}:any)=>({kind,value,min})),p_excluded:p.excluded.map(({kind,value,min}:any)=>({kind,value,min}))}));
+   const sm=p.secondary_market??"KEEP",si=p.secondary_id??null;
+   if(!["JP","TW","KEEP","NONE"].includes(sm)||(["JP","TW"].includes(sm)?!idOK(si):si!==null))return reply({error:"副圖設定錯誤"},400);
+   return reply(await db("rpc/research_rule_save_v140",{p_secondary_market:sm,p_secondary_id:si,p_key:key,p_label:label.trim(),p_parent:parent,p_image_market:market,p_image_id:image,p_priority:p.priority,p_enabled:p.enabled,p_required:p.required.map(({kind,value,min}:any)=>({kind,value,min})),p_excluded:p.excluded.map(({kind,value,min}:any)=>({kind,value,min}))}));
   }
   if(p.action==="event_deck_labels"){
    if(!Array.isArray(p.codes)||p.codes.length>64||!p.codes.every(deckOK))return reply({error:"牌組代碼格式錯誤"},400);
@@ -95,7 +97,10 @@ Deno.serve(async(req)=>{
    const division=p.division??"",type=p.type??0,group=str(p.group??"",40),offset=p.offset??0;
    if(!envOK(p.environment)||!["","ジュニア","シニア","オープン","マスター"].includes(division)||![0,1,2].includes(type)||group===null||!/^[a-z0-9-]*$/.test(group)||!Number.isInteger(offset)||offset<0||offset>100000)return reply({error:"查詢條件錯誤"},400);
    const sub=str(p.subgroup??"",40);if(sub===null||!/^[a-z0-9-]*$/.test(sub))return reply({error:"子類型錯誤"},400);
-   return reply(await db("rpc/research_deck_browser_v130",{p_environment:p.environment,p_division:division,p_type:type,p_group:group,p_offset:offset,p_subgroup:sub}));
+   const [data,types]=await Promise.all([db("rpc/research_deck_browser_v130",{p_environment:p.environment,p_division:division,p_type:type,p_group:group,p_offset:offset,p_subgroup:sub}),db("research_deck_type?select=key,secondary_image_url&secondary_image_url=not.is.null&retired=eq.false&limit=1000")]);
+   const secondary=new Map(types.map((t:any)=>[t.key,t.secondary_image_url]));
+   if(Array.isArray(data.groups))for(const g of data.groups)g.secondary_image=secondary.get(g.group_key)||null;
+   return reply(data);
   }
   if(p.action==="stats"){
    const q=str(p.query??"",120);if(!envOK(p.environment)||q===null)return reply({error:"Invalid query"},400);

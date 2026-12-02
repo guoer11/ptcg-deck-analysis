@@ -42,13 +42,22 @@ function browserEventList(){
  $("browserStatus").textContent="符合 "+filtered.length+" 場賽事"+(hasMore?"（目前已載入 "+events.length+" 場；可繼續載入）":"")+"。點選卡片查看排名及完整牌組。";
  $("more").hidden=!hasMore;if(!filtered.length)browserEmpty(hasMore?"目前已載入的賽事沒有符合條件，可載入更多賽事。":"沒有符合條件的賽事。");
 }
+function browserGroupArt(main,secondary,label){
+ const hasMain=safeCardImage(main),hasSecondary=safeCardImage(secondary)&&secondary!==main;
+ if(!hasMain&&!hasSecondary)return null;
+ const wrap=elem("div",undefined,"browser-art-stack"+(hasMain&&hasSecondary?" has-secondary":""));
+ const make=(url,alt,cls)=>{const img=elem("img",undefined,cls);img.src=url;img.alt=displayCardText(alt);img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";img.onerror=()=>{img.remove();wrap.classList.remove("has-secondary");if(!wrap.children.length)wrap.remove();else wrap.firstElementChild.className="browser-art";};return img;};
+ wrap.append(make(hasMain?main:secondary,label+"代表卡","browser-art"));
+ if(hasMain&&hasSecondary)wrap.append(make(secondary,label+"副圖","browser-art-secondary"));
+ return wrap;
+}
 function browserGroupCard(g,total){
  const card=elem("button",undefined,"browser-archetype");card.type="button";
  const content=elem("div",undefined,"browser-archetype-content");content.append(elem("span","牌組類型","browser-kicker"),elem("strong",g.label,"browser-archetype-title"),elem("span",g.n+" 副排名牌組","browser-archetype-count"));
  const small=elem("span",g.events+" 場賽事 · 第1名 "+g.first_places+" 副","muted");content.append(small);
  const line=elem("div",undefined,"browser-share-bar"),bar=elem("div");bar.style.width=(total?Math.min(100,100*g.n/total):0)+"%";line.append(bar);content.append(line,elem("span",(total?(100*g.n/total).toFixed(1):"0")+"% 收錄占比","browser-percent"));
  card.append(content);
- if(safeCardImage(g.image)){const img=elem("img",undefined,"browser-art");img.src=g.image;img.alt=g.label+"代表卡";img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";img.onerror=()=>img.remove();card.append(img);}
+ const art=browserGroupArt(g.image,g.secondary_image,g.label);if(art)card.append(art);
  card.onclick=()=>{browserGroup=g.group_key;browserSubgroup="";browserOffset=0;$("filter").value="";browserInvalidate();renderEventBrowser();};return card;
 }
 function browserDeckCard(e){
