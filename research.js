@@ -9,8 +9,17 @@ async function researchCall(action,payload={}){
 }
 const marketName=x=>x==="JP"?"日本":"台灣";
 function researchEnvironmentFor(market,date){return researchEnvs.filter(x=>x.market_code===market&&x.effective_from<=String(date).slice(0,10)).sort((a,b)=>b.effective_from.localeCompare(a.effective_from))[0]||null;}
+function researchEnvironmentLabel(e){
+ if(!e)return "";
+ const label=String(e.label||"");
+ if(e.market_code!=="JP"||!/[ぁ-ゟ゠-ヿ]/.test(label))return label;
+ const codeKey=x=>String(x||"").toUpperCase().split("+").filter(Boolean).sort().join("+");
+ const key=codeKey(e.series_code);if(!key)return label;
+ const tw=researchEnvs.find(x=>x.market_code==="TW"&&codeKey(x.series_code)===key);
+ return tw?.label||label;
+}
 function researchOption(value,label){const o=elem("option",label);o.value=value;return o;}
-function researchEnvOptions(){for(const id of ["filterEnv","crossEnv"]){const select=$(id),old=select.value;select.replaceChildren(researchOption("",id==="crossEnv"?"全部日本環境":"全部環境"),researchOption("unassigned","尚未設定環境"));for(const e of researchEnvs.filter(x=>x.market_code==="JP"))select.append(researchOption(e.id,e.label+"（"+e.effective_from+" 起）"));select.value=[...select.options].some(o=>o.value===old)?old:"";}}
+function researchEnvOptions(){for(const id of ["filterEnv","crossEnv"]){const select=$(id),old=select.value;select.replaceChildren(researchOption("",id==="crossEnv"?"全部日本環境":"全部環境"),researchOption("unassigned","尚未設定環境"));for(const e of researchEnvs.filter(x=>x.market_code==="JP"))select.append(researchOption(e.id,researchEnvironmentLabel(e)+"（"+e.effective_from+" 起）"));select.value=[...select.options].some(o=>o.value===old)?old:"";}}
 async function loadResearchEnvs(force=false){
  if(researchEnvLoading)return researchEnvLoading;
  if(researchEnvs.length&&!force)return;
@@ -21,8 +30,8 @@ async function loadResearchEnvs(force=false){
 function renderEnvRows(){
  const root=$("envRows"),market=$("envMarket").value;root.replaceChildren();
  for(const e of researchEnvs.filter(x=>x.market_code===market)){
-  const tr=elem("tr");[marketName(e.market_code),e.effective_from,e.label,e.series_code||"—"].forEach(v=>tr.append(elem("td",v)));
-  const td=elem("td");td.append(btn("編輯",()=>{$("envMarket").value=e.market_code;$("envDate").value=e.effective_from;$("envLabel").value=e.label;$("envSeries").value=e.series_code||"";$("envStatus").textContent="同一市場、同一日期儲存會更新該環境；新日期會新增一筆。";}));tr.append(td);root.append(tr);
+  const tr=elem("tr");[marketName(e.market_code),e.effective_from,researchEnvironmentLabel(e),e.series_code||"—"].forEach(v=>tr.append(elem("td",v)));
+  const td=elem("td");td.append(btn("編輯",()=>{$("envMarket").value=e.market_code;$("envDate").value=e.effective_from;$("envLabel").value=researchEnvironmentLabel(e);$("envSeries").value=e.series_code||"";$("envStatus").textContent="同一市場、同一日期儲存會更新該環境；新日期會新增一筆。";}));tr.append(td);root.append(tr);
  }
 }
 $("envMarket").onchange=renderEnvRows;
