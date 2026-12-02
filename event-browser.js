@@ -28,7 +28,7 @@ function browserEventCard(e){
  card.append(browserHeader(e),browserMeta(e),elem("strong",browserEventTitle(e),"browser-event-title"));
  const shop=browserShop(e.shop_name);if(shop)card.append(elem("span",shop,"browser-shop"));if(shop&&shop!==e.shop_name)card.append(elem("span",e.shop_name,"browser-original"));
  const foot=elem("div",undefined,"browser-foot");foot.append(elem("span",browserEnvName(e),"browser-env"),elem("span",stateLabel(e.sync_state),e.sync_state==="complete"?"browser-complete":"browser-partial"));card.append(foot);
- card.onclick=()=>guarded(async()=>{await loadEvent(e.event_id);$("detail").scrollIntoView({block:"start",behavior:"smooth"});});return card;
+ card.onclick=()=>openEventDetail(e);return card;
 }
 function browserEventList(){
  const q=$("filter").value.trim().toLowerCase(),type=$("filterType").value,division=$("filterDivision").value,env=$("filterEnv").value;
