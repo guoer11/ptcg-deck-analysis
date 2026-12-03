@@ -9,6 +9,8 @@ let ruleNames={byName:new Map(),byId:new Map(),manual:new Map()},ruleLoadPending
 async function ruleLookupNames(data){
  const names=new Set(),ids=new Set();
  for(const r of data.rules||[])for(const c of [...(r.required||[]),...(r.excluded||[])]){if(c.kind==="name"&&typeof c.value==="string"&&c.value.length<=200)names.add(c.value);if(c.kind==="print"&&/^\d{1,10}$/.test(c.value))ids.add(String(c.value));}
+ if(ruleDraft)for(const c of [...ruleDraft.required,...ruleDraft.excluded]){if(c.kind==="name"&&typeof c.value==="string"&&c.value.length<=200)names.add(c.value);if(c.kind==="print"&&/^\d{1,10}$/.test(c.value))ids.add(String(c.value));}
+ for(const c of ruleSourceDeck?.cards||[]){if(typeof c.name_jp==="string"&&c.name_jp.length<=200)names.add(c.name_jp);if(/^\d{1,10}$/.test(c.card_id))ids.add(String(c.card_id));}
  for(const b of data.builtin||[])for(const jp of [b.jp,b.base,b.stage])if(jp)names.add(jp);
  const n=[...names],i=[...ids],tasks=[];
  for(let k=0;k<Math.max(Math.ceil(n.length/40),Math.ceil(i.length/200));k++)tasks.push({names:n.slice(k*40,(k+1)*40),ids:i.slice(k*200,(k+1)*200)});
@@ -20,7 +22,7 @@ async function ruleLoad(force=false){
  if(ruleLoadPending&&!force)return ruleLoadPending;
  if(ruleData&&!force&&!ruleNamesIncomplete)return;
  const epoch=sessionEpoch,ticket=++ruleEpoch;
- const pending=(async()=>{const data=await researchCall("rule_list");if(epoch!==sessionEpoch||role!=="admin"||ticket!==ruleEpoch)return;const v=await ruleLookupNames(data);if(epoch!==sessionEpoch||role!=="admin"||ticket!==ruleEpoch)return;ruleData=data;ruleNames=v.mapping;ruleNamesIncomplete=v.failed;if(v.failed)$("ruleStatus").textContent="部分規則卡名讀取失敗，可重新整理重試。";})();
+ const pending=(async()=>{const data=await researchCall("rule_list");if(epoch!==sessionEpoch||role!=="admin"||ticket!==ruleEpoch)return;const v=await ruleLookupNames(data);if(epoch!==sessionEpoch||role!=="admin"||ticket!==ruleEpoch)return;ruleData=data;ruleNames=v.mapping;if(ruleSourceDeck)ruleSourceDeck.mapping=ruleMappingSnapshot(v.mapping);ruleNamesIncomplete=v.failed;if(v.failed)$("ruleStatus").textContent="部分規則卡名讀取失敗，可重新整理重試。";})();
  ruleLoadPending=pending;try{await pending;}finally{if(ruleLoadPending===pending)ruleLoadPending=null;}
 }
 function ruleSetTab(tab){ruleTab=tab;for(const [id,key] of [["ruleTabRules","rules"],["ruleTabPending","pending"],["ruleTabTest","test"]])$(id).classList.toggle("active",tab===key);$("ruleListPanel").hidden=tab!=="rules"||!!ruleDraft;$("ruleEditor").hidden=tab!=="rules"||!ruleDraft;$("rulePendingPanel").hidden=tab!=="pending";$("ruleTestPanel").hidden=tab!=="test";}
@@ -100,7 +102,13 @@ $("ruleTestRun").onclick=ruleRunTest;$("ruleTestCode").onkeydown=e=>{if(e.key===
 $("ruleTabRules").onclick=()=>{ruleSetTab("rules");if(!ruleDraft)ruleRenderList();};$("ruleTabPending").onclick=()=>{rulePendingOffset=0;ruleSetTab("pending");rulePendingLoad();};$("ruleTabTest").onclick=()=>ruleSetTab("test");
 async function ruleRefresh(){if(role!=="admin")return;try{await ruleLoad(true);browserInvalidate();if(ruleTab==="rules"&&!ruleDraft)ruleRenderList();if(ruleTab==="pending")await rulePendingLoad();if(ruleTab==="test"&&$("ruleTestCode").value.trim())await ruleRunTest();$("ruleStatus").textContent="已重新讀取最新規則及分類。";}catch(e){ruleError(e);}}
 $("ruleReload").onclick=ruleRefresh;
-function ruleOnPage(){if(role!=="admin")return;ruleLoad().then(()=>{ruleSetTab(ruleTab);if(ruleTab==="rules"&&!ruleDraft)ruleRenderList();}).catch(ruleError);}
+let ruleCatalogDirty=false;
+function ruleInvalidateCatalog(){
+ ruleEpoch++;ruleLoadPending=null;ruleNamesIncomplete=true;ruleCatalogDirty=true;
+ ruleNames={byName:new Map(),byId:new Map(),manual:new Map()};
+ if(activePage==="rules")ruleOnPage();
+}
+function ruleOnPage(){if(role!=="admin")return;const dirty=ruleCatalogDirty;ruleLoad().then(()=>{if(role!=="admin"||activePage!=="rules")return;ruleCatalogDirty=ruleNamesIncomplete;ruleSetTab(ruleTab);if(ruleTab==="rules"){if(ruleDraft)ruleRenderEditor();else ruleRenderList();}else if(dirty&&ruleTab==="pending")rulePendingLoad();else if(dirty&&ruleTab==="test"&&$("ruleTestCode").value.trim())ruleRunTest();}).catch(ruleError);}
 function ruleFromModal(create){const source=activeDeck;if(!source||role!=="admin")return;const code=source.r.deck_code,deck={...source.d,mapping:ruleMappingSnapshot(source.mapping)};$("modal").close();showPage("rules");ruleLoad().then(()=>{if(create)ruleEdit("",deck);else{ruleSetTab("test");$("ruleTestCode").value=code;ruleRunTest();}}).catch(ruleError);}
 $("ruleModalTest").onclick=()=>ruleFromModal(false);$("ruleModalCreate").onclick=()=>ruleFromModal(true);
-function ruleReset(){ruleShowDeleted=false;ruleRetireBusy=false;ruleEpoch++;rulePickerTicket++;rulePendingTicket++;ruleTestTicket++;ruleData=null;ruleNames={byName:new Map(),byId:new Map(),manual:new Map()};ruleNamesIncomplete=false;ruleLoadPending=null;ruleDraft=null;ruleSourceDeck=null;ruleTestData=null;ruleTab="rules";rulePendingOffset=0;for(const id of ["ruleList","rulePendingRows","ruleTestResult","rulePickerRows","ruleSourceCards","ruleRequired","ruleExcluded"])$(id).replaceChildren();$("ruleTestCode").value="";$("ruleStatus").textContent="";if($("rulePicker").open)$("rulePicker").close();ruleSetTab("rules");}
+function ruleReset(){ruleCatalogDirty=false;ruleShowDeleted=false;ruleRetireBusy=false;ruleEpoch++;rulePickerTicket++;rulePendingTicket++;ruleTestTicket++;ruleData=null;ruleNames={byName:new Map(),byId:new Map(),manual:new Map()};ruleNamesIncomplete=false;ruleLoadPending=null;ruleDraft=null;ruleSourceDeck=null;ruleTestData=null;ruleTab="rules";rulePendingOffset=0;for(const id of ["ruleList","rulePendingRows","ruleTestResult","rulePickerRows","ruleSourceCards","ruleRequired","ruleExcluded"])$(id).replaceChildren();$("ruleTestCode").value="";$("ruleStatus").textContent="";if($("rulePicker").open)$("rulePicker").close();ruleSetTab("rules");}

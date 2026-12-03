@@ -1,6 +1,6 @@
 "use strict";
 // All requests require the existing admin session. Catalog results are native prints, not guessed translations.
-let researchSeriesRows=[],researchProductRows=[],researchEnvs=[],researchFamily=null,researchOffset=0,researchTotal=0,researchMode="cards",researchLoading=0,researchEnvLoading=null,researchSeriesLoading=null,researchCrossLoading=0,researchDetailLoading=0;
+let researchEnvProducts=[],researchCardsDirty=false;let researchSeriesRows=[],researchProductRows=[],researchEnvs=[],researchFamily=null,researchOffset=0,researchTotal=0,researchMode="cards",researchLoading=0,researchEnvLoading=null,researchSeriesLoading=null,researchCrossLoading=0,researchDetailLoading=0;
 const researchPageSize=48,catLabels={pke:"寶可夢",gds:"物品",tool:"寶可夢道具",sup:"支援者",sta:"競技場",ene:"能量",unknown:"尚未分類"};
 async function researchCall(action,payload={}){
  await refreshCredential();if(role!=="admin"||!credential?.Authorization)throw Error("需要管理者登入");
@@ -16,7 +16,9 @@ function researchEnvironmentLabel(e){
  const codeKey=x=>String(x||"").toUpperCase().split("+").filter(Boolean).sort().join("+");
  const key=codeKey(e.series_code);if(!key)return label;
  const tw=researchEnvs.find(x=>x.market_code==="TW"&&codeKey(x.series_code)===key);
- return tw?.label||label;
+ if(tw?.label)return tw.label;
+ const names=key.split("+").map(code=>researchEnvProducts.find(p=>codeKey(p.series_code)===code)?.product_name);
+ return names.every(Boolean)?names.join("／"):label;
 }
 function researchOption(value,label){const o=elem("option",label);o.value=value;return o;}
 function researchEnvOptions(){for(const id of ["filterEnv","crossEnv"]){const select=$(id),old=select.value;select.replaceChildren(researchOption("",id==="crossEnv"?"全部日本環境":"全部環境"),researchOption("unassigned","尚未設定環境"));for(const e of researchEnvs.filter(x=>x.market_code==="JP"))select.append(researchOption(e.id,researchEnvironmentLabel(e)+"（"+e.effective_from+" 起）"));select.value=[...select.options].some(o=>o.value===old)?old:"";}}
@@ -24,7 +26,7 @@ async function loadResearchEnvs(force=false){
  if(researchEnvLoading)return researchEnvLoading;
  if(researchEnvs.length&&!force)return;
  const epoch=sessionEpoch;
- researchEnvLoading=(async()=>{const v=await researchCall("environments");if(epoch!==sessionEpoch)return;researchEnvs=v.rows;researchEnvOptions();renderEvents();if(current)renderDetail();renderEnvRows();})();
+ researchEnvLoading=(async()=>{const v=await researchCall("environments");if(epoch!==sessionEpoch)return;researchEnvs=v.rows;researchEnvProducts=Array.isArray(v.products)?v.products:[];researchEnvOptions();renderEvents();if(current)renderDetail();renderEnvRows();})();
  try{await researchEnvLoading;}finally{researchEnvLoading=null;}
 }
 function renderEnvRows(){
@@ -40,8 +42,8 @@ async function syncResearchEnvironment(market){
  const epoch=sessionEpoch,v=await researchCall("environment_sync",{market});
  if(epoch!==sessionEpoch)throw Error("登入狀態已變更");
  const added=Array.isArray(v.environments_added)?v.environments_added:[],warnings=Array.isArray(v.warnings)?[...v.warnings]:[];
- const summary=marketName(market)+"環境同步：新增 "+added.length+" 個環境、"+Number(v.products_added||0)+" 個商品"+(added.length?"（"+added.map(e=>e.series_code+" "+e.effective_from).join("、")+"）":warnings.length?"（有待確認資料）":"（無新環境）");
- try{await loadResearchEnvs(true);if(typeof tierPopulateEnv==="function")tierPopulateEnv();researchSeriesRows=[];researchProductRows=[];if(activePage==="analysis"){analysisVisited={tier:false,cross:false};analysisSelectTab(analysisTab,{force:true});}}catch(e){warnings.push("資料已同步，重新讀取畫面失敗："+e.message);}
+ const summary=marketName(market)+"環境同步：新增 "+added.length+" 個環境、"+Number(v.products_added||0)+" 個商品（新增或補齊）"+(added.length?"（"+added.map(e=>e.series_code+" "+e.effective_from).join("、")+"）":warnings.length?"（有待確認資料）":"（無新環境）");
+ try{await loadResearchEnvs(true);if(typeof tierPopulateEnv==="function")tierPopulateEnv();researchSeriesRows=[];researchProductRows=[];researchCardsDirty=true;if(activePage==="analysis"){analysisVisited={tier:false,cross:false};analysisSelectTab(analysisTab,{force:true});}}catch(e){warnings.push("資料已同步，重新讀取畫面失敗："+e.message);}
  $("envStatus").textContent=summary+(warnings.length?"；"+warnings.join("；"):"");return {summary,warnings};
 }
 $("envSync").onclick=()=>guarded(async()=>{if(role!=="admin")return;if(!$("catalogConsent").checked){if(!confirm("請確認你有權依官方資料使用規範收錄商品資料，是否同步？"))return;$("catalogConsent").checked=true;$("catalogConsent").onchange();}$("envStatus").textContent="正在同步官方商品及環境…";try{await syncResearchEnvironment($("envMarket").value);}catch(e){$("envStatus").textContent="環境同步失敗："+e.message;}});
@@ -164,6 +166,20 @@ $("analysisTierTab").onclick=()=>analysisSelectTab("tier",{scroll:true});
 $("analysisCrossTab").onclick=()=>analysisSelectTab("cross",{scroll:true});
 $("analysisTabs").addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;e.preventDefault();const target=e.key==="Home"?"tier":e.key==="End"?"cross":analysisTab==="tier"?"cross":"tier";analysisSelectTab(target,{scroll:true});$(target==="tier"?"analysisTierTab":"analysisCrossTab").focus({preventScroll:true});});
 analysisTopbarOffset();window.addEventListener("resize",analysisTopbarOffset);if(typeof ResizeObserver==="function"){const header=document.querySelector("header.topbar");if(header)new ResizeObserver(analysisTopbarOffset).observe(header);}
-function researchOnPage(page){if(role!=="admin")return;if(page==="jp"||page==="eventDetail"||page==="environments"||page==="analysis")loadResearchEnvs().catch(e=>{$("envStatus").textContent=e.message;});if(page==="sync"&&typeof scanOnPage==="function")scanOnPage();if(page==="cards"&&!$("researchGrid").children.length)searchResearchCards();if(page==="analysis"){analysisTopbarOffset();analysisVisited={tier:false,cross:false};analysisSelectTab(analysisTab);}}
+function researchInvalidateCatalog(){
+ researchCardsDirty=true;researchSeriesRows=[];researchProductRows=[];
+ // Ignore results of requests begun before the completed catalog update.
+ researchLoading++;researchDetailLoading++;researchCrossLoading++;crossUsageReset();
+ analysisVisited={tier:false,cross:false};tierTicket++;tierCloseDetail();tierData=null;tierFilterSnapshot=null;if(typeof tierExportSync==="function")tierExportSync();
+ crossData=null;crossFilterSnapshot=null;
+ if(activePage==="analysis")analysisSelectTab(analysisTab,{force:true});
+ if(activePage==="cards")researchRefreshCatalogPage().catch(e=>$("researchStatus").textContent=e.message);
+}
+async function researchRefreshCatalogPage(){
+ researchCardsDirty=false;
+ try{if(researchMode==="products"){await loadResearchSeries(true);renderResearchProducts();}else await searchResearchCards();}
+ catch(e){researchCardsDirty=true;throw e;}
+}
+function researchOnPage(page){if(role!=="admin")return;if(page==="jp"||page==="eventDetail"||page==="environments"||page==="analysis")loadResearchEnvs().catch(e=>{$("envStatus").textContent=e.message;});if(page==="sync"&&typeof scanOnPage==="function")scanOnPage();if(page==="cards"){if(researchCardsDirty)researchRefreshCatalogPage().catch(e=>$("researchStatus").textContent=e.message);else if(!$("researchGrid").children.length&&researchMode==="cards")searchResearchCards();}if(page==="analysis"){analysisTopbarOffset();analysisVisited={tier:false,cross:false};analysisSelectTab(analysisTab);}}
 function researchReload(page){if(role!=="admin")return false;if(page==="cards"){loadResearchSeries(true).then(()=>researchMode==="products"?renderResearchProducts():searchResearchCards()).catch(e=>$("researchStatus").textContent=e.message);return true;}if(page==="environments"){loadResearchEnvs(true).catch(e=>$("envStatus").textContent=e.message);return true;}if(page==="analysis"){analysisSelectTab(analysisTab,{force:true});return true;}return false;}
-function researchReset(){crossUsageReset();crossFilterSnapshot=null;analysisVisited={tier:false,cross:false};$("analysisTabs").hidden=true;$("tierPanel").hidden=true;$("crossPanel").hidden=true;if(typeof tierReset==="function")tierReset();researchLoading++;researchDetailLoading++;researchCrossLoading++;crossData=null;$("crossDeck").replaceChildren(researchOption("","全部牌組"));$("crossDays").value="0";$("crossStart").value="";$("crossEnd").value="";$("crossDivision").value="";$("crossType").value="0";$("crossPrint").value="name";$("crossQuery").value="";$("crossCategory").value="";crossDateUI();crossSetView("grid");$("crossNote").textContent="";$("crossRun").disabled=false;$("crossApply").disabled=false;for(const id of ["crossEvents","crossDecks","crossAverage"])$(id).textContent="—";researchEnvs=[];researchSeriesRows=[];researchProductRows=[];researchFamily=null;researchOffset=0;researchTotal=0;researchEnvLoading=null;researchSeriesLoading=null;for(const id of ["researchGrid","researchProducts","envRows","crossRows","researchModalBody","researchUsage"])$(id).replaceChildren();if($("researchModal").open)$("researchModal").close();researchEnvOptions();renderResearchSeries();updateFamilyUI();}
+function researchReset(){researchEnvProducts=[];researchCardsDirty=false;crossUsageReset();crossFilterSnapshot=null;analysisVisited={tier:false,cross:false};$("analysisTabs").hidden=true;$("tierPanel").hidden=true;$("crossPanel").hidden=true;if(typeof tierReset==="function")tierReset();researchLoading++;researchDetailLoading++;researchCrossLoading++;crossData=null;$("crossDeck").replaceChildren(researchOption("","全部牌組"));$("crossDays").value="0";$("crossStart").value="";$("crossEnd").value="";$("crossDivision").value="";$("crossType").value="0";$("crossPrint").value="name";$("crossQuery").value="";$("crossCategory").value="";crossDateUI();crossSetView("grid");$("crossNote").textContent="";$("crossRun").disabled=false;$("crossApply").disabled=false;for(const id of ["crossEvents","crossDecks","crossAverage"])$(id).textContent="—";researchEnvs=[];researchSeriesRows=[];researchProductRows=[];researchFamily=null;researchOffset=0;researchTotal=0;researchEnvLoading=null;researchSeriesLoading=null;for(const id of ["researchGrid","researchProducts","envRows","crossRows","researchModalBody","researchUsage"])$(id).replaceChildren();if($("researchModal").open)$("researchModal").close();researchEnvOptions();renderResearchSeries();updateFamilyUI();}

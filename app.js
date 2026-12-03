@@ -374,7 +374,7 @@ function renderManualOptions(){
  select.firstChild.value="";for(const name of uniqueNames()){const e=entry(name),o=elem("option",name+(e?" — "+e.zh:"（待對照）"));o.value=name;select.append(o);}select.value=old;
 }
 $("manualPick").onchange=()=>{const name=$("manualPick").value;$("manualJp").value=name;$("manualZh").value=displayCardText(manualNames.get(name)||"");};
-function manualWrite(remove){guarded(async()=>{const jp=$("manualJp").value.trim(),zh=remove?"":$("manualZh").value.trim();if(!jp||(!remove&&!zh)){ $("manualStatus").textContent="請填寫日文原名及繁中暫譯";return;}try{await catalog("manual",{jp_name:jp,zh_name:zh});quickDeckCache.clear();$("manualStatus").textContent=remove?"暫譯已移除":"暫譯已儲存，官方名稱仍優先";if(current){await loadCatalogMapping();renderDetail();}}catch(e){$("manualStatus").textContent=e.message;}});}
+function manualWrite(remove){guarded(async()=>{const jp=$("manualJp").value.trim(),zh=remove?"":$("manualZh").value.trim();if(!jp||(!remove&&!zh)){ $("manualStatus").textContent="請填寫日文原名及繁中暫譯";return;}try{await catalog("manual",{jp_name:jp,zh_name:zh});$("manualStatus").textContent=remove?"暫譯已移除":"暫譯已儲存，官方名稱仍優先";await refreshCatalogConsumers();}catch(e){$("manualStatus").textContent=e.message;}});}
 $("manualSave").onclick=()=>manualWrite(false);$("manualDelete").onclick=()=>manualWrite(true);
 function clog(x){$("catalogLog").textContent+="\n"+x;$("catalogLog").scrollTop=$("catalogLog").scrollHeight;}
 async function readCatalogStatus(retry=false){
@@ -433,13 +433,25 @@ async function catalogUpdate(region){
  $("catalogRunDetail").textContent="已檢查全部清單；新增 "+added+" 張，略過 "+cached+" 張既有卡牌。";
  return {region,added,cached};
 }
+async function refreshCatalogConsumers(){
+ if(role!=="admin")return;
+ quickDeckCache.clear();deckModalTicket++;eventMappingTicket++;
+ if(typeof browserInvalidate==="function")browserInvalidate();
+ if(typeof ruleInvalidateCatalog==="function")ruleInvalidateCatalog();
+ if(typeof researchInvalidateCatalog==="function")researchInvalidateCatalog();
+ if(current){await loadCatalogMapping();renderDetail();}
+ if($("modal").open&&activeDeck?.r)await openBrowserDeck(activeDeck.r);
+ if(activePage==="jp"&&typeof renderEventBrowser==="function")renderEventBrowser();
+ clog("已更新卡名與卡圖對照，清除舊牌組及分析快取。");
+}
 function runCatalog(regions){guarded(async()=>{
  if(role!=="admin"){$("catalogRunLabel").textContent="僅管理者可更新卡牌庫";return;}
  if(!$("catalogConsent").checked){if(!confirm("首次使用確認：請確認你有權依官方資料使用規範收錄卡牌資料。確認後此瀏覽器將記住設定。是否確認並開始更新？")){$("catalogRunLabel").textContent="已取消更新";return;}$("catalogConsent").checked=true;$("catalogConsent").onchange();}
  catalogStop=false;$("catalogStop").disabled=false;$("catalogLog").textContent="開始："+time(new Date());$("catalogProgress").value=0;$("catalogPercent").textContent="0%";$("catalogRunLabel").textContent="正在檢查官方清單";$("catalogRunDetail").textContent="";
- try{const finished=[];for(const region of regions){if(catalogStop)break;const result=await catalogUpdate(region);if(result){finished.push(result);if(!catalogStop){$("catalogRunLabel").textContent="正在同步"+(region==="jp"?"日本":"台灣")+"官方環境…";try{const v=await syncResearchEnvironment(region.toUpperCase());result.environmentSummary=v.summary;result.environmentWarning=v.warnings.length>0;clog(v.summary);for(const w of v.warnings)clog(w);}catch(e){result.environmentSummary="環境同步失敗："+e.message;result.environmentWarning=true;clog(result.environmentSummary);}}}}if(!catalogStop&&finished.length===regions.length){$("catalogRunLabel").textContent=(regions.length===2?"兩地卡牌庫":"卡牌庫")+"更新完成"+(finished.some(x=>x.environmentWarning)?"（環境同步有提醒）":"");$("catalogRunDetail").textContent=finished.map(x=>(x.region==="jp"?"日本":"台灣")+"：新增 "+x.added+" 張、略過 "+x.cached+" 張"+(x.environmentSummary?"；"+x.environmentSummary:"")).join(" ｜ ");}else if(catalogStop){$("catalogRunLabel").textContent="已暫停，已保存資料保留";}}
+ try{const finished=[];for(const region of regions){if(catalogStop)break;const result=await catalogUpdate(region);if(result){finished.push(result);if(!catalogStop){$("catalogRunLabel").textContent="正在同步"+(region==="jp"?"日本":"台灣")+"官方環境…";try{const v=await syncResearchEnvironment(region.toUpperCase());result.environmentSummary=v.summary;result.environmentWarning=v.warnings.length>0;clog(v.summary);for(const w of v.warnings)clog(w);}catch(e){result.environmentSummary="環境同步失敗："+e.message;result.environmentWarning=true;clog(result.environmentSummary);}}}}if(!catalogStop&&regions.length===1&&regions[0]==="jp"&&finished.length===1){$("catalogRunLabel").textContent="正在檢查台灣官方商品名稱（不下載台灣卡牌）…";try{const v=await syncResearchEnvironment("TW");finished[0].environmentSummary+="；"+v.summary;finished[0].environmentWarning=finished[0].environmentWarning||v.warnings.length>0;clog(v.summary);for(const w of v.warnings)clog(w);}catch(e){finished[0].environmentWarning=true;finished[0].environmentSummary+="；台灣商品名稱待確認："+e.message;clog("台灣商品名稱待確認："+e.message);}}
+ if(!catalogStop&&finished.length===regions.length){$("catalogRunLabel").textContent=(regions.length===2?"兩地卡牌庫":"卡牌庫")+"更新完成"+(finished.some(x=>x.environmentWarning)?"（環境同步有提醒）":"");$("catalogRunDetail").textContent=finished.map(x=>(x.region==="jp"?"日本":"台灣")+"：新增 "+x.added+" 張、略過 "+x.cached+" 張"+(x.environmentSummary?"；"+x.environmentSummary:"")).join(" ｜ ");}else if(catalogStop){$("catalogRunLabel").textContent="已暫停，已保存資料保留";}}
  catch(e){if(catalogStop){clog("已暫停；已保存資料保留。");$("catalogRunLabel").textContent="已暫停，可再次按更新繼續";}else{clog("停止："+e.message+"；已保存資料保留。");$("catalogRunLabel").textContent="更新中斷："+e.message;$("catalogRunDetail").textContent="請再次按更新，從已保存進度繼續。";}}
- finally{$("catalogStop").disabled=true;try{await readCatalogStatus();if(current){await loadCatalogMapping();renderDetail();}}catch(e){clog(e.message);}}
+ finally{$("catalogStop").disabled=true;try{await refreshCatalogConsumers();}catch(e){clog("對照刷新提醒："+e.message);}try{await readCatalogStatus();}catch(e){clog(e.message);}}
 });}
 $("catalogStop").onclick=()=>{catalogStop=true;$("catalogStop").disabled=true;$("catalogRunLabel").textContent="正在暫停，已送出的請求完成後停止";};
 $("updateJp").onclick=()=>runCatalog(["jp"]);$("updateTw").onclick=()=>runCatalog(["tw"]);$("updateBoth").onclick=()=>runCatalog(["jp","tw"]);
@@ -468,11 +480,11 @@ function runCatalogRepair(){guarded(async()=>{
   if(catalogStop){$("catalogRunLabel").textContent="已暫停，再按修復即可接續";clog("已暫停，已核對的資料保留。");}
   else{$("catalogRunLabel").textContent="既有卡牌核對完成";$("catalogProgress").value=Math.max(1,total);$("catalogPercent").textContent="100%";$("catalogRunDetail").textContent="本次核對 "+completed+" 張；修正系列 "+changed+" 張；未確認系列 "+unresolved+" 張。";}
  }catch(e){$("catalogRunLabel").textContent=catalogStop?"已暫停，再按修復即可接續":"修復中斷："+e.message;clog("停止："+e.message+"；已保存資料保留。");}
- finally{$("catalogStop").disabled=true;try{await readCatalogStatus();if(current){await loadCatalogMapping();renderDetail();}}catch(e){clog(e.message);}}
+ finally{$("catalogStop").disabled=true;try{await refreshCatalogConsumers();}catch(e){clog("對照刷新提醒："+e.message);}try{await readCatalogStatus();}catch(e){clog(e.message);}}
 });}
 $("catalogRepair").onclick=runCatalogRepair;
 
-$("catalogRefresh").onclick=()=>guarded(async()=>{await readCatalogStatus();if(current){await loadCatalogMapping();renderDetail();}clog("已重新讀取即時對照結果。");});
+$("catalogRefresh").onclick=()=>guarded(async()=>{await readCatalogStatus();await refreshCatalogConsumers();clog("已重新讀取即時對照結果。");});
 
 const PAGE_INFO={eventDetail:["賽事資料","賽事詳情","查看本場官方排名、牌組及卡牌使用情形。"],jp:["賽事資料","日本城市賽","查閱日本城市賽與大型賽事的官方排名、牌組與卡牌明細。"],tw:["賽事資料","台灣賽事","台灣排名網站及賽事入口。"],analysis:["牌組研究","環境分析","依已收錄的排名牌組分析卡牌使用情形。"],cards:["賽事與研究","卡牌查詢","依名稱、系列及進化家族查詢中日官方卡牌。"],environments:["資料管理","環境管理","分別管理日本與台灣環境的起始日期。"],rules:["資料管理","牌組辨識管理","建立自訂牌組分類、辨識條件與代表卡圖。"],sync:["資料管理","更新賽事","查詢官方賽事、收錄排名與補齊牌組。"],catalog:["資料管理","更新卡牌","維護兩地官方卡牌庫及中文名稱對照。"],account:["設定","我的帳號","登入資訊、權限與顯示偏好。"]};
 function closeNav(){$("sideNav").classList.remove("open");$("navBackdrop").hidden=true;$("navToggle").setAttribute("aria-expanded","false");}
