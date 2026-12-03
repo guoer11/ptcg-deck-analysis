@@ -23,6 +23,19 @@ Deno.serve(async(req)=>{
   if(!await admin(req))return reply({error:"需要管理者登入"},401);
   const body=await req.text();if(body.length>10000)return reply({error:"Payload too large"},413);
   const p=JSON.parse(body);
+  // Authenticated, narrowly allowlisted public card art for canvas export.
+  if(p.action==="tier_export_art"){
+   const url=p.url;
+   if(typeof url!=="string"||url.length>500||!(/^https:\/\/www\.pokemon-card\.com\/assets\/images\/card_images\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.(?:jpg|jpeg|png)$/i.test(url)||/^https:\/\/asia\.pokemon-card\.com\/tw\/card-img\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png)$/i.test(url)))return reply({error:"不支援的官方卡圖網址"},400);
+   const r=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(8000),headers:{Accept:"image/png,image/jpeg"}});
+   const type=(r.headers.get("content-type")||"").split(";")[0].trim().toLowerCase(),limit=2*1024*1024;
+   if(!r.ok||!["image/png","image/jpeg"].includes(type)||!r.body||Number(r.headers.get("content-length")||0)>limit){await r.body?.cancel();return reply({error:"官方卡圖暫時無法取得"},502);}
+   const reader=r.body.getReader(),chunks:Uint8Array[]=[];let size=0;
+   try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();return reply({error:"卡圖過大"},413);}chunks.push(value);}}finally{reader.releaseLock();}
+   const data=new Uint8Array(size);let offset=0;for(const chunk of chunks){data.set(chunk,offset);offset+=chunk.length;}
+   if(!(type==="image/png"?size>=8&&data[0]===137&&data[1]===80&&data[2]===78&&data[3]===71:size>=3&&data[0]===255&&data[1]===216&&data[2]===255))return reply({error:"卡圖格式異常"},502);
+   return new Response(data,{headers:{...cors,"Content-Type":type,"X-Content-Type-Options":"nosniff"}});
+  }
   if(p.action==="series"){
    return reply({series:await db("research_series?select=*&order=release_date.desc.nullslast,set_code.asc&limit=1000"),products:await db("catalog_product?select=market_code,series_code,product_name,release_date,image_url,source_url&source_system=eq.official&market_code=in.(JP,TW)&order=release_date.desc.nullslast&limit=1000")});
   }

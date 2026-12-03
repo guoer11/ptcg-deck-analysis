@@ -41,3 +41,6 @@ Default whole environment, optional inclusive Japan-calendar start/end dates, in
 
 ## v1.8.0 Deck construction analysis
 Admin single-event usage and cross-event stats consolidated into archetype/variant analysis with independent environment, date, division and City/CL filters. Limitless-style average copies (all decks including zero), grouped card art and usage details. Same name/category merging or print-specific mode, representative official art, and Tier detail shortcut. Sample role retains original single-event view. Existing classifications and raw records untouched.
+
+## v1.9.0 Tier PNG export
+Export current Tier 1–4 as a variable-height 1600 px wide PNG (scaled down only for browser canvas limits), with environment, date, division, mode, counts, main/secondary artwork and percentages. Excludes Other/mixed without changing denominators. Preview/download; authenticated allowlisted public official image relay only when browser fetch fails; missing art reported. No schema changes.
