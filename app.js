@@ -218,20 +218,31 @@ async function scanOnPage(){try{await loadResearchEnvs(true);if(role==="admin")s
 async function readKnownEvents(){
  const found=new Map();for(let offset=0;;offset+=100){batchCheck();const d=await eventRetry(()=>edge("events",{offset}));if(!Array.isArray(d.events))throw Error("已收錄賽事清單異常");let added=0;for(const e of d.events){if(!found.has(e.event_id))added++;found.set(e.event_id,e);}if(d.events.length<100){eventKnown=found;return;}if(!added)throw Error("已收錄賽事分頁重複，停止以免無限查詢");}
 }
-async function scanCandidates(){
- scanComplete=false;scanScope=null;candidates=[];$("candidates").replaceChildren();$("batchSummary").textContent="正在查詢賽事…";$("batchProgress").textContent="";
- if($("scanMode").value==="env"){await loadResearchEnvs(true);batchCheck();scanPopulateEnv();}
- const scope=scanRange();scanScope=scope;await readKnownEvents();const seen=new Set();let offset=0,total=null,invalid=0;
- // The existing result-list endpoint is authoritative. Do not assume undocumented date API parameters or ordering.
+function scanDateParams(scope){return [["start_date",scope.from.replaceAll("-","/")],["end_date",scope.to.replaceAll("-","/")]];}
+function scanFilterMismatch(message){return Object.assign(Error(message),{dateFilterMismatch:true});}
+function scanKnownInRange(scope,known){return [...known.values()].filter(e=>e.event_date>=scope.from&&e.event_date<=scope.to&&(scope.type==="all"?[1,2].includes(Number(e.event_type)):Number(e.event_type)===(scope.type==="city"?2:1))&&e.sync_state==="complete").map(e=>Number(e.event_id));}
+async function scanOfficialPages(scope,direct){
+ candidates=[];renderCandidates();const seen=new Set();let offset=0,total=null,invalid=0;
  const types=scope.type==="city"?["3:2"]:scope.type==="cl"?["3:1"]:["3:1","3:2"];
- for(;;){batchCheck();const params=[["offset",String(offset)],["order","4"],["result_resist","1"],...types.map(t=>["event_type[]",t])];const v=await eventRetry(()=>api("event_search",params));batchCheck();if(!Array.isArray(v.event))throw Error("官方賽事清單格式異常");if(Number.isInteger(v.count)&&v.count>=0)total=v.count;if(!v.event.length){if(total!==null&&offset<total)throw Error("官方清單提前結束");break;}
-  let added=0;for(const e of v.event){const id=e.event_holding_id;if(!Number.isSafeInteger(id)||id<=0){invalid++;continue;}if(seen.has(id))continue;seen.add(id);added++;const date=scanEventDate(e);if(!date){invalid++;continue;}if(date>=scope.from&&date<=scope.to)candidates.push(e);}
-  offset+=v.event.length;candidates.sort((a,b)=>scanEventDate(b).localeCompare(scanEventDate(a))||b.event_holding_id-a.event_holding_id);renderCandidates();$("batchProgress").textContent="官方清單已檢查 "+offset+(total!==null?" / "+total:"")+" 筆；指定日期符合 "+candidates.length+" 場"+(invalid?"；日期／識別異常 "+invalid+" 筆":"");
+ for(;;){batchCheck();const params=[["offset",String(offset)],["order","4"],["result_resist","1"],...types.map(t=>["event_type[]",t]),...(direct?scanDateParams(scope):[])];const v=await eventRetry(()=>api("event_search",params));batchCheck();if(!Array.isArray(v.event))throw Error("官方賽事清單格式異常");if(Number.isInteger(v.count)&&v.count>=0)total=v.count;if(!v.event.length){if(total!==null&&offset<total)throw Error("官方清單提前結束");break;}
+  let added=0;for(const e of v.event){const id=e.event_holding_id;if(!Number.isSafeInteger(id)||id<=0){invalid++;continue;}if(seen.has(id))continue;seen.add(id);added++;const date=scanEventDate(e);if(!date){invalid++;continue;}if(date>=scope.from&&date<=scope.to)candidates.push(e);else if(direct)throw scanFilterMismatch("官方回傳範圍外日期 "+date+"，日期參數未正確生效");}
+  offset+=v.event.length;candidates.sort((a,b)=>scanEventDate(b).localeCompare(scanEventDate(a))||b.event_holding_id-a.event_holding_id);renderCandidates();$("progress").max=Math.max(1,total??offset+1);$("progress").value=Math.min(offset,$("progress").max);$("batchProgress").textContent=(direct?"依日期查詢":"完整清單備援")+"｜已檢查 "+offset+(total!==null?" / "+total:"")+" 筆；指定日期符合 "+candidates.length+" 場"+(invalid?"；日期／識別異常 "+invalid+" 筆":"");
   if(!added)throw Error("官方分頁沒有新的賽事，查詢可能不完整");if(total!==null&&offset>=total)break;await pause();
  }
  if(invalid)throw Error("有 "+invalid+" 筆官方資料日期或識別異常，無法確認範圍完整");
  if(total!==null&&seen.size<total)throw Error("官方分頁有重複或資料變動，請重新查詢");
- scanComplete=true;log("指定範圍共取得 "+candidates.length+" 筆候選賽事；尚未匯入。");$("batchProgress").textContent="查詢完成｜"+scope.from+" ～ "+scope.to+"｜符合 "+candidates.length+" 場";renderCandidates();
+ if(direct&&scanKnownInRange(scope,eventKnown).some(id=>!seen.has(id)))throw scanFilterMismatch("日期查詢缺少本地已收錄的官方賽事");
+}
+async function scanCandidates(){
+ scanComplete=false;scanScope=null;candidates=[];$("candidates").replaceChildren();$("batchSummary").textContent="正在查詢賽事…";$("batchProgress").textContent="";$("progress").max=1;$("progress").value=0;
+ if($("scanMode").value==="env"){await loadResearchEnvs(true);batchCheck();scanPopulateEnv();}
+ const scope=scanRange();scanScope=scope;await readKnownEvents();let direct=true;
+ try{await scanOfficialPages(scope,true);}
+ catch(e){
+  if(eventStopRequested||e.stopped||batchHardStop(e)||(!e.dateFilterMismatch&&![400,422].includes(e.status)))throw e;
+  direct=false;log("日期查詢驗證未通過："+e.message+"；改用完整清單備援。");$("batchProgress").textContent="日期查詢未通過驗證，改用完整清單備援…";$("progress").max=1;$("progress").value=0;await pause();batchCheck();await scanOfficialPages(scope,false);
+ }
+ scanComplete=true;$("progress").value=$("progress").max;log("指定範圍共取得 "+candidates.length+" 筆候選賽事；尚未匯入。");$("batchProgress").textContent="查詢完成（"+(direct?"官方日期篩選":"完整清單備援")+"）｜"+scope.from+" ～ "+scope.to+"｜符合 "+candidates.length+" 場";renderCandidates();
 }
 async function importOneEvent(id){
  batchCheck();const v=await eventRetry(()=>api("event_result_detail_search",{event_holding_id:String(id),offset:"0",per_page:"64"}));batchCheck();
