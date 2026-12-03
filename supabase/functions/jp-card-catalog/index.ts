@@ -109,6 +109,9 @@ function detailText(fragment){
   const icon=classes.find(c=>/^icon-(none|colorless|grass|fire|water|electric|lightning|psychic|fighting|dark|darkness|steel|metal|dragon|fairy|void|plus)$/.test(c));
   if(icon)return " [energy:"+detailEnergy[icon.slice(5)]+"] ";
   if(/^<img\b/i.test(tag)){const src=attrs.src||attrs["data-src"]||"",m=src.match(/\/energy\/([a-z]+)\.(?:png|gif|svg)(?:\?|$)/i);if(m&&detailEnergy[m[1].toLowerCase()])return " [energy:"+detailEnergy[m[1].toLowerCase()]+"] ";
+   // Official legacy evolution glyphs used inline in Rare Candy and other effects.
+   const stageIcon=src.match(/^(?:https:\/\/www\.pokemon-card\.com)?\/shared\/images\/card\/icon_(tane|1shinka|2shinka)\.gif(?:\?[^#]*)?$/i);
+   if(stageIcon){const stageName=({tane:"たね","1shinka":"1進化","2shinka":"2進化"})[stageIcon[1].toLowerCase()];if(!attrs.alt||detailDecode(attrs.alt).trim()===stageName)return " ["+stageName+"] ";}
    // A non-energy image inside gameplay might encode a rule; do not fingerprint it.
    unknown=true;return attrs.alt?" ["+attrs.alt+"] ":" [圖示待確認] ";}
   if(classes.includes("icon")||classes.some(c=>/^icon-/.test(c))&&classes.some(c=>/energy|type/.test(c))){unknown=true;return " [圖示待確認] ";}
@@ -165,7 +168,11 @@ function detailsExtract(region,html,name,hp){
  const parsed=detailText(fragment),lines=parsed.lines.slice(0,140),joined=lines.join("\n");
  const mark=region==="jp"?[...cleanHtml.matchAll(/<img\b[^>]*>/gi)].map(m=>detailAttrs(m[0])).find(a=>(a.class||"").split(/\s+/).includes("img-regulation"))?.alt||"":(()=>{const match=cleanHtml.match(/<([a-z][\w-]*)\b[^>]*class=["'][^"']*\b(?:regulationMark|regulationSymbol|regulationCode)\b[^"']*["'][^>]*>([\s\S]*?)<\/\1>/i);return match?detailDecode(match[2].replace(/<[^>]*>/g,"")).trim():"";})();
  const rarity=(()=>{const m=cleanHtml.match(/<([a-z][\w-]*)\b[^>]*class=["'][^"']*\b(?:rarity|raritySymbol|rarityMark)\b[^"']*["'][^>]*>([\s\S]*?)<\/\1>/i);if(m){const x=detailDecode(m[2].replace(/<[^>]*>/g,"")).trim();if(/^[A-Z]{1,4}$/.test(x))return x;}const img=[...cleanHtml.matchAll(/<img\b[^>]*>/gi)].map(m=>detailAttrs(m[0])).find(a=>/rarity/i.test(a.src||"")&&/^[A-Z]{1,4}$/.test(a.alt||""));return img?.alt||"";})();
- const isPokemon=hp!=null,kind=isPokemon?"pokemon":first?txt(first):"";
+ // Some official Item cards (fossils) have HP and an Ability. Their first
+ // gameplay heading, not the presence of HP, identifies their card category.
+ const jpFirst=region==="jp"?[...fragment.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)].find(m=>names.test(txt(m))):null;
+ const jpTrainerKind=jpFirst&&/^(グッズ|サポート|スタジアム|ポケモンのどうぐ|特殊エネルギー|基本エネルギー|トレーナー)$/.test(txt(jpFirst))?txt(jpFirst):"";
+ const isPokemon=hp!=null&&!jpTrainerKind,kind=jpTrainerKind||(isPokemon?"pokemon":first?txt(first):"");
  const table=[...fragment.matchAll(/<table\b[^>]*>[\s\S]*?<\/table>/gi)].find(m=>/弱点|弱點/.test(m[0])&&/抵抗力/.test(m[0])&&/にげる|撤退/.test(m[0]));
  const cells=table?[...table[0].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(m=>detailText(m[1]).lines.join(" ")):[];
  const energyCount=(joined.match(/\[energy:/g)||[]).length;
