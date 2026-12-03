@@ -83,3 +83,6 @@ Versioned index.html launch URL, manual fresh-load control on sign-in page, netw
 
 ## v2.1.2 Clear event search error messages
 Explain first-page official 404 as possibly no published results, not confirmed empty; suggest broader dates/retry. If local completed events exist or an unfiltered request fails, show unavailable official list. Later-page 404 preserves candidates and explains partial results. Keep original status in diagnostic log; no changes to import, retry or database behavior.
+
+## v2.1.3 Deck conversion timeout fix
+Filter eligible Taiwan standard-list records first, skip effect matching when there are none, and materialize print mappings once per effect query. Optional smart lookup failures no longer discard exact-print, name hints or basic Energy mappings; show a clear warning in the editor. Existing validation and authorization unchanged. Real 60-card source cxcY8x-t6pvvE-x8xa8G tested within the existing 8s database limit; 34 cards match existing exact/basic fallback conditions; no current TW standard-list timestamps, so smart candidates remain unavailable until an actual standard catalog sweep. A rollback-only nonempty-candidate test passed. No user draft writes or fabricated standard confirmations.

@@ -165,8 +165,10 @@ Deno.serve(async(req)=>{
    const energyFilter=encodeURIComponent("in.("+energyNames.map(x=>'"'+x+'"').join(",")+")");
    const energy=await db("tw_card_catalog?select=card_id,name,image_url,set_code,collector_number&name="+energyFilter+"&order=updated_at.desc,card_id.desc&limit=500");
    const pref=["normal","original","newest","rare"].includes(p.preference)?p.preference:"normal";
-   const smart=ids.length?await db("rpc/research_effect_candidates_v210",{p_ids:ids,p_pref:pref}):[];
-   return reply({exact,hints,energy,smart});
+   let smart:any[]=[],smart_warning="";
+   // The optional effect lookup must never discard confirmed print and basic-energy mappings.
+   if(ids.length)try{smart=await db("rpc/research_effect_candidates_v210",{p_ids:ids,p_pref:pref});}catch(e){console.warn("editor effect lookup failed",e instanceof Error?e.message:"unknown");smart_warning="同效果版本查詢暫時失敗，已保留原版本及基本能量對照，可稍後重試。";}
+   return reply({exact,hints,energy,smart,smart_warning});
   }
   if(p.action==="deck_detail"){
    if(!deckOK(p.deck_code))return reply({error:"牌組代碼格式錯誤"},400);
