@@ -187,7 +187,7 @@ let eventStopRequested=false,eventBatchActive=false,eventKnown=new Map(),scanCom
 function resetBatch(){eventStopRequested=true;eventKnown.clear();scanComplete=false;scanScope=null;scanDefaultRange();$("eventStop").disabled=true;$("batchProgress").textContent="";$("batchSummary").textContent="請先查詢賽事";$("importAll").disabled=true;}
 function updateBatchControls(){
  const ready=role==="admin"&&candidates.length>0&&!busy;
- $("importAll").disabled=!ready||!scanComplete;$("import").disabled=!ready;$("candidates").disabled=busy;$("eventStop").disabled=!eventBatchActive;
+ $("importAll").disabled=!ready||!scanScope;$("import").disabled=!ready;$("candidates").disabled=busy;$("eventStop").disabled=!eventBatchActive;
 }
 function batchCheck(){if(eventStopRequested)throw Object.assign(Error("已暫停"),{stopped:true});if(role!=="admin")throw Object.assign(Error("登入已失效"),{status:401});}
 function batchHardStop(e){return [401,403,429].includes(e?.status)||/\b(?:403|429)\b/.test(String(e?.message||""))||catalogRetryable(e);}
@@ -201,7 +201,7 @@ function renderCandidates(){
  const sel=$("candidates"),old=sel.value;sel.replaceChildren();for(const e of candidates){const o=elem("option",candidateLabel(e));o.value=String(e.event_holding_id);sel.append(o);}
  if(candidates.some(e=>String(e.event_holding_id)===old))sel.value=old;
  const done=candidates.filter(e=>eventKnown.get(e.event_holding_id)?.sync_state==="complete").length;
- $("batchSummary").textContent=(scanComplete?"查詢完成｜":scanScope?"查詢未完成｜":"")+"候選 "+candidates.length+" 場；已完成 "+done+" 場；待更新 "+(candidates.length-done)+" 場";updateBatchControls();
+ $("batchSummary").textContent=(scanComplete?"查詢完成｜":eventBatchActive&&busy?"處理中｜":scanScope?"查詢未完成（可更新已取得候選）｜":"")+"候選 "+candidates.length+" 場；已完成 "+done+" 場；待更新 "+(candidates.length-done)+" 場";updateBatchControls();
 }
 function scanJapanToday(){const f=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}),parts=Object.fromEntries(f.formatToParts(new Date()).map(x=>[x.type,x.value]));return parts.year+"-"+parts.month+"-"+parts.day;}
 function scanValidDate(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+"T00:00:00Z");return !Number.isNaN(+d)&&d.toISOString().slice(0,10)===s;}
@@ -227,7 +227,10 @@ async function scanOfficialPages(scope,direct){
  for(;;){batchCheck();const params=[["offset",String(offset)],["order","4"],["result_resist","1"],...types.map(t=>["event_type[]",t]),...(direct?scanDateParams(scope):[])];const v=await eventRetry(()=>api("event_search",params));batchCheck();if(!Array.isArray(v.event))throw Error("官方賽事清單格式異常");if(Number.isInteger(v.count)&&v.count>=0)total=v.count;if(!v.event.length){if(total!==null&&offset<total)throw Error("官方清單提前結束");break;}
   let added=0;for(const e of v.event){const id=e.event_holding_id;if(!Number.isSafeInteger(id)||id<=0){invalid++;continue;}if(seen.has(id))continue;seen.add(id);added++;const date=scanEventDate(e);if(!date){invalid++;continue;}if(date>=scope.from&&date<=scope.to)candidates.push(e);else if(direct)throw scanFilterMismatch("官方回傳範圍外日期 "+date+"，日期參數未正確生效");}
   offset+=v.event.length;candidates.sort((a,b)=>scanEventDate(b).localeCompare(scanEventDate(a))||b.event_holding_id-a.event_holding_id);renderCandidates();$("progress").max=Math.max(1,total??offset+1);$("progress").value=Math.min(offset,$("progress").max);$("batchProgress").textContent=(direct?"依日期查詢":"完整清單備援")+"｜已檢查 "+offset+(total!==null?" / "+total:"")+" 筆；指定日期符合 "+candidates.length+" 場"+(invalid?"；日期／識別異常 "+invalid+" 筆":"");
-  if(!added)throw Error("官方分頁沒有新的賽事，查詢可能不完整");if(total!==null&&offset>=total)break;await pause();
+  if(!added)throw Error("官方分頁沒有新的賽事，查詢可能不完整");if(total!==null&&offset>=total)break;
+  // Existing official endpoint returns 20 per full page. A short final page without a reported count is the end of the list.
+  if(total===null&&v.event.length<20){log("官方最後一頁回傳 "+v.event.length+" 筆（未滿 20 筆），結束分頁查詢。");break;}
+  await pause();
  }
  if(invalid)throw Error("有 "+invalid+" 筆官方資料日期或識別異常，無法確認範圍完整");
  if(total!==null&&seen.size<total)throw Error("官方分頁有重複或資料變動，請重新查詢");
@@ -284,9 +287,9 @@ async function runEventBatch(ids,skipComplete){
  }
 }
 $("eventStop").onclick=()=>{eventStopRequested=true;$("eventStop").disabled=true;$("batchProgress").textContent="正在暫停；目前已送出的請求完成後停止，已保存資料保留。";};
-$("scan").onclick=()=>guarded(async()=>{requireConsent();resetLog();eventStopRequested=false;eventBatchActive=true;$("eventStop").disabled=false;try{await scanCandidates();}catch(e){scanComplete=false;$("batchProgress").textContent="查詢未完成："+e.message+"；可更新已取得的單場，需重新完整查詢後才可批次更新。";log((eventStopRequested?"已暫停：":"查詢停止：")+e.message+"；已取得的候選保留。");}finally{eventBatchActive=false;$("eventStop").disabled=true;renderCandidates();}});
+$("scan").onclick=()=>guarded(async()=>{requireConsent();resetLog();eventStopRequested=false;eventBatchActive=true;$("eventStop").disabled=false;try{await scanCandidates();}catch(e){scanComplete=false;$("batchProgress").textContent="查詢未完成："+e.message+"；可更新已取得的單場或全部候選，尚未查到的賽事需另行補查。";log((eventStopRequested?"已暫停：":"查詢停止：")+e.message+"；已取得的候選保留。");}finally{eventBatchActive=false;$("eventStop").disabled=true;renderCandidates();}});
 $("import").onclick=()=>guarded(async()=>{const id=Number($("candidates").value);if(!candidates.some(e=>e.event_holding_id===id))throw Error("請先查詢並選擇賽事");await runEventBatch([id],false);});
-$("importAll").onclick=()=>{if(busy||!candidates.length||!scanComplete)return;const ids=candidates.map(e=>e.event_holding_id);if(confirm("一次處理目前 "+ids.length+" 場候選賽事？已完成賽事自動略過；需保持網頁開啟，可隨時暫停。"))guarded(()=>runEventBatch(ids,true));};
+$("importAll").onclick=()=>{if(busy||!candidates.length||!scanScope)return;const ids=candidates.map(e=>e.event_holding_id),pending=ids.filter(id=>eventKnown.get(id)?.sync_state!=="complete").length;const warning=scanComplete?"":"注意：本次查詢尚未完成，只會更新目前已取得的候選，可能還有其他賽事需要補查。\n\n";if(confirm(warning+"一次處理目前 "+ids.length+" 場候選賽事（待更新 "+pending+" 場）？已完成賽事自動略過；需保持網頁開啟，可隨時暫停。"))guarded(()=>runEventBatch(ids,true));};
 
 for(const id of ["scanMode","scanType","scanStart","scanEnd","scanEnv"])$(id).onchange=scanInvalidate;
 for(const days of [7,14,30])$("scan"+days).onclick=()=>scanQuick(days);

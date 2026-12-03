@@ -32,3 +32,6 @@ Official stored CSP and ranked-deck share modes, Japan calendar rolling 7/14/30 
 
 ## v1.6.0 date and environment event updates
 Default last 7 Japan-calendar days (inclusive), custom dates or selected JP environment interval ending the day before the next environment, capped at today. City/CL filters use existing official event type parameters. Prefer official start_date/end_date (YYYY/MM/DD) parameters; validate returned dates and locally archived complete events in range, fall back to full published-result scan if date filtering fails validation or is rejected with 400/422. No early stop based on unverified sorting; deduplicate IDs, detect incomplete/repeated pages, preserve partial candidates for single-event import only, require completed scan for batch import. Existing authorization, per-event validation, pause and skip-complete logic retained.
+
+### Event scan pagination refinement
+The official list returns 20 rows per full page; if no total is supplied, a short page terminates the scan. If an explicit total indicates more results, continue and report failures as incomplete. Previously obtained candidates can be batch-imported after an explicit incomplete-scan confirmation; existing complete events are skipped. A mid-scan HTTP 404 is not automatically treated as a successful full scan.
