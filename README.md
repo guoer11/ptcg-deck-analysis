@@ -44,3 +44,6 @@ Admin single-event usage and cross-event stats consolidated into archetype/varia
 
 ## v1.9.0 Tier PNG export
 Export current Tier 1–4 as a variable-height 1600 px wide PNG (scaled down only for browser canvas limits), with environment, actual recorded event dates only (not requested filter dates), division, mode, counts, main/secondary artwork and percentages. Excludes Other/mixed without changing denominators and omits empty Tier rows while retaining original tier numbers. Preview/download; authenticated allowlisted public official image relay only when browser fetch fails; missing art reported. No schema changes.
+
+## v1.9.1 Environment analysis tabs
+Sticky Tier / Deck construction tabs below the main header. Only the active panel loads on entry; switching between previously visited tabs keeps filters, results and detail state. Returning from another main page refreshes the active tab and lazily refreshes the other when selected, so updated rules/events can be reflected. Global reload refreshes the active analysis. Last tab preference is stored locally, sample role remains single-event-only. Tier detail shortcut switches tabs and passes its filters. No backend changes.
