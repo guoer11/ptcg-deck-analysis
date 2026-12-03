@@ -139,6 +139,17 @@ Deno.serve(async(req)=>{
    if(!codes.length)return reply({rows:[]});
    return reply({rows:await db("research_deck_classified?deck_code=in.("+codes.join(",")+")&select=deck_code,leaf_label,group_label,method")});
   }
+  // Only resolve existing official catalog records. Never substitute Pokemon by name alone.
+  if(p.action==="editor_mapping"){
+   if(!Array.isArray(p.ids)||p.ids.length>120||!p.ids.every(idOK)||!Array.isArray(p.names)||p.names.length>120||!p.names.every((x:unknown)=>typeof x==="string"&&x.length>0&&x.length<=200))return reply({error:"卡牌對照條件錯誤"},400);
+   const ids=[...new Set<string>(p.ids)],names=[...new Set<string>(p.names)],exact:any[]=[],hints:any[]=[];
+   for(let i=0;i<ids.length;i+=40){exact.push(...await db("card_name_mapping?select=jp_card_id,jp_name,tw_card_id,zh_name,tw_image_url,set_code,collector_number&jp_card_id=in.("+ids.slice(i,i+40).join(",")+")"));}
+   for(let i=0;i<names.length;i+=30){const filter=encodeURIComponent("in.("+names.slice(i,i+30).map(x=>'"'+x.replaceAll("\\","\\\\").replaceAll('"','\\"')+'"').join(",")+")");hints.push(...await db("card_name_by_name?select=jp_name,zh_name&jp_name="+filter));}
+   const energyNames=["草","火","水","雷","超","鬥","惡","鋼","妖"].map(x=>"基本【"+x+"】能量");
+   const energyFilter=encodeURIComponent("in.("+energyNames.map(x=>'"'+x+'"').join(",")+")");
+   const energy=await db("tw_card_catalog?select=card_id,name,image_url,set_code,collector_number&name="+energyFilter+"&order=updated_at.desc,card_id.desc&limit=500");
+   return reply({exact,hints,energy});
+  }
   if(p.action==="deck_detail"){
    if(!deckOK(p.deck_code))return reply({error:"牌組代碼格式錯誤"},400);
    const rows=await db("jp_decks?deck_code=eq."+p.deck_code+"&total_cards=eq.60&select=deck_code,total_cards,cards&limit=1");

@@ -65,3 +65,6 @@ Japanese-only card updates also check Taiwan's official expansion metadata witho
 
 ## v1.11.1 Tier export card art layout
 Draw the main card first and a smaller secondary card in front at the lower-right corner (about 65% of main height), matching the on-screen card stack. Single-card and missing-image fallback behavior, ranking values and export dimensions unchanged. No backend changes.
+
+## v2.0.0 Personal image-first deck editor
+Import archived Japanese 60-card lists into private editable drafts; individual art tiles, quantity controls, search and explicit replacement. Convert via existing validated print mapping and equivalent basic Energy names, unresolved JP cards remain visible with suggested search names. Personal decks are owner-only via RLS and admin claim; optimistic timestamp updates, no source deck writes. Copy card list / Taiwan IDs and export PNG. Official Taiwan code issuing and automatic official builder import are not verified and are not implemented; link to official builder, final format/legality must be checked there. No new external libraries.
