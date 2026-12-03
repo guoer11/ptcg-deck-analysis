@@ -102,6 +102,11 @@ Deno.serve(async(req)=>{
    if(Array.isArray(data.groups))for(const g of data.groups)g.secondary_image=secondary.get(g.group_key)||null;
    return reply(data);
   }
+  if(p.action==="tier"){
+   const division=p.division??"",days=p.days??14,group=str(p.group??"",40),offset=p.offset??0;
+   if(!envOK(p.environment)||!["","ジュニア","シニア","オープン","マスター"].includes(division)||![0,7,14,30].includes(days)||group===null||!/^[a-z0-9-]*$/.test(group)||!Number.isInteger(offset)||offset<0||offset>100000)return reply({error:"Tier 查詢條件錯誤"},400);
+   return reply(await db("rpc/research_tier_v150",{p_environment:p.environment,p_division:division,p_days:days,p_group:group,p_offset:offset}));
+  }
   if(p.action==="stats"){
    const q=str(p.query??"",120);if(!envOK(p.environment)||q===null)return reply({error:"Invalid query"},400);
    return reply(await db("rpc/research_stats",{p_environment:p.environment,p_query:q.trim()}));
