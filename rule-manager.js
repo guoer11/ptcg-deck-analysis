@@ -5,7 +5,24 @@ function ruleError(e){$("ruleStatus").textContent=e.message||String(e);}
 const ruleType=key=>ruleData?.types.find(x=>x.key===key);
 function ruleTypeLabel(t){return t.parent_key?(ruleType(t.parent_key)?.label||t.parent_key)+" ／ "+t.label:t.label;}
 function ruleOptions(select,empty,rootOnly=false){select.replaceChildren(researchOption("",empty));for(const t of ruleData?.types||[])if(!t.retired&&(!rootOnly||!t.parent_key))select.append(researchOption(t.key,ruleTypeLabel(t)));}
-async function ruleLoad(force=false){if(ruleData&&!force)return;const epoch=sessionEpoch;const data=await researchCall("rule_list");if(epoch!==sessionEpoch||role!=="admin")throw Error("登入已變更");ruleData=data;}
+let ruleNames={byName:new Map(),byId:new Map(),manual:new Map()},ruleLoadPending=null,ruleNamesIncomplete=false;
+async function ruleLookupNames(data){
+ const names=new Set(),ids=new Set();
+ for(const r of data.rules||[])for(const c of [...(r.required||[]),...(r.excluded||[])]){if(c.kind==="name"&&typeof c.value==="string"&&c.value.length<=200)names.add(c.value);if(c.kind==="print"&&/^\d{1,10}$/.test(c.value))ids.add(String(c.value));}
+ for(const b of data.builtin||[])for(const jp of [b.jp,b.base,b.stage])if(jp)names.add(jp);
+ const n=[...names],i=[...ids],tasks=[];
+ for(let k=0;k<Math.max(Math.ceil(n.length/40),Math.ceil(i.length/200));k++)tasks.push({names:n.slice(k*40,(k+1)*40),ids:i.slice(k*200,(k+1)*200)});
+ const result={byName:new Map(),byId:new Map(),manual:new Map()};let next=0,failed=false;
+ async function worker(){while(next<tasks.length){const t=tasks[next++];try{const v=await catalog("lookup",t);for(const x of v.officialNames||[])result.byName.set(x.jp_name,{zh:x.zh_name});for(const x of v.exact||[])result.byId.set(String(x.jp_card_id),x);for(const x of v.manual||[])result.manual.set(x.jp_name,x.zh_name);}catch(e){failed=true;}}}
+ await Promise.all(Array.from({length:Math.min(2,tasks.length)},()=>worker()));return {mapping:result,failed};
+}
+async function ruleLoad(force=false){
+ if(ruleLoadPending&&!force)return ruleLoadPending;
+ if(ruleData&&!force&&!ruleNamesIncomplete)return;
+ const epoch=sessionEpoch,ticket=++ruleEpoch;
+ const pending=(async()=>{const data=await researchCall("rule_list");if(epoch!==sessionEpoch||role!=="admin"||ticket!==ruleEpoch)return;const v=await ruleLookupNames(data);if(epoch!==sessionEpoch||role!=="admin"||ticket!==ruleEpoch)return;ruleData=data;ruleNames=v.mapping;ruleNamesIncomplete=v.failed;if(v.failed)$("ruleStatus").textContent="部分規則卡名讀取失敗，可重新整理重試。";})();
+ ruleLoadPending=pending;try{await pending;}finally{if(ruleLoadPending===pending)ruleLoadPending=null;}
+}
 function ruleSetTab(tab){ruleTab=tab;for(const [id,key] of [["ruleTabRules","rules"],["ruleTabPending","pending"],["ruleTabTest","test"]])$(id).classList.toggle("active",tab===key);$("ruleListPanel").hidden=tab!=="rules"||!!ruleDraft;$("ruleEditor").hidden=tab!=="rules"||!ruleDraft;$("rulePendingPanel").hidden=tab!=="pending";$("ruleTestPanel").hidden=tab!=="test";}
 function ruleRenderList(){
  const root=$("ruleList");root.replaceChildren();const q=$("ruleFilter").value.trim().toLowerCase();
@@ -13,7 +30,7 @@ function ruleRenderList(){
  const types=all.filter(t=>Boolean(t.retired)===ruleShowDeleted).sort((a,b)=>(ruleTypeLabel(a)).localeCompare(ruleTypeLabel(b),"zh-Hant"));
  for(const t of types){const custom=ruleData.rules.find(r=>r.key===t.key),built=ruleData.builtin.find(r=>r.key===t.key);if(q&&![ruleTypeLabel(t),built?.jp].join(" ").toLowerCase().includes(q))continue;
  const row=elem("div",undefined,"rule-list-item");const art=browserGroupArt(t.image_url,t.secondary_image_url,t.label);if(art)row.append(art);const content=elem("div",undefined,"grow");content.append(elem("strong",ruleTypeLabel(t)),elem("p",custom?(custom.enabled?"已啟用":"已停用")+" · 自訂優先度 "+custom.priority:built?"系統預設 · 尚未自訂":"尚無自訂規則","muted"));
- if(custom)content.append(elem("small","必要："+custom.required.map(c=>ruleConditionLabel(c)+" ×"+c.min).join("、")+(custom.excluded.length?"｜排除："+custom.excluded.map(c=>ruleConditionLabel(c)+" ×"+c.min).join("、"):""),"muted"));else if(built)content.append(elem("small","預設："+built.jp+" ×"+built.min_copies+(built.base?" ＋ "+built.base:""),"muted"));
+ if(custom)content.append(elem("small","必要："+custom.required.map(c=>ruleConditionLabel(c)+" ×"+c.min).join("、")+(custom.excluded.length?"｜排除："+custom.excluded.map(c=>ruleConditionLabel(c)+" ×"+c.min).join("、"):""),"muted"));else if(built)content.append(elem("small","預設："+ruleConditionLabel({kind:"name",value:built.jp})+" ×"+built.min_copies+(built.base?" ＋ "+ruleConditionLabel({kind:"name",value:built.base}):""),"muted"));
  const actions=elem("div",undefined,"rule-list-actions");if(t.retired){actions.append(btn("還原",()=>ruleRetire(t,false)));content.append(elem("p","已刪除 · 不參與辨識","muted"));}else{actions.append(btn("編輯",()=>ruleEdit(t.key)));const del=btn("刪除",()=>ruleRetire(t,true));del.classList.add("rule-delete");actions.append(del);}row.append(content,actions);root.append(row);}
  if(!root.children.length)root.append(elem("p",ruleShowDeleted?"沒有已刪除的分類":"沒有符合的分類","muted"));
 }
@@ -25,7 +42,20 @@ async function ruleRetire(t,retired){
  try{await researchCall("rule_retire",{key:t.key,retired});if(epoch!==sessionEpoch)return;browserInvalidate();browserGroup="";browserSubgroup="";browserOffset=0;rulePendingOffset=0;await ruleLoad(true);ruleRenderList();$("ruleStatus").textContent=retired?"已刪除分類，歷史牌組將重新辨識；可從已刪除清單還原。":"分類已還原，歷史牌組將重新辨識。";}catch(e){if(epoch===sessionEpoch)ruleError(e);}finally{ruleRetireBusy=false;}
 }
 $("ruleDeletedToggle").onclick=()=>{ruleShowDeleted=!ruleShowDeleted;ruleRenderList();};
-function ruleConditionLabel(c){return c.label|| (c.kind==="name"?nameOf(c.value)+" / "+c.value:"指定日本卡片 ID "+c.value);}
+function ruleNameZh(jp){
+ const source=ruleSourceDeck?.mapping;
+ const e=ruleNames.byName.get(jp)||source?.byName.get(jp)||catalogByName.get(jp)||(Object.hasOwn(CARD_NAMES_ZH,jp)?CARD_NAMES_ZH[jp]:null);
+ if(e?.zh)return localizedCardName(jp,e.zh);
+ const manual=ruleNames.manual.get(jp)||source?.manual.get(jp)||manualNames.get(jp);
+ return manual?localizedCardName(jp,manual)+"（暫譯）":"";
+}
+function ruleConditionLabel(c){
+ const stored=typeof c.label==="string"&&c.label!==c.value&&!c.label.includes("待對照")?c.label:"";
+ if(c.kind==="name")return ruleNameZh(c.value)||stored||c.value+"（待對照）";
+ const id=String(c.value),exact=ruleNames.byId.get(id)||ruleSourceDeck?.mapping?.byId.get(id)||catalogById.get(id);
+ if(exact?.zh_name)return localizedCardName(exact.jp_name,exact.zh_name)+"（指定版本 ID "+id+"）";
+ return stored||"指定日本卡片 ID "+id;
+}
 function ruleMappingSnapshot(mapping=null){return {byId:new Map(mapping?.byId||catalogById),byName:new Map(mapping?.byName||catalogByName),manual:new Map(mapping?.manual||manualNames),incomplete:!!mapping?.incomplete};}
 function ruleEdit(key="",source=null){
  const t=ruleType(key),r=ruleData?.rules.find(x=>x.key===key),built=ruleData?.builtin.find(x=>x.key===key);
@@ -73,4 +103,4 @@ $("ruleReload").onclick=ruleRefresh;
 function ruleOnPage(){if(role!=="admin")return;ruleLoad().then(()=>{ruleSetTab(ruleTab);if(ruleTab==="rules"&&!ruleDraft)ruleRenderList();}).catch(ruleError);}
 function ruleFromModal(create){const source=activeDeck;if(!source||role!=="admin")return;const code=source.r.deck_code,deck={...source.d,mapping:ruleMappingSnapshot(source.mapping)};$("modal").close();showPage("rules");ruleLoad().then(()=>{if(create)ruleEdit("",deck);else{ruleSetTab("test");$("ruleTestCode").value=code;ruleRunTest();}}).catch(ruleError);}
 $("ruleModalTest").onclick=()=>ruleFromModal(false);$("ruleModalCreate").onclick=()=>ruleFromModal(true);
-function ruleReset(){ruleShowDeleted=false;ruleRetireBusy=false;ruleEpoch++;rulePickerTicket++;rulePendingTicket++;ruleTestTicket++;ruleData=null;ruleDraft=null;ruleSourceDeck=null;ruleTestData=null;ruleTab="rules";rulePendingOffset=0;for(const id of ["ruleList","rulePendingRows","ruleTestResult","rulePickerRows","ruleSourceCards","ruleRequired","ruleExcluded"])$(id).replaceChildren();$("ruleTestCode").value="";$("ruleStatus").textContent="";if($("rulePicker").open)$("rulePicker").close();ruleSetTab("rules");}
+function ruleReset(){ruleShowDeleted=false;ruleRetireBusy=false;ruleEpoch++;rulePickerTicket++;rulePendingTicket++;ruleTestTicket++;ruleData=null;ruleNames={byName:new Map(),byId:new Map(),manual:new Map()};ruleNamesIncomplete=false;ruleLoadPending=null;ruleDraft=null;ruleSourceDeck=null;ruleTestData=null;ruleTab="rules";rulePendingOffset=0;for(const id of ["ruleList","rulePendingRows","ruleTestResult","rulePickerRows","ruleSourceCards","ruleRequired","ruleExcluded"])$(id).replaceChildren();$("ruleTestCode").value="";$("ruleStatus").textContent="";if($("rulePicker").open)$("rulePicker").close();ruleSetTab("rules");}
