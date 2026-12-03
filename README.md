@@ -50,3 +50,6 @@ Sticky Tier / Deck construction tabs below the main header. Only the active pane
 
 ## v1.9.2 Sidebar icon refresh
 Custom inline blue SVG icons based on the approved navigation icon design, optimized for 28 px display. Includes account icon for consistency. Navigation targets, role visibility and mobile drawer behavior unchanged; no external icon assets or backend changes.
+
+## v1.9.3 Analysis tab icons
+Replace the Tier trophy emoji and construction text glyph with custom inline illustrated SVG icons matching sidebar style. Keep existing tab controls, access and switching behavior. No backend changes.

@@ -50,3 +50,6 @@ body{background:#f4f6f9}header.topbar{position:sticky;top:0;z-index:20;padding:1
 
 /* v1.9.2 custom blue navigation icons */
 #sideNav .nav-icon{display:block;width:28px;height:28px;flex:0 0 28px;overflow:visible;pointer-events:none}#sideNav .side-links button,#sideNav .nav-bottom button{gap:11px;min-height:48px;padding:9px 11px;white-space:nowrap}#sideNav .side-links button[aria-current=page] .nav-icon{filter:saturate(1.12)}@media(max-width:700px){#sideNav .nav-icon{width:28px;height:28px;flex-basis:28px}}
+
+/* v1.9.3 illustrated environment analysis tabs */
+.analysis-tabs .analysis-tab-icon{display:block;width:30px;height:30px;flex:0 0 30px;padding:3px;border-radius:7px;background:#edf4fd;overflow:visible;pointer-events:none}.analysis-tabs button[aria-selected=true] .analysis-tab-icon{background:#e5effc}.analysis-tabs button{gap:10px}@media(max-width:700px){.analysis-tabs .analysis-tab-icon{width:26px;height:26px;flex-basis:26px;padding:2px}.analysis-tabs button{gap:6px}}
