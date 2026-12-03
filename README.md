@@ -35,3 +35,6 @@ Default last 7 Japan-calendar days (inclusive), custom dates or selected JP envi
 
 ### Event scan pagination refinement
 The official list returns 20 rows per full page; if no total is supplied, a short page terminates the scan. If an explicit total indicates more results, continue and report failures as incomplete. Previously obtained candidates can be batch-imported after an explicit incomplete-scan confirmation; existing complete events are skipped. A mid-scan HTTP 404 is not automatically treated as a successful full scan.
+
+## v1.7.0 Tier custom date range
+Default whole environment, optional inclusive Japan-calendar start/end dates, intersected with existing environment and division filters; same filter snapshot for ranking and paginated deck detail. Existing rolling periods and v150 RPC remain compatible. Date changes invalidate stale results until applied.

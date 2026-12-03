@@ -105,6 +105,13 @@ Deno.serve(async(req)=>{
   if(p.action==="tier"){
    const division=p.division??"",days=p.days??14,group=str(p.group??"",40),offset=p.offset??0;
    if(!envOK(p.environment)||!["","ジュニア","シニア","オープン","マスター"].includes(division)||![0,7,14,30].includes(days)||group===null||!/^[a-z0-9-]*$/.test(group)||!Number.isInteger(offset)||offset<0||offset>100000)return reply({error:"Tier 查詢條件錯誤"},400);
+   const start=p.start_date??null,end=p.end_date??null;
+   const validDate=(x:unknown):x is string=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+"T00:00:00Z"))&&new Date(x+"T00:00:00Z").toISOString().slice(0,10)===x;
+   const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+   if(start!==null||end!==null){
+    if(days!==0||!validDate(start)||!validDate(end)||start>end||end>today)return reply({error:"請選擇有效日期，開始日不得晚於結束日，且不得晚於日本今日。"},400);
+    return reply(await db("rpc/research_tier_v170",{p_environment:p.environment,p_division:division,p_days:0,p_group:group,p_offset:offset,p_start:start,p_end:end}));
+   }
    return reply(await db("rpc/research_tier_v150",{p_environment:p.environment,p_division:division,p_days:days,p_group:group,p_offset:offset}));
   }
   if(p.action==="stats"){
