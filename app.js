@@ -102,11 +102,12 @@ function renderDetail(){
  $("syncState").textContent=stateLabel(e.sync_state)+"｜最後同步 "+time(e.last_sync_at)+"｜未公開牌組 "+unpublished+(e.sync_error?"｜"+e.sync_error:"");
  $("syncState").className=missing.length?"warn":"ok";coverage();renderDecks();renderStats();
 }
+const deckTypeDisplayLabel=label=>label==="尚未分類"?"其他":label;
 function eventDeckLabel(snapshot,code,complete){
  if(!complete)return "牌組待補";
  const row=snapshot?.deckLabels?.get(code);
- if(row)return row.leaf_label||row.group_label||"尚未分類";
- return snapshot?.deckLabelState==="error"?"分類暫時無法讀取":snapshot?.deckLabelState==="ready"?"尚未分類":role!=="admin"?"未提供分類":"辨識結果載入中…";
+ if(row)return deckTypeDisplayLabel(row.leaf_label||row.group_label||"其他");
+ return snapshot?.deckLabelState==="error"?"分類暫時無法讀取":snapshot?.deckLabelState==="ready"?"其他":role!=="admin"?"未提供分類":"辨識結果載入中…";
 }
 async function loadEventDeckLabels(snapshot){
  if(role!=="admin")return;
