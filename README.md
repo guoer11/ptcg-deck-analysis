@@ -77,3 +77,6 @@ Move print metadata beneath the left artwork, present HP/type and grouped attack
 
 ## v2.1.1 Persistent admin sign-in
 Persist the existing Supabase access/refresh session in project-specific localStorage, migrate legacy sessionStorage when available; sessionStorage fallback if persistent storage is unavailable. Restore on startup and retry on foreground/network recovery. Serialize token refresh via Web Locks where available, adopt rotated same-session credentials across tabs, and clear both stores on explicit logout. Server authorization unchanged. Browser/PWA storage deletion or revoked/expired auth still requires sign-in. No password storage or backend changes.
+
+### v2.1.1 follow-up: mobile cached entry recovery
+Versioned index.html launch URL, manual fresh-load control on sign-in page, network-only VERSION checks at startup/foreground, guarded against OAuth callbacks, active updates and unsaved deck drafts. OAuth redirect remains registered root; callback cleans the URL back to the versioned entry. Existing cached pre-fix HTML cannot run new code until a fresh entry is opened. No global browser storage clearing, database changes, or new version number.

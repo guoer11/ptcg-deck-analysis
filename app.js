@@ -357,9 +357,9 @@ function resumeAuth(){
  if(credential?.Authorization){refreshCredential().catch(()=>{});return;}
  if(!credential&&!authInteractive)restoreSession().catch(()=>{});
 }
-window.addEventListener("pageshow",()=>{if(!authInteractive)resumeAuth();});
+window.addEventListener("pageshow",e=>{if(e.persisted&&!credential&&!new URL(location.href).searchParams.has("code"))authInteractive=false;if(!authInteractive){resumeAuth();checkSiteRelease();}});
 window.addEventListener("online",resumeAuth);
-document.addEventListener("visibilitychange",resumeAuth);
+document.addEventListener("visibilitychange",()=>{resumeAuth();if(document.visibilityState==="visible")checkSiteRelease();});
 window.addEventListener("storage",e=>{
  if(e.key!==SESSION_KEY&&e.key!==null)return;
  const saved=readSession();
@@ -552,6 +552,37 @@ async function loadAccount(){
  $("accountEmail").textContent=u.email||"—";$("accountProvider").textContent=(u.identities||[]).some(x=>x.provider==="google")?"Google（已連結）":"電子郵件";
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
+
+const SITE_RELEASE="2.1.1",SITE_BUILD="20261204-auth2";
+let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
+function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
+ return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);
+}
+function releaseSafe(){const u=new URL(location.href);return !u.searchParams.has("code")&&!u.searchParams.has("error")&&!u.searchParams.has("error_code")&&!authInteractive&&!busy&&!restoreInFlight&&!(typeof edDirty!=="undefined"&&edDirty);}
+function releaseReload(version=SITE_RELEASE,build=SITE_BUILD){
+ if(!releaseSafe()||releaseNavigating)return false;
+ releaseNavigating=true;location.replace(releaseEntry(version,build)+"&reload="+Date.now());return true;
+}
+function newerRelease(latest,current){
+ if(!/^\d+\.\d+\.\d+$/.test(latest))return false;
+ const a=latest.split(".").map(Number),b=current.split(".").map(Number),idx=a.findIndex((n,i)=>n!==b[i]);
+ return idx>=0&&a[idx]>b[idx];
+}
+async function checkSiteRelease(){
+ if(!releaseSafe()||releaseNavigating||navigator.onLine===false)return false;
+ if(releaseCheck)return releaseCheck;
+ if(Date.now()-releaseCheckedAt<60000)return false;
+ releaseCheckedAt=Date.now();
+ const task=(async()=>{try{
+  const response=await fetch(GOOGLE_REDIRECT+"VERSION?_="+Date.now(),{cache:"no-store",signal:AbortSignal.timeout(5000)});
+  if(!response.ok)return false;const latest=(await response.text()).trim();
+  if(!newerRelease(latest,SITE_RELEASE))return false;
+  const here=new URL(location.href);if(here.searchParams.get("v")===latest&&here.searchParams.has("reload"))return false;
+  return releaseReload(latest,"release");
+ }catch{return false;}})();
+ releaseCheck=task;try{return await task;}finally{if(releaseCheck===task)releaseCheck=null;}
+}
+
 let googleEnabled=false;
 async function checkGoogle(){
  try{const r=await fetch(BASE+"/auth/v1/settings",{headers:{apikey:PUB},signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error("設定查詢失敗");const v=await r.json();googleEnabled=v.external?.google===true;$("googleSign").disabled=!googleEnabled;$("googleStatus").textContent=googleEnabled?"使用原管理者相同的 Google 電子郵件登入。":"Google 尚待啟用；暫時使用下方原有管理者帳密。";$("legacyLogin").open=!googleEnabled;}
@@ -566,10 +597,11 @@ $("googleSign").onclick=async()=>{if(!googleEnabled||authInteractive||restoreInF
 async function finishGoogle(){
  const u=new URL(location.href),code=u.searchParams.get("code"),error=u.searchParams.get("error")||u.searchParams.get("error_code");if(!code&&!error){await restoreSession();return;}
  authInteractive=true;let pending=null;try{pending=JSON.parse(sessionStorage.getItem(PKCE_KEY)||"null");sessionStorage.removeItem(PKCE_KEY);}catch{}
- history.replaceState(null,"",GOOGLE_REDIRECT);
+ history.replaceState(null,"",releaseEntry());
  if(error||!pending||Date.now()-pending.created>15*60*1000||!code){$("loginmsg").textContent="Google 登入未完成，請重新登入。";authInteractive=false;return;}
  try{const r=await fetch(BASE+"/auth/v1/token?grant_type=pkce",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json"},body:JSON.stringify({auth_code:code,code_verifier:pending.verifier}),signal:AbortSignal.timeout(15000)});const d=await r.json();if(!r.ok||!d.access_token)throw Error("Google 認證未完成");
  refreshToken=d.refresh_token||null;expiresAt=Date.now()+Number(d.expires_in||3600)*1000;await login({Authorization:"Bearer "+d.access_token});if(!credential){refreshToken=null;expiresAt=0;}
  }catch(e){$("loginmsg").textContent=e.message;}finally{authInteractive=false;}
 }
-$("googleSign").disabled=true;checkGoogle();finishGoogle().catch(e=>{$("loginmsg").textContent=e.message;});
+$("loginReload").onclick=()=>releaseReload();
+$("googleSign").disabled=true;checkGoogle();finishGoogle().catch(e=>{$("loginmsg").textContent=e.message;}).finally(()=>checkSiteRelease());
