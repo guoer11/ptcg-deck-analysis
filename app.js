@@ -51,7 +51,7 @@ async function edge(action,payload={}){
  const r=await fetch(EDGE,{method:"POST",headers,body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(45000)});
  const v=await r.json();if(!r.ok){if((r.status===401||(r.status===403&&action==="events"))&&credential?.Authorization)resetLocalLogin();throw Object.assign(Error("HTTP "+r.status+"："+(v.error||v.message||"操作失敗")),{status:r.status});}return v;
 }
-async function guarded(fn){if(busy)return;busy=true;const ids=["reload","logout","resume","verify","scan","scanLimit","import","importAll","candidates","more","updateJp","updateTw","updateBoth","catalogRefresh","catalogRepair","manualSave","manualDelete"];ids.forEach(i=>$(i).disabled=true);try{await fn();}catch(e){log("停止："+e.message+"；不自動重試。");}finally{busy=false;ids.forEach(i=>$(i).disabled=false);if(typeof updateBatchControls==="function")updateBatchControls();}}
+async function guarded(fn){if(busy)return;busy=true;const ids=["reload","logout","resume","verify","scan","scanMode","scanType","scanStart","scanEnd","scanEnv","scan7","scan14","scan30","import","importAll","candidates","more","updateJp","updateTw","updateBoth","catalogRefresh","catalogRepair","manualSave","manualDelete"];ids.forEach(i=>$(i).disabled=true);try{await fn();}catch(e){log("停止："+e.message+"；不自動重試。");}finally{busy=false;ids.forEach(i=>$(i).disabled=false);if(typeof updateBatchControls==="function")updateBatchControls();}}
 async function login(auth){$("loginmsg").textContent="驗證中…";credential=auth;try{const d=await edge("events");role=d.role;saveSession();events=d.events;hasMore=events.length===100;$("login").hidden=true;$("app").hidden=false;$("role").textContent=role==="admin"?"管理者":"樣本測試模式（限既有賽事）";$("adminPanel").hidden=role!=="admin";$("catalogPanel").hidden=role!=="admin";$("token").value="";$("password").value="";$("navToggle").hidden=false;document.querySelectorAll("[data-admin]").forEach(el=>el.hidden=role!=="admin");$("accountRole").textContent=role==="admin"?"管理者":"樣本模式";renderEvents();showPage("jp");$("loginmsg").textContent="";loadAccount().catch(()=>{});if(role==="admin")readCatalogStatus().catch(e=>clog(e.message));}catch(e){if([400,401,403].includes(e.status))clearSession();credential=null;role="";$("navToggle").hidden=true;$("app").hidden=true;$("login").hidden=false;$("loginmsg").textContent=e.message;}}
 $("preview").onclick=()=>login({"x-test-token":$("token").value.trim()});
 async function signIn(){try{$("loginmsg").textContent="登入中…";const r=await fetch(BASE+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});const d=await r.json();if(!r.ok||!d.access_token)throw Error("登入失敗，請確認帳密及管理者授權");refreshToken=d.refresh_token||null;expiresAt=Date.now()+Number(d.expires_in||3600)*1000;await login({Authorization:"Bearer "+d.access_token});}catch(e){$("loginmsg").textContent=e.message;}}
@@ -183,11 +183,11 @@ async function complete(id,codes){$("progress").max=Math.max(1,codes.length);$("
 $("resume").onclick=()=>guarded(async()=>{if(!current)return;resetLog();await complete(current.event.event_id,current.missing);});
 $("verify").onclick=()=>guarded(async()=>{if(!current)return;resetLog();const id=current.event.event_id,codes=[...new Set(current.results.map(x=>x.deck_code).filter(codeOK))];if(current.missing.length)throw Error("尚有待補牌組，請先補齊");await complete(id,codes);});
 
-let eventStopRequested=false,eventBatchActive=false,eventKnown=new Map();
-function resetBatch(){eventStopRequested=true;eventKnown.clear();$("eventStop").disabled=true;$("batchProgress").textContent="";$("batchSummary").textContent="請先查詢賽事";$("importAll").disabled=true;}
+let eventStopRequested=false,eventBatchActive=false,eventKnown=new Map(),scanComplete=false,scanScope=null;
+function resetBatch(){eventStopRequested=true;eventKnown.clear();scanComplete=false;scanScope=null;scanDefaultRange();$("eventStop").disabled=true;$("batchProgress").textContent="";$("batchSummary").textContent="請先查詢賽事";$("importAll").disabled=true;}
 function updateBatchControls(){
  const ready=role==="admin"&&candidates.length>0&&!busy;
- $("importAll").disabled=!ready;$("import").disabled=!ready;$("candidates").disabled=busy;$("eventStop").disabled=!eventBatchActive;
+ $("importAll").disabled=!ready||!scanComplete;$("import").disabled=!ready;$("candidates").disabled=busy;$("eventStop").disabled=!eventBatchActive;
 }
 function batchCheck(){if(eventStopRequested)throw Object.assign(Error("已暫停"),{stopped:true});if(role!=="admin")throw Object.assign(Error("登入已失效"),{status:401});}
 function batchHardStop(e){return [401,403,429].includes(e?.status)||/\b(?:403|429)\b/.test(String(e?.message||""))||catalogRetryable(e);}
@@ -196,27 +196,42 @@ async function eventRetry(fn){
 }
 async function api(path,params){const q=new URLSearchParams(params);log("官方請求："+path+"?"+q);const r=await fetch(API+path+"?"+q,{mode:"cors",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Object.assign(Error("官方 HTTP "+r.status),{status:r.status});const v=await r.json();if(v.code!==200)throw Object.assign(Error("API "+v.code),{status:Number(v.code)});return v;}
 function requireConsent(){if(role!=="admin"||!$("consent").checked)throw Error("需正式管理者及官方資料使用確認");}
-function candidateLabel(e){const raw=String(e.event_date_params||""),date=/^\d{8}$/.test(raw)?raw.slice(0,4)+"-"+raw.slice(4,6)+"-"+raw.slice(6):raw;const known=eventKnown.get(e.event_holding_id);return [date,e.prefecture_name,e.shop_name,e.event_title].filter(Boolean).join(" ｜ ")+(known?.sync_state==="complete"?"（已完成）":known?"（待補）":"");}
+function candidateLabel(e){const date=scanEventDate(e)||"日期不明";const known=eventKnown.get(e.event_holding_id);return [date,e.prefecture_name,e.shop_name,e.event_title].filter(Boolean).join(" ｜ ")+(known?.sync_state==="complete"?"（已完成）":known?"（待補）":"");}
 function renderCandidates(){
  const sel=$("candidates"),old=sel.value;sel.replaceChildren();for(const e of candidates){const o=elem("option",candidateLabel(e));o.value=String(e.event_holding_id);sel.append(o);}
  if(candidates.some(e=>String(e.event_holding_id)===old))sel.value=old;
  const done=candidates.filter(e=>eventKnown.get(e.event_holding_id)?.sync_state==="complete").length;
- $("batchSummary").textContent="候選 "+candidates.length+" 場；已完成 "+done+" 場；待更新 "+(candidates.length-done)+" 場";
+ $("batchSummary").textContent=(scanComplete?"查詢完成｜":scanScope?"查詢未完成｜":"")+"候選 "+candidates.length+" 場；已完成 "+done+" 場；待更新 "+(candidates.length-done)+" 場";updateBatchControls();
 }
+function scanJapanToday(){const f=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}),parts=Object.fromEntries(f.formatToParts(new Date()).map(x=>[x.type,x.value]));return parts.year+"-"+parts.month+"-"+parts.day;}
+function scanValidDate(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+"T00:00:00Z");return !Number.isNaN(+d)&&d.toISOString().slice(0,10)===s;}
+function scanShiftDate(s,days){if(!scanValidDate(s))throw Error("日期格式異常");const d=new Date(s+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
+function scanEventDate(e){const raw=String(e?.event_date_params||e?.eventDate?.date||e?.event_date||"").trim();let d="";if(/^\d{8}$/.test(raw))d=raw.slice(0,4)+"-"+raw.slice(4,6)+"-"+raw.slice(6);else{const m=raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|[T\s])/);if(m)d=m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");}return scanValidDate(d)?d:"";}
+function scanEnvDates(envs,id,today){const jp=envs.filter(e=>e.market_code==="JP"&&scanValidDate(e.effective_from)).slice().sort((a,b)=>a.effective_from.localeCompare(b.effective_from));const i=jp.findIndex(e=>e.id===id);if(i<0)throw Error("請先選擇日本環境");const from=jp[i].effective_from,to=jp[i+1]?scanShiftDate(jp[i+1].effective_from,-1):today;return {from,to:to>today?today:to};}
+function scanRange(){const today=scanJapanToday(),mode=$("scanMode").value,type=$("scanType").value;if(!["date","env"].includes(mode)||!["all","city","cl"].includes(type))throw Error("查詢方式異常");const range=mode==="env"?scanEnvDates(researchEnvs,$("scanEnv").value,today):{from:$("scanStart").value,to:$("scanEnd").value};if(!scanValidDate(range.from)||!scanValidDate(range.to))throw Error("請選擇有效的開始及結束日期");if(range.from>today||range.from>range.to)throw Error("此環境尚未開始，或開始日期晚於結束日期");if(range.to>today)throw Error("結束日期不可晚於日本今日");return {...range,type};}
+function scanRangeUI(){const mode=$("scanMode").value,today=scanJapanToday();$("scanDatePanel").hidden=mode!=="date";$("scanEnvPanel").hidden=mode!=="env";$("scanStart").max=today;$("scanEnd").max=today;try{const x=scanRange();$("scanRangeNote").textContent="日本賽事日期："+x.from+" ～ "+x.to+"（含首尾兩日）；只查詢已公布成績。";}catch(e){$("scanRangeNote").textContent=e.message;}}
+function scanInvalidate(){if(busy)return;scanComplete=false;scanScope=null;candidates=[];$("candidates").replaceChildren();$("batchProgress").textContent="";$("batchSummary").textContent="條件已變更，請先查詢賽事";updateBatchControls();scanRangeUI();}
+function scanQuick(days,invalidate=true){const today=scanJapanToday();$("scanMode").value="date";$("scanStart").value=scanShiftDate(today,1-days);$("scanEnd").value=today;if(invalidate)scanInvalidate();else scanRangeUI();}
+function scanDefaultRange(){$("scanType").value="all";$("scanEnv").value="";scanQuick(7,false);}
+function scanPopulateEnv(){const sel=$("scanEnv"),old=sel.value,today=scanJapanToday();const jp=researchEnvs.filter(e=>e.market_code==="JP").slice().sort((a,b)=>b.effective_from.localeCompare(a.effective_from));sel.replaceChildren(researchOption("","請選擇環境"));for(const e of jp){const o=researchOption(e.id,researchEnvironmentLabel(e)+"（"+e.effective_from+" 起）"+(e.effective_from>today?"｜尚未開始":""));o.disabled=e.effective_from>today;sel.append(o);}sel.value=jp.some(e=>e.id===old&&e.effective_from<=today)?old:(jp.find(e=>e.effective_from<=today)?.id||"");scanRangeUI();}
+async function scanOnPage(){try{await loadResearchEnvs(true);if(role==="admin")scanPopulateEnv();}catch(e){$("scanRangeNote").textContent="環境清單讀取失敗："+e.message+"；仍可依日期查詢。";}}
 async function readKnownEvents(){
- const found=new Map();for(let offset=0;offset<=10000;offset+=100){batchCheck();const d=await eventRetry(()=>edge("events",{offset}));if(!Array.isArray(d.events))throw Error("已收錄賽事清單異常");for(const e of d.events)found.set(e.event_id,e);if(d.events.length<100){eventKnown=found;return;}}
- throw Error("已收錄清單超過安全查詢上限，請縮小資料範圍");
+ const found=new Map();for(let offset=0;;offset+=100){batchCheck();const d=await eventRetry(()=>edge("events",{offset}));if(!Array.isArray(d.events))throw Error("已收錄賽事清單異常");let added=0;for(const e of d.events){if(!found.has(e.event_id))added++;found.set(e.event_id,e);}if(d.events.length<100){eventKnown=found;return;}if(!added)throw Error("已收錄賽事分頁重複，停止以免無限查詢");}
 }
 async function scanCandidates(){
- const limit=Number($("scanLimit").value);if(![40,100,200,400].includes(limit))throw Error("查詢範圍異常");
- candidates=[];await readKnownEvents();const seen=new Set();let offset=0,total=null;
- while(candidates.length<limit&&offset<limit){batchCheck();const v=await eventRetry(()=>api("event_search",[["offset",String(offset)],["order","4"],["result_resist","1"],["event_type[]","3:1"],["event_type[]","3:2"]]));if(!Array.isArray(v.event))throw Error("官方賽事清單格式異常");if(!v.event.length)break;
-  if(Number.isInteger(v.count)&&v.count>=0)total=v.count;
-  let added=0;for(const e of v.event){if(Number.isSafeInteger(e.event_holding_id)&&e.event_holding_id>0&&!seen.has(e.event_holding_id)&&candidates.length<limit){seen.add(e.event_holding_id);candidates.push(e);added++;}}
-  offset+=v.event.length;renderCandidates();$("batchProgress").textContent="已查詢 "+candidates.length+" / "+limit+" 場"+(total!==null?"；官方總數 "+total:"");
-  if(!added||(total!==null&&offset>=total))break;if(candidates.length<limit)await pause();
+ scanComplete=false;scanScope=null;candidates=[];$("candidates").replaceChildren();$("batchSummary").textContent="正在查詢賽事…";$("batchProgress").textContent="";
+ if($("scanMode").value==="env"){await loadResearchEnvs(true);batchCheck();scanPopulateEnv();}
+ const scope=scanRange();scanScope=scope;await readKnownEvents();const seen=new Set();let offset=0,total=null,invalid=0;
+ // The existing result-list endpoint is authoritative. Do not assume undocumented date API parameters or ordering.
+ const types=scope.type==="city"?["3:2"]:scope.type==="cl"?["3:1"]:["3:1","3:2"];
+ for(;;){batchCheck();const params=[["offset",String(offset)],["order","4"],["result_resist","1"],...types.map(t=>["event_type[]",t])];const v=await eventRetry(()=>api("event_search",params));batchCheck();if(!Array.isArray(v.event))throw Error("官方賽事清單格式異常");if(Number.isInteger(v.count)&&v.count>=0)total=v.count;if(!v.event.length){if(total!==null&&offset<total)throw Error("官方清單提前結束");break;}
+  let added=0;for(const e of v.event){const id=e.event_holding_id;if(!Number.isSafeInteger(id)||id<=0){invalid++;continue;}if(seen.has(id))continue;seen.add(id);added++;const date=scanEventDate(e);if(!date){invalid++;continue;}if(date>=scope.from&&date<=scope.to)candidates.push(e);}
+  offset+=v.event.length;candidates.sort((a,b)=>scanEventDate(b).localeCompare(scanEventDate(a))||b.event_holding_id-a.event_holding_id);renderCandidates();$("batchProgress").textContent="官方清單已檢查 "+offset+(total!==null?" / "+total:"")+" 筆；指定日期符合 "+candidates.length+" 場"+(invalid?"；日期／識別異常 "+invalid+" 筆":"");
+  if(!added)throw Error("官方分頁沒有新的賽事，查詢可能不完整");if(total!==null&&offset>=total)break;await pause();
  }
- log("取得 "+candidates.length+" 筆候選賽事；尚未匯入。");renderCandidates();
+ if(invalid)throw Error("有 "+invalid+" 筆官方資料日期或識別異常，無法確認範圍完整");
+ if(total!==null&&seen.size<total)throw Error("官方分頁有重複或資料變動，請重新查詢");
+ scanComplete=true;log("指定範圍共取得 "+candidates.length+" 筆候選賽事；尚未匯入。");$("batchProgress").textContent="查詢完成｜"+scope.from+" ～ "+scope.to+"｜符合 "+candidates.length+" 場";renderCandidates();
 }
 async function importOneEvent(id){
  batchCheck();const v=await eventRetry(()=>api("event_result_detail_search",{event_holding_id:String(id),offset:"0",per_page:"64"}));batchCheck();
@@ -224,6 +239,7 @@ async function importOneEvent(id){
  const ids=v.results.map(x=>x.player_id);if(ids.some(x=>!x)||new Set(ids).size!==ids.length)throw Object.assign(Error("排名重複或識別碼異常"),{skippable:true});
  const m=v.event;if(!m||typeof m.eventDate?.date!=="string")throw Object.assign(Error("賽事資料不完整"),{skippable:true});
  const e={event_id:id,event_date:m.eventDate.date.slice(0,10),event_type:m.eventTypeId,title:m.event_title,division:m.league,prefecture:m.prefecture_name??"",capacity:m.capacity??null,shop_name:m.shopName??""};
+ if(scanScope&&(e.event_date<scanScope.from||e.event_date>scanScope.to||(scanScope.type==="city"&&Number(e.event_type)!==2)||(scanScope.type==="cl"&&Number(e.event_type)!==1)))throw Object.assign(Error("官方詳細資料不在指定查詢範圍內；不寫入"),{skippable:true});
  const results=v.results.map(x=>({rank:x.rank,points:x.point??null,deck_code:x.deck_id||null}));if(results.some(x=>x.deck_code!==null&&!codeOK(x.deck_code)))throw Object.assign(Error("牌組代碼格式異常"),{skippable:true});
  const s=await eventRetry(()=>edge("save",{event_id:id,event:e,results,source_count:v.count}));
  eventKnown.set(id,{...e,sync_state:"partial"});log("排名寫入 "+s.results+" 筆，待補 "+s.missing.length+" 副。");
@@ -257,10 +273,13 @@ async function runEventBatch(ids,skipComplete){
  }
 }
 $("eventStop").onclick=()=>{eventStopRequested=true;$("eventStop").disabled=true;$("batchProgress").textContent="正在暫停；目前已送出的請求完成後停止，已保存資料保留。";};
-$("scan").onclick=()=>guarded(async()=>{requireConsent();resetLog();eventStopRequested=false;eventBatchActive=true;$("eventStop").disabled=false;try{await scanCandidates();}catch(e){log((eventStopRequested?"已暫停：":"查詢停止：")+e.message+"；已取得的候選保留。");}finally{eventBatchActive=false;$("eventStop").disabled=true;renderCandidates();}});
+$("scan").onclick=()=>guarded(async()=>{requireConsent();resetLog();eventStopRequested=false;eventBatchActive=true;$("eventStop").disabled=false;try{await scanCandidates();}catch(e){scanComplete=false;$("batchProgress").textContent="查詢未完成："+e.message+"；可更新已取得的單場，需重新完整查詢後才可批次更新。";log((eventStopRequested?"已暫停：":"查詢停止：")+e.message+"；已取得的候選保留。");}finally{eventBatchActive=false;$("eventStop").disabled=true;renderCandidates();}});
 $("import").onclick=()=>guarded(async()=>{const id=Number($("candidates").value);if(!candidates.some(e=>e.event_holding_id===id))throw Error("請先查詢並選擇賽事");await runEventBatch([id],false);});
-$("importAll").onclick=()=>{if(busy||!candidates.length)return;const ids=candidates.map(e=>e.event_holding_id);if(confirm("一次處理目前 "+ids.length+" 場候選賽事？已完成賽事自動略過；需保持網頁開啟，可隨時暫停。"))guarded(()=>runEventBatch(ids,true));};
+$("importAll").onclick=()=>{if(busy||!candidates.length||!scanComplete)return;const ids=candidates.map(e=>e.event_holding_id);if(confirm("一次處理目前 "+ids.length+" 場候選賽事？已完成賽事自動略過；需保持網頁開啟，可隨時暫停。"))guarded(()=>runEventBatch(ids,true));};
 
+for(const id of ["scanMode","scanType","scanStart","scanEnd","scanEnv"])$(id).onchange=scanInvalidate;
+for(const days of [7,14,30])$("scan"+days).onclick=()=>scanQuick(days);
+scanDefaultRange();
 function saveSession(){
  if(role!=="admin"||!credential?.Authorization||!refreshToken||!Number.isFinite(expiresAt))return;
  try{sessionStorage.setItem(SESSION_KEY,JSON.stringify({access_token:credential.Authorization.slice(7),refresh_token:refreshToken,expires_at:expiresAt}));}catch{}
