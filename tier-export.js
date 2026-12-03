@@ -9,7 +9,7 @@ function tierExportReset(){tierExportRun++;tierExportBusy=false;tierExportReleas
 function tierExportLayout(groups){
  const width=1600,margin=28,labelW=148,cols=8,gap=12,cellW=(width-2*margin-labelW-2*gap-(cols-1)*gap)/cols,cellH=282,header=210,footer=80;
  let y=header;const bands=[];
- for(let level=1;level<=4;level++){const items=groups.filter(g=>g.level===level),rows=Math.ceil(items.length/cols),height=rows?rows*cellH+(rows-1)*gap+24:92;bands.push({level,items,y,height});y+=height+gap;}
+ for(let level=1;level<=4;level++){const items=groups.filter(g=>g.level===level);if(!items.length)continue;const rows=Math.ceil(items.length/cols),height=rows*cellH+(rows-1)*gap+24;bands.push({level,items,y,height});y+=height+gap;}
  return {width,height:y+footer,margin,labelW,cols,gap,cellW,cellH,bands};
 }
 function tierExportSnapshot(){
@@ -42,7 +42,6 @@ function tierExportDraw(ctx,s,layout,art){
  const colors=["#b5443b","#b36a26","#947818","#4c7950"],pales=["#fae8e6","#f9ecdc","#f8f3d9","#e8f2e7"];
  for(const band of bands){const {level,items,y,height:bh}=band;ctx.fillStyle=pales[level-1];ctx.fillRect(margin,y,width-2*margin,bh);ctx.fillStyle=colors[level-1];ctx.fillRect(margin,y,labelW,bh);
  tierExportFitText(ctx,"Tier "+level,margin+labelW/2,y+bh/2-13,labelW-12,35,23,750,"#fff","center");tierExportFitText(ctx,tierRange(level),margin+labelW/2,y+bh/2+23,labelW-12,17,13,600,"#fff","center");
- if(!items.length)tierExportFitText(ctx,"此級無牌組",margin+labelW+28,y+bh/2,width-margin*2-labelW-40,23,18,500,"#657489");
  items.forEach((g,i)=>{const x=margin+labelW+gap+(i%cols)*(cellW+gap),top=y+12+Math.floor(i/cols)*(cellH+gap),name=deckTypeDisplayLabel(g.label);ctx.fillStyle="#fff";ctx.fillRect(x,top,cellW,cellH);
  const main=art.get(g.image),secondary=art.get(g.secondary_image),ih=190;
  if(main&&secondary&&g.image!==g.secondary_image){tierExportArt(ctx,secondary,x+cellW*.34,top+22,cellW*.64,ih*.82);tierExportArt(ctx,main,x+5,top+9,cellW*.73,ih);}else if(main||secondary){tierExportArt(ctx,main||secondary,x+6,top+9,cellW-12,ih);}else{ctx.fillStyle="#e8edf4";ctx.fillRect(x+8,top+10,cellW-16,ih);tierExportFitText(ctx,"卡圖暫無",x+cellW/2,top+100,cellW-20,17,13,500,"#657489","center");}
