@@ -53,3 +53,6 @@ Custom inline blue SVG icons based on the approved navigation icon design, optim
 
 ## v1.9.3 Analysis tab icons
 Replace the Tier trophy emoji and construction text glyph with custom inline illustrated SVG icons matching sidebar style. Keep existing tab controls, access and switching behavior. No backend changes.
+
+## v1.10.0 Card usage deck drill-down
+Click the usage count in the average construction grid or usage details table to list matching ranked decks with per-deck copies, event date, location, rank and existing full deck modal/copy action. Same successful analysis filter snapshot and exact name/category/print semantics; rolling dates frozen at analysis time. Sort by copies/date/rank, 24 entries per page, detect differences from the original sample counts. Admin-only edge action and service-role-only invoker RPC; original card-image click preserved.

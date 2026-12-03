@@ -127,12 +127,18 @@ Deno.serve(async(req)=>{
    }
    return reply(await db("rpc/research_tier_v150",{p_environment:p.environment,p_division:division,p_days:days,p_group:group,p_offset:offset}));
   }
-  if(p.action==="deck_usage"){
+  if(p.action==="deck_usage"||p.action==="deck_usage_details"){
    const division=p.division??"",days=p.days??0,type=p.type??0,deck=p.deck??"",print=p.print??false,start=p.start_date??null,end=p.end_date??null;
    const validDate=(x:unknown):x is string=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+"T00:00:00Z"))&&new Date(x+"T00:00:00Z").toISOString().slice(0,10)===x;
    const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
    if(!envOK(p.environment)||!["","ジュニア","シニア","オープン","マスター"].includes(division)||![0,7,14,30].includes(days)||![0,1,2].includes(type)||typeof deck!=="string"||! /^(?:[gl]:[a-z0-9-]{1,40})?$/.test(deck)||typeof print!=="boolean"||((start!==null||end!==null)&&(days!==0||!validDate(start)||!validDate(end)||start>end||end>today)))return reply({error:"牌組構築分析條件錯誤"},400);
-   return reply(await db("rpc/research_deck_usage_v180",{p_environment:p.environment,p_division:division,p_days:days,p_start:start,p_end:end,p_event_type:type,p_deck:deck,p_print:print}));
+   const filters={p_environment:p.environment,p_division:division,p_days:days,p_start:start,p_end:end,p_event_type:type,p_deck:deck,p_print:print};
+   if(p.action==="deck_usage_details"){
+    const name=str(p.name,200),category=p.category??null,cardId=p.card_id??null,sort=p.sort??"copies",offset=p.offset??0;
+    if(!name||!name.trim()||(category!==null&&(typeof category!=="string"||category.length>40))||(cardId!==null&&!idOK(cardId))||(!print&&cardId!==null)||!["copies","date","rank"].includes(sort)||!Number.isSafeInteger(offset)||offset<0||offset>1000000||offset%24!==0)return reply({error:"卡牌使用牌組查詢條件錯誤"},400);
+    return reply(await db("rpc/research_deck_usage_details_v1100",{...filters,p_name:name,p_category:category,p_card_id:cardId,p_sort:sort,p_offset:offset}));
+   }
+   return reply(await db("rpc/research_deck_usage_v180",filters));
   }
   if(p.action==="stats"){
    const q=str(p.query??"",120);if(!envOK(p.environment)||q===null)return reply({error:"Invalid query"},400);
