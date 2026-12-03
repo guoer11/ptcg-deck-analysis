@@ -74,3 +74,6 @@ New imports capture official gameplay text, energy glyphs, available evolution s
 
 ### v2.1.0 follow-up: card detail layout
 Move print metadata beneath the left artwork, present HP/type and grouped attack name/cost/damage on the right, remove verified duplicated defense tables from displayed text while preserving original source/effect fingerprints. Unrecognized fragments remain visible. Responsive single-column layout on small screens. No database changes.
+
+## v2.1.1 Persistent admin sign-in
+Persist the existing Supabase access/refresh session in project-specific localStorage, migrate legacy sessionStorage when available; sessionStorage fallback if persistent storage is unavailable. Restore on startup and retry on foreground/network recovery. Serialize token refresh via Web Locks where available, adopt rotated same-session credentials across tabs, and clear both stores on explicit logout. Server authorization unchanged. Browser/PWA storage deletion or revoked/expired auth still requires sign-in. No password storage or backend changes.
