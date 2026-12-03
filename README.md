@@ -80,3 +80,6 @@ Persist the existing Supabase access/refresh session in project-specific localSt
 
 ### v2.1.1 follow-up: mobile cached entry recovery
 Versioned index.html launch URL, manual fresh-load control on sign-in page, network-only VERSION checks at startup/foreground, guarded against OAuth callbacks, active updates and unsaved deck drafts. OAuth redirect remains registered root; callback cleans the URL back to the versioned entry. Existing cached pre-fix HTML cannot run new code until a fresh entry is opened. No global browser storage clearing, database changes, or new version number.
+
+## v2.1.2 Clear event search error messages
+Explain first-page official 404 as possibly no published results, not confirmed empty; suggest broader dates/retry. If local completed events exist or an unfiltered request fails, show unavailable official list. Later-page 404 preserves candidates and explains partial results. Keep original status in diagnostic log; no changes to import, retry or database behavior.
