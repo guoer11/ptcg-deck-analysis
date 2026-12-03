@@ -7,17 +7,15 @@ function tierExportSync(){$("tierExport").disabled=tierExportBusy||role!=="admin
 function tierExportRelease(){if(tierExportUrl)URL.revokeObjectURL(tierExportUrl);tierExportUrl=null;$("tierExportPreview").removeAttribute("src");$("tierExportPreview").hidden=true;$("tierExportDownload").removeAttribute("href");$("tierExportDownload").hidden=true;}
 function tierExportReset(){tierExportRun++;tierExportBusy=false;tierExportRelease();if($("tierExportDialog").open)$("tierExportDialog").close();}
 function tierExportLayout(groups){
- const width=1600,margin=28,labelW=148,cols=8,gap=12,cellW=(width-2*margin-labelW-2*gap-(cols-1)*gap)/cols,cellH=282,header=210,footer=80;
+ const width=1600,margin=28,labelW=148,cols=8,gap=12,cellW=(width-2*margin-labelW-2*gap-(cols-1)*gap)/cols,cellH=282,header=178,footer=80;
  let y=header;const bands=[];
  for(let level=1;level<=4;level++){const items=groups.filter(g=>g.level===level);if(!items.length)continue;const rows=Math.ceil(items.length/cols),height=rows*cellH+(rows-1)*gap+24;bands.push({level,items,y,height});y+=height+gap;}
  return {width,height:y+footer,margin,labelW,cols,gap,cellW,cellH,bands};
 }
 function tierExportSnapshot(){
- const data=tierData,mode=tierMode,filter={...tierFilterSnapshot},today=scanJapanToday();
+ const data=tierData,mode=tierMode,filter={...tierFilterSnapshot};
  const env=researchEnvs.find(e=>e.id===filter.environment);
- const from=filter.start_date||(filter.days?scanShiftDate(today,1-filter.days):null),to=filter.end_date||today;
- const period=filter.start_date?"自訂日期 "+from+" ～ "+to:filter.days?"最近 "+filter.days+" 天 "+from+" ～ "+to:"完整環境";
- return {groups:tierExportGroups(data,mode),mode,environment:env?researchEnvironmentLabel(env):filter.environment==="unassigned"?"尚未設定環境":"全部日本環境",division:$("tierDivision").selectedOptions[0]?.textContent||"全部組別",period,actualFrom:data.first_date||"無資料",actualTo:data.last_date||"無資料",total:Number(data.total),events:Number(data.events),points:Number(data.total_csp),epoch:sessionEpoch,ticket:tierTicket};
+ return {groups:tierExportGroups(data,mode),mode,environment:env?researchEnvironmentLabel(env):filter.environment==="unassigned"?"尚未設定環境":"全部日本環境",division:$("tierDivision").selectedOptions[0]?.textContent||"全部組別",actualFrom:data.first_date||"無資料",actualTo:data.last_date||"無資料",total:Number(data.total),events:Number(data.events),points:Number(data.total_csp),epoch:sessionEpoch,ticket:tierTicket};
 }
 async function tierExportFetch(url){
  if(!safeCardImage(url))return null;let blob;
@@ -34,11 +32,10 @@ function tierExportFitText(ctx,text,x,y,max,fontSize=24,min=14,weight=600,color=
 function tierExportArt(ctx,img,x,y,w,h){if(!img)return;const scale=Math.min(w/img.width,h/img.height),iw=img.width*scale,ih=img.height*scale;ctx.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);}
 function tierExportDraw(ctx,s,layout,art){
  const {width,height,margin,labelW,gap,cellW,cellH,cols,bands}=layout;
- ctx.fillStyle="#f4f6fa";ctx.fillRect(0,0,width,height);ctx.fillStyle="#10243c";ctx.fillRect(0,0,width,190);
+ ctx.fillStyle="#f4f6fa";ctx.fillRect(0,0,width,height);ctx.fillStyle="#10243c";ctx.fillRect(0,0,width,158);
  tierExportFitText(ctx,"日本 PTCG 環境 Tier 排行榜",margin,42,width-2*margin,40,28,750,"#ffffff");
  tierExportFitText(ctx,s.environment+" ｜ "+s.division+" ｜ "+(s.mode==="csp"?"CSP 積分排行":"入賞占比排行"),margin,94,width-2*margin,28,18,650,"#e6edf7");
- tierExportFitText(ctx,s.period,margin,132,width-2*margin,23,16,500,"#e6edf7");
- tierExportFitText(ctx,"實際資料 "+s.actualFrom+" ～ "+s.actualTo+"　｜　"+s.events.toLocaleString("zh-TW")+" 場　｜　"+s.total.toLocaleString("zh-TW")+" 副完整牌組"+(s.mode==="csp"?"　｜　"+s.points.toLocaleString("zh-TW")+" CSP":""),margin,163,width-2*margin,22,15,500,"#d4e2f5");
+ tierExportFitText(ctx,"實際資料 "+s.actualFrom+" ～ "+s.actualTo+"　｜　"+s.events.toLocaleString("zh-TW")+" 場　｜　"+s.total.toLocaleString("zh-TW")+" 副完整牌組"+(s.mode==="csp"?"　｜　"+s.points.toLocaleString("zh-TW")+" CSP":""),margin,131,width-2*margin,22,15,500,"#d4e2f5");
  const colors=["#b5443b","#b36a26","#947818","#4c7950"],pales=["#fae8e6","#f9ecdc","#f8f3d9","#e8f2e7"];
  for(const band of bands){const {level,items,y,height:bh}=band;ctx.fillStyle=pales[level-1];ctx.fillRect(margin,y,width-2*margin,bh);ctx.fillStyle=colors[level-1];ctx.fillRect(margin,y,labelW,bh);
  tierExportFitText(ctx,"Tier "+level,margin+labelW/2,y+bh/2-13,labelW-12,35,23,750,"#fff","center");tierExportFitText(ctx,tierRange(level),margin+labelW/2,y+bh/2+23,labelW-12,17,13,600,"#fff","center");
