@@ -139,6 +139,22 @@ Deno.serve(async(req)=>{
    if(!codes.length)return reply({rows:[]});
    return reply({rows:await db("research_deck_classified?deck_code=in.("+codes.join(",")+")&select=deck_code,leaf_label,group_label,method")});
   }
+  if(p.action==="card_gameplay"){
+   if(!["JP","TW"].includes(p.market)||!idOK(p.card_id))return reply({error:"卡牌條件錯誤"},400);
+   const table=p.market==="JP"?"jp_card_catalog":"tw_card_catalog",fields="card_id,name,hp,gameplay,detail_checked_at,standard_seen_at,effect_key",rows=await db(table+"?card_id=eq."+p.card_id+"&select="+fields);
+   if(rows.length!==1)return reply({error:"尚未收錄此卡牌"},404);
+   const card=rows[0];return reply({gameplay:card.gameplay,hp:card.hp,checked:card.detail_checked_at,standard_seen_at:card.standard_seen_at,ready:!!card.effect_key});
+  }
+  if(p.action==="effect_versions"){
+   if(!["JP","TW"].includes(p.market)||!idOK(p.card_id))return reply({error:"卡牌條件錯誤"},400);
+   const table=p.market==="JP"?"jp_card_catalog":"tw_card_catalog",fields="card_id,name,hp,image_url,set_code,collector_number,standard_seen_at",rows=await db(table+"?card_id=eq."+p.card_id+"&select=effect_key");
+   if(rows.length!==1||!rows[0].effect_key)return reply({ready:false,rows:[]});
+   const key=rows[0].effect_key;if(!/^[a-f0-9]{64}$/.test(key))return reply({ready:false,rows:[]});
+   const items=await db(table+"?effect_key=eq."+key+"&select="+fields+"&order=card_id.asc&limit=100");
+   const equivalents=items.map(x=>({...x,market:p.market,match_method:"same_language"}));
+   if(p.market==="JP"){const tw=await db("rpc/research_effect_candidates_v210",{p_ids:[p.card_id],p_pref:"all"});for(const x of tw)equivalents.push({market:"TW",card_id:x.tw_card_id,name:x.zh_name,image_url:x.tw_image_url,set_code:x.set_code,collector_number:x.collector_number,standard_seen_at:x.standard_seen_at,match_method:x.match_method});}
+   return reply({ready:true,rows:equivalents});
+  }
   // Only resolve existing official catalog records. Never substitute Pokemon by name alone.
   if(p.action==="editor_mapping"){
    if(!Array.isArray(p.ids)||p.ids.length>120||!p.ids.every(idOK)||!Array.isArray(p.names)||p.names.length>120||!p.names.every((x:unknown)=>typeof x==="string"&&x.length>0&&x.length<=200))return reply({error:"卡牌對照條件錯誤"},400);
@@ -148,7 +164,9 @@ Deno.serve(async(req)=>{
    const energyNames=["草","火","水","雷","超","鬥","惡","鋼","妖"].map(x=>"基本【"+x+"】能量");
    const energyFilter=encodeURIComponent("in.("+energyNames.map(x=>'"'+x+'"').join(",")+")");
    const energy=await db("tw_card_catalog?select=card_id,name,image_url,set_code,collector_number&name="+energyFilter+"&order=updated_at.desc,card_id.desc&limit=500");
-   return reply({exact,hints,energy});
+   const pref=["normal","original","newest","rare"].includes(p.preference)?p.preference:"normal";
+   const smart=ids.length?await db("rpc/research_effect_candidates_v210",{p_ids:ids,p_pref:pref}):[];
+   return reply({exact,hints,energy,smart});
   }
   if(p.action==="deck_detail"){
    if(!deckOK(p.deck_code))return reply({error:"牌組代碼格式錯誤"},400);

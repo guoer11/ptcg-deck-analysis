@@ -57,7 +57,7 @@ function parseCard(region:string,id:string,html:string,source:string){
   number=num(clean(block));image=cap(html,/<img[^>]+src=["'](\/assets\/images\/card_images\/[^"']+)["']/i);
   if(image)image=JP+image;
   artist=clean(cap(html,/<div[^>]*class=["']author["'][^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i));
-  hpText=cap(html,/<span[^>]*class=["']hp["'][^>]*>\s*(\d+)/i)||cap(html,/HP\s*<\/[^>]+>\s*<[^>]+>\s*(\d+)/i);
+  hpText=cap(html,/<span[^>]*class=["']hp-num["'][^>]*>\s*(\d+)/i)||cap(html,/<span[^>]*class=["']hp["'][^>]*>\s*(\d+)/i)||cap(html,/HP\s*<\/[^>]+>\s*<[^>]+>\s*(\d+)/i);
  }else{
   const series=twSeries(html);set=series.code;productName=series.name;
   number=num(clean(cap(html,/<span[^>]*class=["']collectorNumber["'][^>]*>([\s\S]*?)<\/span>/i)));
@@ -69,8 +69,8 @@ function parseCard(region:string,id:string,html:string,source:string){
  // No collector number or artist: save source metadata, but never infer a match.
  return {card_id:id,name,set_code:set.toUpperCase(),collector_number:number,illustrator:artist||null,hp:hpText?Number(hpText):null,image_url:image,source_url:source,updated_at:new Date().toISOString(),...(region==="tw"?{product_name:productName,series_checked:true}:{})};
 }
-async function count(table:string){
- const r=await fetch(url+"/rest/v1/"+table+"?select=*",{method:"HEAD",headers:{apikey:key,Authorization:"Bearer "+key,Prefer:"count=exact",Range:"0-0"}});
+async function count(table:string,filter=""){
+ const r=await fetch(url+"/rest/v1/"+table+"?select=*"+filter,{method:"HEAD",headers:{apikey:key,Authorization:"Bearer "+key,Prefer:"count=exact",Range:"0-0"}});
  if(!r.ok)throw Error("Count HTTP "+r.status);
  const n=r.headers.get("content-range")?.split("/").pop();if(!n||!/^\d+$/.test(n))throw Error("Count unavailable");return Number(n);
 }
@@ -91,6 +91,81 @@ async function list(region:string,scope:string,page:number){
  if(actual!==page||!last||!ids.length)throw Error("台灣列表無資料或格式異常");
  return {ids,last,total:Number(cap(s,/class=["']resultNumber["'][^>]*>\s*(\d+)/i))};
 }
+
+// Preserve gameplay text and energy glyphs without storing executable official HTML.
+// The fingerprint deliberately errs on the side of leaving unrecognized cards unmatched.
+function detailAttrs(tag){const out={};for(const m of tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g))out[m[1].toLowerCase()]=m[2]??m[3]??m[4];return out;}
+function detailBlock(html,cls){
+ const tags=/<\/?([a-z][\w-]*)\b[^>]*>/gi;let m;
+ while((m=tags.exec(html))){if(m[0].startsWith("</"))continue;const a=detailAttrs(m[0]);if(!(a.class||"").split(/\s+/).includes(cls))continue;
+ const tag=m[1].toLowerCase(),start=tags.lastIndex;let depth=1,n;while((n=tags.exec(html))){if(n[1].toLowerCase()!==tag)continue;if(n[0].startsWith("</"))depth--;else if(!n[0].endsWith("/>"))depth++;if(!depth)return html.slice(start,n.index);}return "";
+ }return "";
+}
+const detailEnergy={none:"colorless",colorless:"colorless",grass:"grass",fire:"fire",water:"water",electric:"lightning",lightning:"lightning",psychic:"psychic",fighting:"fighting",dark:"darkness",darkness:"darkness",steel:"metal",metal:"metal",dragon:"dragon",fairy:"fairy",void:"void",plus:"plus"};
+function detailDecode(s){return s.replace(/&#x([0-9a-f]+);|&#(\d+);/gi,(m,h,d)=>{const n=parseInt(h||d,h?16:10);return n>0&&n<=0x10ffff?String.fromCodePoint(n):m;}).replace(/&(?:nbsp|amp|quot|apos|lt|gt);/g,x=>({"&nbsp;":" ","&amp;":"&","&quot;":'"',"&apos;":"'","&lt;":"<","&gt;":">"})[x]||x);}
+function detailText(fragment){
+ let unknown=false;const lines=fragment.replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,"").replace(/<[^>]+>/g,tag=>{
+  const attrs=detailAttrs(tag),classes=(attrs.class||"").split(/\s+/);
+  const icon=classes.find(c=>/^icon-(none|colorless|grass|fire|water|electric|lightning|psychic|fighting|dark|darkness|steel|metal|dragon|fairy|void|plus)$/.test(c));
+  if(icon)return " [energy:"+detailEnergy[icon.slice(5)]+"] ";
+  if(/^<img\b/i.test(tag)){const src=attrs.src||attrs["data-src"]||"",m=src.match(/\/energy\/([a-z]+)\.(?:png|gif|svg)(?:\?|$)/i);if(m&&detailEnergy[m[1].toLowerCase()])return " [energy:"+detailEnergy[m[1].toLowerCase()]+"] ";
+   // A non-energy image inside gameplay might encode a rule; do not fingerprint it.
+   unknown=true;return attrs.alt?" ["+attrs.alt+"] ":" [圖示待確認] ";}
+  if(classes.includes("icon")||classes.some(c=>/^icon-/.test(c))&&classes.some(c=>/energy|type/.test(c))){unknown=true;return " [圖示待確認] ";}
+  if(/^<\/?(?:h[1-6]|p|li|dt|dd|tr|td|th|div|section)\b|^<br\b/i.test(tag))return "\n";
+  return " ";
+ }).split(/\n+/).map(x=>detailDecode(x).replace(/\s+/g," ").trim()).filter(Boolean);
+ return {lines,unknown};
+}
+function detailsExtract(region,html,name,hp){
+ const cleanHtml=html.replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,"");
+ const heading=[...cleanHtml.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)];
+ const txt=m=>detailDecode(m[2].replace(/<[^>]*>/g,"")).replace(/\s+/g,"").trim();
+ const names=region==="jp"?/^(ワザ|特性|グッズ|サポート|スタジアム|ポケモンのどうぐ|特殊エネルギー|基本エネルギー|トレーナー|特別なルール)$/:/^(招式|特性|物品卡|支援者卡|競技場卡|寶可夢道具|寶可夢道具卡|特殊能量|特殊能量卡|基本能量|基本能量卡|訓練家卡|特殊規則)$/;
+ const heads=heading.filter(m=>names.test(txt(m))),first=heads[0];
+ const h1=heading.find(m=>m[1]==="1"),stage=detailDecode((region==="jp"?detailBlock(cleanHtml,"TopInfo"):h1?.[2]||"").replace(/<[^>]*>/g," ")).match(/(?:[12]\s*(?:階\s*)?進化|たね|基本寶可夢|基礎寶可夢|基礎)/)?.[0]||"";
+ let fragment="",bounded=false;
+ if(region==="jp"){
+  fragment=detailBlock(cleanHtml,"RightBox");
+  if(fragment){const end=[...fragment.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)].find(m=>/^(進化|収録商品|関連商品|商品情報)$/.test(txt(m)));if(end)fragment=fragment.slice(0,end.index);bounded=true;}
+ }else if(first){
+  const start=first.index,post=cleanHtml.slice(start),table=post.match(/<table\b[^>]*>[\s\S]*?<\/table>/i);
+  const end=heading.find(m=>m.index>start&&/^(進化|No\.\d+|繪師|收錄商品|此卡牌的Q&A|卡牌Q&A)$/.test(txt(m)));
+  if(hp!=null&&table&&/弱點/.test(table[0])&&/撤退/.test(table[0])){
+   // The official Pokemon table terminates gameplay, before print metadata and evolution links.
+   const before=cleanHtml.slice(h1?h1.index+h1[0].length:0,start),hm=[...before.matchAll(/<(?:span|div)\b[^>]*class=["'][^"']*\bhitPoint\b[^"']*["'][^>]*>/gi)].pop();
+   const prefix=hm?before.slice(hm.index):before.slice(Math.max(0,before.lastIndexOf("HP")-20));
+   fragment=prefix+post.slice(0,table.index+table[0].length);bounded=true;
+  }else if(end){fragment=cleanHtml.slice(start,end.index);bounded=hp==null;}
+ }
+ if(!fragment&&first){const end=heading.find(m=>m.index>first.index&&/^(進化|No\.\d+|繪師|イラストレーター|收錄商品|収録商品)$/.test(txt(m)));fragment=cleanHtml.slice(first.index,end?.index??Math.min(cleanHtml.length,first.index+18000));}
+ const parsed=detailText(fragment),lines=parsed.lines.slice(0,140),joined=lines.join("\n");
+ const mark=region==="jp"?[...cleanHtml.matchAll(/<img\b[^>]*>/gi)].map(m=>detailAttrs(m[0])).find(a=>(a.class||"").split(/\s+/).includes("img-regulation"))?.alt||"":(()=>{const match=cleanHtml.match(/<([a-z][\w-]*)\b[^>]*class=["'][^"']*\b(?:regulationMark|regulationSymbol|regulationCode)\b[^"']*["'][^>]*>([\s\S]*?)<\/\1>/i);return match?detailDecode(match[2].replace(/<[^>]*>/g,"")).trim():"";})();
+ const rarity=(()=>{const m=cleanHtml.match(/<([a-z][\w-]*)\b[^>]*class=["'][^"']*\b(?:rarity|raritySymbol|rarityMark)\b[^"']*["'][^>]*>([\s\S]*?)<\/\1>/i);if(m){const x=detailDecode(m[2].replace(/<[^>]*>/g,"")).trim();if(/^[A-Z]{1,4}$/.test(x))return x;}const img=[...cleanHtml.matchAll(/<img\b[^>]*>/gi)].map(m=>detailAttrs(m[0])).find(a=>/rarity/i.test(a.src||"")&&/^[A-Z]{1,4}$/.test(a.alt||""));return img?.alt||"";})();
+ const isPokemon=hp!=null,kind=isPokemon?"pokemon":first?txt(first):"";
+ const table=[...fragment.matchAll(/<table\b[^>]*>[\s\S]*?<\/table>/gi)].find(m=>/弱点|弱點/.test(m[0])&&/抵抗力/.test(m[0])&&/にげる|撤退/.test(m[0]));
+ const cells=table?[...table[0].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(m=>detailText(m[1]).lines.join(" ")):[];
+ const energyCount=(joined.match(/\[energy:/g)||[]).length;
+ const basic=/^(基本.+エネルギー|基本[【】\s]*[草火水雷超鬥惡鋼妖][【】\s]*能量)$/.test(name);
+ // Require a full gameplay boundary and the essential Pokemon stat table, with recognizable glyphs.
+ // TW images embedded in decorative headings can make a card displayable but not safe for equivalence.
+ const complete=!!(bounded&&!parsed.unknown&&lines.length<140&&joined.length<=16000&&(
+  isPokemon?stage&&cells.length===3&&/HP|タイプ|屬性/.test(joined)&&/ワザ|招式|特性/.test(joined)&&energyCount>=2&&cells.slice(0,2).every(x=>x==="--"||x==="—"||/\[energy:/.test(x))&&(cells[2]===""||cells[2]==="--"||/\[energy:/.test(cells[2])):basic||first&&joined.length>=20&&/グッズ|サポート|スタジアム|どうぐ|エネルギー|物品卡|支援者卡|競技場卡|道具|能量/.test(kind)));
+ return {schema:1,kind,stage,regulation:/^[A-Z]$/.test(mark)?mark:"",rarity,lines,weakness:cells[0]??null,resistance:cells[1]??null,retreat:cells[2]??null,complete};
+}
+async function detailPayload(region,id,html,name,hp){
+ const gameplay=detailsExtract(region,html,name,hp);
+ // Never hash an incomplete extraction or unknown symbol. Include name, HP and stage;
+ // do not normalize away damage numbers, energy order, punctuation, or rules.
+ const canonical=JSON.stringify([1,name,hp,gameplay.kind,gameplay.stage.replace(/\s/g,""),gameplay.lines.join("").replace(/\s/g,""),gameplay.weakness,gameplay.resistance,gameplay.retreat]);
+ const effect_key=gameplay.complete?Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(canonical)))).map(x=>x.toString(16).padStart(2,"0")).join(""):null;
+ return {gameplay,effect_key,detail_checked_at:new Date().toISOString()};
+}
+async function patchCatalog(region,query,body){
+ const res=await fetch(url+"/rest/v1/"+table(region)+"?"+query,{method:"PATCH",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+ if(!res.ok){await res.body?.cancel();throw Error("Database HTTP "+res.status);}
+}
+
 Deno.serve(async(req)=>{
  const origin=req.headers.get("origin");if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST"||(origin&&origin!==ORIGIN))return reply({error:"Forbidden"},403);
@@ -117,6 +192,9 @@ Deno.serve(async(req)=>{
    }else await db("card_name_overrides",{jp_name:jp,zh_name:zh,updated_at:new Date().toISOString()},"resolution=merge-duplicates,return=minimal");
    return reply({saved:true});
   }
+  if(p.action==="detail_status"){const [jp,tw]=await Promise.all(["jp","tw"].map(async region=>({region,total:await count(table(region)),ready:await count(table(region),"&effect_key=not.is.null"),pending:await count(table(region),"&detail_checked_at=is.null"),partial:await count(table(region),"&detail_checked_at=not.is.null&effect_key=is.null")})));return reply({jp,tw});}
+  if(p.action==="detail_list"){const {region}=regionScope(p),after=p.after??"",retry=p.retry===true;if(after!==""&&!idOK(after))return reply({error:"Invalid cursor"},400);return reply({rows:await db(table(region)+"?select=card_id,name&"+(retry?"effect_key=is.null":"detail_checked_at=is.null")+(after?"&card_id=gt."+after:"")+"&order=card_id.asc&limit=30")});}
+  if(p.action==="detail_card"){const {region}=regionScope(p),id=p.id;if(!idOK(id))return reply({error:"Invalid id"},400);const rows=await db(table(region)+"?card_id=eq."+id+"&select=card_id,name,hp,effect_key");if(rows.length!==1)return reply({error:"Unknown card"},404);if(rows[0].effect_key)return reply({cached:true,complete:true});const source=region==="jp"?JP+"/card-search/details.php/card/"+id:TW+"/tw/card-search/detail/"+id+"/";const html=await official(source),card=parseCard(region,id,html,source);if(card.name!==rows[0].name)throw Error("官方卡名與原資料不同，未覆蓋");const details=await detailPayload(region,id,html,card.name,card.hp);await patchCatalog(region,"card_id=eq."+id,{...details,...(rows[0].hp==null&&card.hp!=null?{hp:card.hp}:{})});return reply({complete:details.gameplay.complete,name:card.name});}
   if(p.action==="status")return reply({jp:await count("jp_card_catalog"),tw:await count("tw_card_catalog"),matched:await count("card_name_mapping"),nameMatched:await count("card_name_by_name"),repairPending:await count("card_catalog_repair_pending"),sync:await db("card_catalog_sync?select=*&order=last_sync_at.desc.nullslast&limit=100")});
   if(p.action==="repair_list"){
    return reply({pending:await db("card_catalog_repair_pending?select=card_id,name,set_code&order=card_id.asc&limit=40")});
@@ -143,16 +221,17 @@ Deno.serve(async(req)=>{
    const result=await list(region,scope,page);if(!Number.isInteger(result.last)||result.last<page||result.ids.length<1||result.ids.length>100)throw Error("官方分頁格式異常");
    const present=await db(table(region)+"?card_id=in.("+result.ids.join(",")+")&select=card_id");
    const known=new Set(present.map((x:any)=>x.card_id));
+   if(scope==="standard"&&present.length)await patchCatalog(region,"card_id=in.("+present.map((x:any)=>x.card_id).join(",")+")",{standard_seen_at:new Date().toISOString()});
    return reply({...result,missing:result.ids.filter(id=>!known.has(id))});
   }
   if(p.action==="card"){
-   const {region}=regionScope(p),id=p.id;
+   const {region,scope}=regionScope(p),id=p.id;
    if(!idOK(id))return reply({error:"Invalid card id"},400);
    const tbl=table(region),existing=await db(tbl+"?card_id=eq."+id+"&select=card_id,collector_number");
    if(existing.length)return reply({cached:true,number:existing[0].collector_number});
    const source=region==="jp"?JP+"/card-search/details.php/card/"+id:TW+"/tw/card-search/detail/"+id+"/";
-   const card=parseCard(region,id,await official(source),source);
-   await db(tbl,card,"resolution=ignore-duplicates,return=minimal");
+   const html=await official(source),card=parseCard(region,id,html,source);const details=await detailPayload(region,id,html,card.name,card.hp);
+   await db(tbl,{...card,...details,...(scope==="standard"?{standard_seen_at:new Date().toISOString()}: {})},"resolution=ignore-duplicates,return=minimal");
    return reply({cached:false,number:card.collector_number,name:card.name});
   }
   if(p.action==="finish"){
