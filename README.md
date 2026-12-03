@@ -38,3 +38,6 @@ The official list returns 20 rows per full page; if no total is supplied, a shor
 
 ## v1.7.0 Tier custom date range
 Default whole environment, optional inclusive Japan-calendar start/end dates, intersected with existing environment and division filters; same filter snapshot for ranking and paginated deck detail. Existing rolling periods and v150 RPC remain compatible. Date changes invalidate stale results until applied.
+
+## v1.8.0 Deck construction analysis
+Admin single-event usage and cross-event stats consolidated into archetype/variant analysis with independent environment, date, division and City/CL filters. Limitless-style average copies (all decks including zero), grouped card art and usage details. Same name/category merging or print-specific mode, representative official art, and Tier detail shortcut. Sample role retains original single-event view. Existing classifications and raw records untouched.

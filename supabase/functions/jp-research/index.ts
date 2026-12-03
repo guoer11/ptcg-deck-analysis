@@ -114,6 +114,13 @@ Deno.serve(async(req)=>{
    }
    return reply(await db("rpc/research_tier_v150",{p_environment:p.environment,p_division:division,p_days:days,p_group:group,p_offset:offset}));
   }
+  if(p.action==="deck_usage"){
+   const division=p.division??"",days=p.days??0,type=p.type??0,deck=p.deck??"",print=p.print??false,start=p.start_date??null,end=p.end_date??null;
+   const validDate=(x:unknown):x is string=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+"T00:00:00Z"))&&new Date(x+"T00:00:00Z").toISOString().slice(0,10)===x;
+   const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+   if(!envOK(p.environment)||!["","ジュニア","シニア","オープン","マスター"].includes(division)||![0,7,14,30].includes(days)||![0,1,2].includes(type)||typeof deck!=="string"||! /^(?:[gl]:[a-z0-9-]{1,40})?$/.test(deck)||typeof print!=="boolean"||((start!==null||end!==null)&&(days!==0||!validDate(start)||!validDate(end)||start>end||end>today)))return reply({error:"牌組構築分析條件錯誤"},400);
+   return reply(await db("rpc/research_deck_usage_v180",{p_environment:p.environment,p_division:division,p_days:days,p_start:start,p_end:end,p_event_type:type,p_deck:deck,p_print:print}));
+  }
   if(p.action==="stats"){
    const q=str(p.query??"",120);if(!envOK(p.environment)||q===null)return reply({error:"Invalid query"},400);
    return reply(await db("rpc/research_stats",{p_environment:p.environment,p_query:q.trim()}));
