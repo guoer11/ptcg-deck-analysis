@@ -8,10 +8,12 @@ syncLangButtons();
 let catalogById=new Map(),catalogByName=new Map(),manualNames=new Map(),catalogStatus=null,catalogStop=false,refreshToken=null,expiresAt=0;
 const SESSION_KEY="ptcg-deck-analysis:auth-session:v1";
 let refreshInFlight=null,sessionEpoch=0;
+const aceSpecSuffix=/\s*[（(]ACE SPEC[）)]\s*$/i;
+const localizedCardName=(jp,zh)=>aceSpecSuffix.test(jp)?zh.replace(aceSpecSuffix,"")+"（ACE SPEC）":zh;
 const entry=jp=>catalogByName.get(jp)||(Object.hasOwn(CARD_NAMES_ZH,jp)?CARD_NAMES_ZH[jp]:null)||(manualNames.has(jp)?{zh:manualNames.get(jp),manual:true}:null);
-function cardNameOf(c,mapping=null){const exact=(mapping?.byId||catalogById).get(String(c.card_id));if(cardLang==="jp")return c.name_jp;if(exact)return cardLang==="both"?exact.zh_name+" / "+c.name_jp:exact.zh_name;if(!mapping)return nameOf(c.name_jp);const jp=c.name_jp,e=mapping.byName.get(jp)||(Object.hasOwn(CARD_NAMES_ZH,jp)?CARD_NAMES_ZH[jp]:null)||(mapping.manual.has(jp)?{zh:mapping.manual.get(jp),manual:true}:null);return e?.zh?(cardLang==="both"?e.zh+" / "+jp:e.zh+(e.manual?"（暫譯）":"")):jp+"（待對照）";}
+function cardNameOf(c,mapping=null){const exact=(mapping?.byId||catalogById).get(String(c.card_id));if(cardLang==="jp")return c.name_jp;if(exact){const zh=localizedCardName(c.name_jp,exact.zh_name);return cardLang==="both"?zh+" / "+c.name_jp:zh;}if(!mapping)return nameOf(c.name_jp);const jp=c.name_jp,e=mapping.byName.get(jp)||(Object.hasOwn(CARD_NAMES_ZH,jp)?CARD_NAMES_ZH[jp]:null)||(mapping.manual.has(jp)?{zh:mapping.manual.get(jp),manual:true}:null);return e?.zh?(cardLang==="both"?localizedCardName(jp,e.zh)+" / "+jp:localizedCardName(jp,e.zh)+(e.manual?"（暫譯）":"")):jp+"（待對照）";}
 function cardImageOf(c,mapping=null){return cardLang==="zh"?((mapping?.byId||catalogById).get(String(c.card_id))?.tw_image_url||c.image_url):c.image_url;}
-const nameOf=jp=>cardLang==="jp"?jp:entry(jp)?.zh?(cardLang==="both"?entry(jp).zh+" / "+jp:entry(jp).zh+(entry(jp).manual?"（暫譯）":"")):jp+"（待對照）";
+const nameOf=jp=>cardLang==="jp"?jp:entry(jp)?.zh?(cardLang==="both"?localizedCardName(jp,entry(jp).zh)+" / "+jp:localizedCardName(jp,entry(jp).zh)+(entry(jp).manual?"（暫譯）":"")):jp+"（待對照）";
 const matchesName=(jp,q)=>[jp,entry(jp)?.zh||""].some(x=>x.toLowerCase().includes(q)||displayCardText(x).toLowerCase().includes(q));
 const uniqueNames=()=>[...new Set((current?.decks||[]).flatMap(d=>d.cards.map(c=>c.name_jp)))].sort((a,b)=>a.localeCompare(b,"ja"));
 function coverage(){const all=uniqueNames(),missing=all.filter(x=>!entry(x));$("nameCoverage").textContent="繁中名稱對照："+(all.length-missing.length)+" / "+all.length+" 種；待對照 "+missing.length+" 種";$("copyMissing").disabled=!missing.length;}
