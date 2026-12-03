@@ -47,3 +47,6 @@ Export current Tier 1–4 as a variable-height 1600 px wide PNG (scaled down onl
 
 ## v1.9.1 Environment analysis tabs
 Sticky Tier / Deck construction tabs below the main header. Only the active panel loads on entry; switching between previously visited tabs keeps filters, results and detail state. Returning from another main page refreshes the active tab and lazily refreshes the other when selected, so updated rules/events can be reflected. Global reload refreshes the active analysis. Last tab preference is stored locally, sample role remains single-event-only. Tier detail shortcut switches tabs and passes its filters. No backend changes.
+
+## v1.9.2 Sidebar icon refresh
+Custom inline blue SVG icons based on the approved navigation icon design, optimized for 28 px display. Includes account icon for consistency. Navigation targets, role visibility and mobile drawer behavior unchanged; no external icon assets or backend changes.
