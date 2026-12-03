@@ -30,6 +30,19 @@ function tierExportFitText(ctx,text,x,y,max,fontSize=24,min=14,weight=600,color=
  if(ctx.measureText(text).width>max){const chars=Array.from(text);while(chars.length&&ctx.measureText(chars.join("")+"…").width>max)chars.pop();text=chars.join("")+"…";}ctx.fillText(text,x,y);
 }
 function tierExportArt(ctx,img,x,y,w,h){if(!img)return;const scale=Math.min(w/img.width,h/img.height),iw=img.width*scale,ih=img.height*scale;ctx.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);}
+// Match the website's representative-card stack: main behind, smaller secondary in front at bottom-right.
+function tierExportCardStack(ctx,main,secondary,x,top,cellW,distinct=true){
+ if(main&&secondary&&distinct){
+  const mainW=cellW*.78,mainH=170,secondaryW=cellW*.49,secondaryH=110;
+  tierExportArt(ctx,main,x+5,top+9,mainW,mainH);
+  // Draw the secondary LAST so its face stays visible instead of hiding behind the main.
+  ctx.save();ctx.shadowColor="rgba(20,43,72,.28)";ctx.shadowBlur=4;ctx.shadowOffsetY=2;
+  tierExportArt(ctx,secondary,x+cellW-6-secondaryW,top+199-secondaryH,secondaryW,secondaryH);
+  ctx.restore();
+ }else if(main||secondary){
+  tierExportArt(ctx,main||secondary,x+6,top+9,cellW-12,190);
+ }
+}
 function tierExportDraw(ctx,s,layout,art){
  const {width,height,margin,labelW,gap,cellW,cellH,cols,bands}=layout;
  ctx.fillStyle="#f4f6fa";ctx.fillRect(0,0,width,height);ctx.fillStyle="#10243c";ctx.fillRect(0,0,width,158);
@@ -41,7 +54,7 @@ function tierExportDraw(ctx,s,layout,art){
  tierExportFitText(ctx,"Tier "+level,margin+labelW/2,y+bh/2-13,labelW-12,35,23,750,"#fff","center");tierExportFitText(ctx,tierRange(level),margin+labelW/2,y+bh/2+23,labelW-12,17,13,600,"#fff","center");
  items.forEach((g,i)=>{const x=margin+labelW+gap+(i%cols)*(cellW+gap),top=y+12+Math.floor(i/cols)*(cellH+gap),name=deckTypeDisplayLabel(g.label);ctx.fillStyle="#fff";ctx.fillRect(x,top,cellW,cellH);
  const main=art.get(g.image),secondary=art.get(g.secondary_image),ih=190;
- if(main&&secondary&&g.image!==g.secondary_image){tierExportArt(ctx,secondary,x+cellW*.34,top+22,cellW*.64,ih*.82);tierExportArt(ctx,main,x+5,top+9,cellW*.73,ih);}else if(main||secondary){tierExportArt(ctx,main||secondary,x+6,top+9,cellW-12,ih);}else{ctx.fillStyle="#e8edf4";ctx.fillRect(x+8,top+10,cellW-16,ih);tierExportFitText(ctx,"卡圖暫無",x+cellW/2,top+100,cellW-20,17,13,500,"#657489","center");}
+ if(main||secondary){tierExportCardStack(ctx,main,secondary,x,top,cellW,g.image!==g.secondary_image);}else{ctx.fillStyle="#e8edf4";ctx.fillRect(x+8,top+10,cellW-16,ih);tierExportFitText(ctx,"卡圖暫無",x+cellW/2,top+100,cellW-20,17,13,500,"#657489","center");}
  tierExportFitText(ctx,name,x+cellW/2,top+213,cellW-10,20,14,650,"#14243a","center");tierExportFitText(ctx,g.percent.toFixed(2)+"%",x+cellW/2,top+248,cellW-10,33,22,750,colors[level-1],"center");});}
  tierExportFitText(ctx,"僅呈現 Tier 1–4；其他與待確認仍納入占比分母。統計為已收錄入賞牌組，非全場使用率。",margin,height-40,width-2*margin,20,14,500,"#52637a");
 }

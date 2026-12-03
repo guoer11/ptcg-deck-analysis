@@ -62,3 +62,6 @@ After each successfully completed regional card update, discover new expansion c
 
 ### v1.11.0 follow-up: early Taiwan product names and catalog cache refresh
 Japanese-only card updates also check Taiwan's official expansion metadata without downloading TW cards. Official TW names can be stored before dates are confirmed; no environment boundary until a verified date exists. Japanese environment labels prefer existing TW environment labels, then matching official TW product names (all components must match for combined sets). Catalog updates, repairs and manual translation changes invalidate deck, rule, browser and analysis caches without changing original cards, classifications, or draft rule conditions. Existing environment dates remain unchanged.
+
+## v1.11.1 Tier export card art layout
+Draw the main card first and a smaller secondary card in front at the lower-right corner (about 65% of main height), matching the on-screen card stack. Single-card and missing-image fallback behavior, ranking values and export dimensions unchanged. No backend changes.
