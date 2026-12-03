@@ -35,6 +35,59 @@ function runEffectBackfill(){guarded(async()=>{
 $("catalogEffectBackfill").onclick=runEffectBackfill;
 function gameplayImage(card){const img=elem("img");img.alt=displayCardText(card.name);img.loading="lazy";img.referrerPolicy="no-referrer";if(safeCardImage(card.image_url))img.src=card.image_url;return img;}
 function gameplayTile(card,action,label){const b=elem("button",undefined,"editor-card editor-search-card");b.type="button";b.append(gameplayImage(card),elem("strong",displayCardText(card.name)),elem("small",(card.market==="TW"?"台灣":"日本")+"｜"+[card.set_code,card.collector_number].filter(Boolean).join(" "),"muted"),elem("small",label||"同效果版本","editor-tw"));b.onclick=action;return b;}
+// Display-only grouping: do not change stored source text or effect fingerprints.
+function gameplayLayout(g,hp){
+ const lines=(g.lines||[]).map(x=>String(x).trim()).filter(Boolean),out=[];
+ let type="",start=0,end=lines.length;
+ const titles=/^(ワザ|招式|特性|太晶|テラスタル|グッズ|物品卡|サポート|支援者卡|スタジアム|競技場卡|ポケモンのどうぐ|寶可夢道具|寶可夢道具卡|特殊能量|特殊能量卡|特殊エネルギー|基本能量|基本能量卡|基本エネルギー|特別なルール|特殊規則)$/;
+ const energyOnly=/^(?:\[energy:[a-z]+\]\s*)+$/,damageOnly=/^\d{1,4}(?:[+＋\-－×xX*＊])?$/;
+ if(g.kind==="pokemon"){
+  // TW commonly has a split HP / type header. JP may keep the header on one line.
+  const header=lines.slice(0,7).join(" "),number=String(hp??"");
+  const m=header.match(/^(?:(?:[12]\s*(?:階\s*)?進化|たね|基礎|基本寶可夢)\s*)?HP\s*(\d+)\s*\/?\s*(?:屬性|タイプ)\s*((?:\[energy:[a-z]+\]\s*)+)/i);
+  if(m&&(!number||number===m[1])){
+   const full=m[0].trim();let prefix="";
+   for(let i=0;i<Math.min(7,lines.length);i++){prefix+=(i?" ":"")+lines[i];if(prefix.trim()===full){start=i+1;type=m[2].trim();break;}if(prefix.length>full.length)break;}
+  }
+  // Remove only a verified duplicated defense table; preserve any trailing special rule.
+  for(let i=start;i<lines.length;i++){
+   const label=lines.slice(i,i+3).join(" ");
+   let j=i;
+   if(/^(弱點|弱点)\s+抵抗力\s+(撤退|にげる)$/.test(label))j=i+3;
+   else if(/^(弱點|弱点)\s+抵抗力\s+(撤退|にげる)$/.test(lines[i]))j=i+1;
+   else continue;
+   if([g.weakness,g.resistance,g.retreat].every(v=>v!==null&&v!==undefined)){
+    const norm=x=>String(x).replace(/\s/g,""),expected=norm([g.weakness,g.resistance,g.retreat].join(" "));let actual="";
+    for(let k=j;k<lines.length;k++){
+     actual+=norm(lines[k]);if(actual===expected){lines.splice(i,k-i+1);end=lines.length;break;}if(!expected.startsWith(actual))break;
+    }
+   }break;
+  }
+ }
+ let section="";
+ for(let i=start;i<end;i++){
+  const line=lines[i];
+  if(titles.test(line)){section=line;out.push({kind:"heading",text:line});continue;}
+  if(/^(ワザ|招式)$/.test(section)){
+   // A short attack title followed by separate energy/damage fields.
+   if(line.length<=48&&!/[。！？、；：.!?]/.test(line)&&!energyOnly.test(line)&&!damageOnly.test(line)&&energyOnly.test(lines[i+1]||"")){
+    let cost=lines[++i];while(energyOnly.test(lines[i+1]||""))cost+=" "+lines[++i];
+    const damage=damageOnly.test(lines[i+1]||"")?lines[++i]:"";
+    out.push({kind:"attack",name:line,cost,damage});continue;
+   }
+   const inline=line.match(/^(.{1,48}?)\s*((?:\[energy:[a-z]+\]\s*)+)\s*(\d{1,4}(?:[+＋\-－×xX*＊])?)?\s*$/);
+   if(inline&&!/[。！？、；：.!?]/.test(inline[1])){const damage=inline[3]||(damageOnly.test(lines[i+1]||"")?lines[++i]:"");out.push({kind:"attack",name:inline[1].trim(),cost:inline[2].trim(),damage});continue;}
+  }
+  out.push({kind:"text",text:line});
+ }
+ return {type,rows:out};
+}
+function gameplayRenderRows(block,layout){
+ for(const item of layout.rows){
+  if(item.kind==="attack"){const row=elem("div",undefined,"gameplay-move");const name=elem("strong",item.name),cost=elem("span",undefined,"gameplay-move-cost"),damage=elem("strong",item.damage,"gameplay-damage");gameplayText(cost,item.cost);row.append(name,cost,damage);block.append(row);}
+  else{const row=elem(item.kind==="heading"?"h4":"p",undefined,item.kind==="heading"?"gameplay-heading":"gameplay-text");gameplayText(row,item.text);block.append(row);}
+ }
+}
 function renderGameplayPanel(card,detail,valid){
  const panel=elem("section",undefined,"gameplay-panel");panel.append(elem("h3","卡牌效果"));const content=elem("div",undefined,"gameplay-content");panel.append(content);detail.append(panel);
  let loading=false;
@@ -44,13 +97,13 @@ function renderGameplayPanel(card,detail,valid){
    const data=await researchCall("card_gameplay",{market:card.market,card_id:String(card.card_id)});if(!valid())return;
    content.replaceChildren();const g=data.gameplay;
    if(g&&Array.isArray(g.lines)&&g.lines.length){
-    const top=elem("div",undefined,"gameplay-stats");if(data.hp!=null)top.append(elem("strong","HP "+data.hp));if(g.stage)top.append(elem("span",g.stage));if(g.regulation)top.append(elem("span","規則標記 "+g.regulation));if(g.rarity)top.append(elem("span","稀有度 "+g.rarity));if(top.children.length)content.append(top);
-    const block=elem("div",undefined,"gameplay-lines");
-    for(const line of g.lines){const isTitle=/^(ワザ|招式|特性|太晶|テラスタル|グッズ|物品卡|サポート|支援者卡|スタジアム|競技場卡|ポケモンのどうぐ|寶可夢道具|寶可夢道具卡|特殊能量|特殊エネルギー|基本能量|基本エネルギー|特別なルール|特殊規則)$/.test(line);
-     const row=elem(isTitle?"h4":"p",undefined,isTitle?"gameplay-heading":line.includes("[energy:")?"gameplay-attack":"gameplay-text");gameplayText(row,line);block.append(row);
-    }content.append(block);
+    const layout=gameplayLayout(g,data.hp??card.hp),top=elem("div",undefined,"gameplay-stats");
+    if(data.hp!=null||card.hp!=null)top.append(elem("strong","HP "+(data.hp??card.hp)));
+    if(layout.type){const type=elem("div",undefined,"gameplay-type");type.append(elem("span","屬性"));gameplayText(type,layout.type);top.append(type);}
+    if(g.stage)top.append(elem("span",g.stage,"gameplay-stage"));if(g.regulation)top.append(elem("span","規則標記 "+g.regulation));if(g.rarity)top.append(elem("span","稀有度 "+g.rarity));if(top.children.length)content.append(top);
+    const block=elem("div",undefined,"gameplay-lines");gameplayRenderRows(block,layout);content.append(block);
     if(g.weakness!==null||g.resistance!==null||g.retreat!==null){const stats=elem("div",undefined,"gameplay-defenses");for(const [label,value] of [["弱點",g.weakness],["抵抗力",g.resistance],["撤退",g.retreat]]){const col=elem("div");col.append(elem("small",label));const p=elem("p");gameplayText(p,value==null?"待確認":value||"—");col.append(p);stats.append(col);}content.append(stats);}
-   }else content.append(elem("p","尚未收錄可呈現的效果資料。","muted"));
+   }else{if(card.hp!=null){const top=elem("div",undefined,"gameplay-stats");top.append(elem("strong","HP "+card.hp));content.append(top);}content.append(elem("p","尚未收錄可呈現的效果資料。","muted"));}
    content.append(elem("p",data.ready?"已建立同語言效果比對資料；不同語言使用既有精確對照連接。":"效果尚未完整辨識，不作為同效果自動替換依據。",data.ready?"editor-tw":"warn"));
    content.append(elem("p",gameplayVerified(data.standard_seen_at)?"近 7 日曾在官方標準賽制清單確認。":"標準賽制清單尚未近期核對；以官方現行賽制為準。","muted"));
    if(!data.ready){const fill=btn("補齊此卡效果",async()=>{if(busy||loading||role!=="admin"||!gameplayConsent())return;fill.disabled=true;fill.textContent="正在收錄…";try{await catalog("detail_card",{region:card.market.toLowerCase(),scope:"standard",id:String(card.card_id)});if(valid())load();}catch(e){if(valid()){fill.textContent="重新補齊";content.append(elem("p",e.message,"warn"));fill.disabled=false;}}});content.append(fill);}
