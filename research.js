@@ -35,7 +35,18 @@ function renderEnvRows(){
  }
 }
 $("envMarket").onchange=renderEnvRows;
-$("envSave").onclick=async()=>{const market=$("envMarket").value,date=$("envDate").value,label=$("envLabel").value.trim(),series=$("envSeries").value.trim();if(!date||!label){$("envStatus").textContent="請填入起始日期與環境名稱";return;}const old=researchEnvs.find(x=>x.market_code===market&&x.effective_from===date);if(old&&!confirm("更新 "+old.label+" 的設定？既有賽事將依新設定重新歸類。"))return;$("envSave").disabled=true;try{await researchCall("environment_save",{market,date,label,series});await loadResearchEnvs(true);$("envStatus").textContent="已儲存；賽事分類已重新計算。";}catch(e){$("envStatus").textContent=e.message;}finally{$("envSave").disabled=false;}};
+async function syncResearchEnvironment(market){
+ if(role!=="admin"||!["JP","TW"].includes(market))throw Error("需要管理者登入");
+ const epoch=sessionEpoch,v=await researchCall("environment_sync",{market});
+ if(epoch!==sessionEpoch)throw Error("登入狀態已變更");
+ const added=Array.isArray(v.environments_added)?v.environments_added:[],warnings=Array.isArray(v.warnings)?[...v.warnings]:[];
+ const summary=marketName(market)+"環境同步：新增 "+added.length+" 個環境、"+Number(v.products_added||0)+" 個商品"+(added.length?"（"+added.map(e=>e.series_code+" "+e.effective_from).join("、")+"）":warnings.length?"（有待確認資料）":"（無新環境）");
+ try{await loadResearchEnvs(true);if(typeof tierPopulateEnv==="function")tierPopulateEnv();researchSeriesRows=[];researchProductRows=[];if(activePage==="analysis"){analysisVisited={tier:false,cross:false};analysisSelectTab(analysisTab,{force:true});}}catch(e){warnings.push("資料已同步，重新讀取畫面失敗："+e.message);}
+ $("envStatus").textContent=summary+(warnings.length?"；"+warnings.join("；"):"");return {summary,warnings};
+}
+$("envSync").onclick=()=>guarded(async()=>{if(role!=="admin")return;if(!$("catalogConsent").checked){if(!confirm("請確認你有權依官方資料使用規範收錄商品資料，是否同步？"))return;$("catalogConsent").checked=true;$("catalogConsent").onchange();}$("envStatus").textContent="正在同步官方商品及環境…";try{await syncResearchEnvironment($("envMarket").value);}catch(e){$("envStatus").textContent="環境同步失敗："+e.message;}});
+
+$("envSave").onclick=async()=>{if(busy)return;const market=$("envMarket").value,date=$("envDate").value,label=$("envLabel").value.trim(),series=$("envSeries").value.trim();if(!date||!label){$("envStatus").textContent="請填入起始日期與環境名稱";return;}const old=researchEnvs.find(x=>x.market_code===market&&x.effective_from===date);if(old&&!confirm("更新 "+old.label+" 的設定？既有賽事將依新設定重新歸類。"))return;$("envSave").disabled=true;try{await researchCall("environment_save",{market,date,label,series});await loadResearchEnvs(true);$("envStatus").textContent="已儲存；賽事分類已重新計算。";}catch(e){$("envStatus").textContent=e.message;}finally{$("envSave").disabled=false;}};
 async function loadResearchSeries(force=false){if(researchSeriesLoading)return researchSeriesLoading;if(researchSeriesRows.length&&!force)return;const epoch=sessionEpoch;researchSeriesLoading=(async()=>{const v=await researchCall("series");if(epoch!==sessionEpoch)return;researchSeriesRows=v.series;researchProductRows=v.products;renderResearchSeries();})();try{await researchSeriesLoading;}finally{researchSeriesLoading=null;}}
 function renderResearchSeries(){
  const select=$("researchSeries"),old=select.value,market=$("researchMarket").value,group=new Map();select.replaceChildren(researchOption("","全部系列"));

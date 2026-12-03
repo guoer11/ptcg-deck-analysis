@@ -15,6 +15,61 @@ async function admin(req:Request){
  const r=await fetch(BASE+"/auth/v1/user",{headers:{apikey:KEY,Authorization:auth},signal:AbortSignal.timeout(10000)});
  if(!r.ok)return false;return (await r.json()).app_metadata?.jp_analysis_admin===true;
 }
+
+// Official product discovery is intentionally conservative: never invent a date or use card collection time.
+function envClean(text){return String(text).replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/\s+/g," ").trim();}
+function envPackLabel(market,text){
+ const re=market==="JP"?/((?:強化)?拡張パック|ハイクラスパック)\s*「\s*([^」]+?)\s*」/:/((?:強化|高級)?擴充包)\s*「\s*([^」]+?)\s*」/;
+ const m=envClean(text).match(re);return m?m[1]+"「"+m[2].trim()+"」":"";
+}
+function envProductUrl(market,code){return market==="JP"?"https://www.pokemon-card.com/ex/"+code.toLowerCase()+"/":"https://asia.pokemon-card.com/tw/archive/special/card/"+code.toLowerCase()+"/";}
+function envIso(y,m,d){const v=y+"-"+String(Number(m)).padStart(2,"0")+"-"+String(Number(d)).padStart(2,"0"),t=Date.parse(v+"T00:00:00Z");return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===v?v:"";}
+function envParseProduct(market,code,html,expected=""){
+ const title=envClean(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]||"");
+ const label=envPackLabel(market,title);
+ if(!label||label.length>200||expected&&envPackLabel(market,expected)!==label)return null;
+ const dateFields=new Set(),heroDates=new Set(),plain=envClean(html.replace(/<script\b[\s\S]*?<\/script>/gi," ").replace(/<style\b[\s\S]*?<\/style>/gi," "));
+ for(const m of plain.matchAll(/(?:発売日|販売日|發售日)\s*[:：]?\s*(20\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?/g)){const d=envIso(m[1],m[2],m[3]);if(d)dateFields.add(d);}
+ const name=label.slice(label.indexOf("「")+1,-1);
+ for(const m of html.matchAll(/\balt\s*=\s*["']([^"']+)["']/gi)){const alt=envClean(m[1]);if(!alt.includes(name))continue;for(const x of alt.matchAll(/(20\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?\s*(?:[（(][^）)]{1,4}[）)])?\s*(?:発売|發售)/g)){const d=envIso(x[1],x[2],x[3]);if(d)heroDates.add(d);}}
+ // A full date in the product's own banner can corroborate pages that omit year in the spec table.
+ const dates=new Set([...dateFields,...heroDates]);if(dates.size!==1)return null;
+ return {code,label,release_date:[...dates][0],source_url:envProductUrl(market,code)};
+}
+function envListCodes(market,html){
+ const path=market==="JP"?/\/ex\/([a-z]{1,4}\d{1,3}[a-z]?)\/(?=["'#?\s<]|$)/gi:/\/tw\/archive\/special\/card\/([a-z]{1,4}\d{1,3}[a-z]?)\/(?=["'#?\s<]|$)/gi;
+ return [...new Set([...html.matchAll(path)].map(m=>m[1].toUpperCase()))];
+}
+function envCandidateCodes(market,listed,series,products,environments){
+ const known=new Set(products.filter(p=>p.release_date).map(p=>String(p.series_code||"").toUpperCase()));
+ const recent=environments.filter(e=>e.market_code===market).sort((a,b)=>b.effective_from.localeCompare(a.effective_from))[0];
+ const current=String(recent?.series_code||"").match(/^([A-Z]+)(\d+)/);
+ const historical=new Set(["DP","SM","SV","S","XY","CP","EP","SP","SC","AC","AS","WCS","MP"]);
+ const codeOK=code=>/^[A-Z]{1,4}[0-9]{1,3}[A-Z]?$/.test(code)&&!known.has(code);
+ const eligible=code=>{if(!codeOK(code))return false;const m=code.match(/^([A-Z]+)(\d+)/);if(!m)return false;if(current&&m[1]===current[1])return Number(m[2])>=Number(current[2]);return !historical.has(m[1]);};
+ const catalog=series.filter(x=>eligible(x.set_code)&&(market==="JP"||!x.product_name||!!envPackLabel(market,x.product_name))).sort((a,b)=>Number(b.n)-Number(a.n)).map(x=>x.set_code);
+ return [...new Set([...listed.filter(eligible),...catalog])];
+}
+async function envOfficialHtml(url:string){
+ const res=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(6500),headers:{Accept:"text/html"}});
+ if(!res.ok){await res.body?.cancel();throw Error("官方 HTTP "+res.status);}
+ const html=await res.text();if(html.length>4000000)throw Error("官方頁面過大");return html;
+}
+async function syncOfficialEnvironment(market:string){
+ const [series,products,environments]=await Promise.all([db("research_series?select=set_code,product_name,n&market=eq."+market+"&limit=1000"),db("catalog_product?select=series_code,release_date&source_system=eq.official&market_code=eq."+market+"&limit=1000"),db("research_environment?select=market_code,series_code,effective_from&market_code=eq."+market+"&limit=1000")]);
+ const warnings:string[]=[];let listed:string[]=[];
+ try{const html=await envOfficialHtml(market==="JP"?"https://www.pokemon-card.com/products/index.html?productType=expansion":"https://asia.pokemon-card.com/tw/products/");listed=envListCodes(market,html);if(!listed.length)warnings.push("商品頁未取得可辨識的系列連結，改用已收錄卡牌系列檢查。");}catch(e){warnings.push("商品清單讀取失敗："+(e instanceof Error?e.message:"未知錯誤")+"；改用已收錄卡牌系列檢查。");}
+ const candidates=envCandidateCodes(market,listed,series,products,environments);
+ if(candidates.length>8)warnings.push("尚有 "+(candidates.length-8)+" 個系列未檢查，請由環境管理再同步。");
+ const rows:any[]=[];let next=0;const queue=candidates.slice(0,8);
+ async function worker(){while(next<queue.length){const code=queue[next++];try{const expected=market==="TW"?series.find(x=>x.set_code===code)?.product_name||"":"",html=await envOfficialHtml(envProductUrl(market,code)),row=envParseProduct(market,code,html,expected);if(row)rows.push(row);else warnings.push(code+"：未能確認擴充包名稱或唯一完整發售日，未自動建立。");}catch(e){warnings.push(code+"："+(e instanceof Error?e.message:"讀取失敗")+"，未自動建立。");}}}
+ await Promise.all(Array.from({length:Math.min(4,queue.length)},()=>worker()));
+ const saved=await db("rpc/research_sync_environments_v1110",{p_market:market,p_products:rows});
+ const added=new Set((saved.environments_added||[]).flatMap(x=>String(x.series_code||"").split("+")));
+ for(const row of rows)if(!added.has(row.code))warnings.push(row.code+"：已存在、較舊或與既有環境日期衝突，保留原設定。");
+ return {...saved,checked:queue.length,warnings};
+}
+
 Deno.serve(async(req)=>{
  const origin=req.headers.get("origin");if(origin&&origin!==ORIGIN)return reply({error:"Forbidden"},403);
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
@@ -48,6 +103,7 @@ Deno.serve(async(req)=>{
    if(!["JP","TW"].includes(p.market)||!idOK(p.card_id))return reply({error:"Invalid card"},400);
    return reply(await db("rpc/research_usage",{p_market:p.market,p_card_id:p.card_id}));
   }
+  if(p.action==="environment_sync"){if(!["JP","TW"].includes(p.market))return reply({error:"市場錯誤"},400);return reply(await syncOfficialEnvironment(p.market));}
   if(p.action==="environments")return reply({rows:await db("research_environment?select=*&order=effective_from.desc,market_code.asc&limit=1000")});
   if(p.action==="environment_save"){
    const market=p.market,date=str(p.date,10),label=str(p.label,200),series=str(p.series??"",40);
