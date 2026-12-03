@@ -117,6 +117,27 @@ function detailText(fragment){
  }).split(/\n+/).map(x=>detailDecode(x).replace(/\s+/g," ").trim()).filter(Boolean);
  return {lines,unknown};
 }
+
+// Taiwan expansionSymbol is print metadata, not a gameplay icon.
+// Only cut at the official mark image when the remaining content is print-only.
+function twEffectPrintBoundary(fragment){
+ const tags=[...fragment.matchAll(/<img\b[^>]*>/gi)];
+ for(const m of tags){
+  const a=detailAttrs(m[0]),src=a.src||a["data-src"]||"";
+  if(!/^(?:https:\/\/asia\.pokemon-card\.com)?(?:\/tw)?\/card-img\/mark\/[A-Za-z0-9_-]+\.(?:png|gif|svg)(?:\?[^#]*)?$/i.test(src))continue;
+  const tail=detailText(fragment.slice(m.index+m[0].length)),parts=tail.lines.join(" ").replace(/\s+/g," ").trim();
+  // Require a collector number or official basic-energy abbreviation. Extra effect text,
+  // unknown icons, or another rule after the marker must not be silently discarded.
+  const meta=parts.match(/^(?:([A-Z])\s+)?(?:\d{1,4}\s*\/\s*\d{1,4}|GRA|FIR|WAT|LIG|PSY|FIG|DAR|MET|FAI)(?:\s+(C|U|R|RR|RRR|AR|SAR|SR|UR|HR|MA|MUR|S|SSR|PR|PROMO))?(?:\s*此卡牌的Q&A)?$/);
+  if(!tail.unknown&&meta)return {fragment:fragment.slice(0,m.index),regulation:meta[1]||"",rarity:meta[2]||""};
+ }
+ return null;
+}
+function twBasicEnergyType(name){
+ const m=String(name).match(/^基本\s*[【〖［〔（(]?\s*([草火水雷超鬥惡鋼妖])\s*[】〗］〕）)]?\s*能量$/);
+ return m?({草:"grass",火:"fire",水:"water",雷:"lightning",超:"psychic",鬥:"fighting",惡:"darkness",鋼:"metal",妖:"fairy"})[m[1]]:"";
+}
+
 function detailsExtract(region,html,name,hp){
  const cleanHtml=html.replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,"");
  const heading=[...cleanHtml.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)];
@@ -139,6 +160,8 @@ function detailsExtract(region,html,name,hp){
   }else if(end){fragment=cleanHtml.slice(start,end.index);bounded=hp==null;}
  }
  if(!fragment&&first){const end=heading.find(m=>m.index>first.index&&/^(進化|No\.\d+|繪師|イラストレーター|收錄商品|収録商品)$/.test(txt(m)));fragment=cleanHtml.slice(first.index,end?.index??Math.min(cleanHtml.length,first.index+18000));}
+ const print=region==="tw"&&hp==null&&first?twEffectPrintBoundary(fragment):null;
+ if(print){fragment=print.fragment;bounded=true;}
  const parsed=detailText(fragment),lines=parsed.lines.slice(0,140),joined=lines.join("\n");
  const mark=region==="jp"?[...cleanHtml.matchAll(/<img\b[^>]*>/gi)].map(m=>detailAttrs(m[0])).find(a=>(a.class||"").split(/\s+/).includes("img-regulation"))?.alt||"":(()=>{const match=cleanHtml.match(/<([a-z][\w-]*)\b[^>]*class=["'][^"']*\b(?:regulationMark|regulationSymbol|regulationCode)\b[^"']*["'][^>]*>([\s\S]*?)<\/\1>/i);return match?detailDecode(match[2].replace(/<[^>]*>/g,"")).trim():"";})();
  const rarity=(()=>{const m=cleanHtml.match(/<([a-z][\w-]*)\b[^>]*class=["'][^"']*\b(?:rarity|raritySymbol|rarityMark)\b[^"']*["'][^>]*>([\s\S]*?)<\/\1>/i);if(m){const x=detailDecode(m[2].replace(/<[^>]*>/g,"")).trim();if(/^[A-Z]{1,4}$/.test(x))return x;}const img=[...cleanHtml.matchAll(/<img\b[^>]*>/gi)].map(m=>detailAttrs(m[0])).find(a=>/rarity/i.test(a.src||"")&&/^[A-Z]{1,4}$/.test(a.alt||""));return img?.alt||"";})();
@@ -149,9 +172,14 @@ function detailsExtract(region,html,name,hp){
  const basic=/^(基本.+エネルギー|基本[【】\s]*[草火水雷超鬥惡鋼妖][【】\s]*能量)$/.test(name);
  // Require a full gameplay boundary and the essential Pokemon stat table, with recognizable glyphs.
  // TW images embedded in decorative headings can make a card displayable but not safe for equivalence.
+ const twBasic=region==="tw"&&hp==null&&/^(基本能量|基本能量卡)$/.test(kind)?twBasicEnergyType(name):"";
+ if(twBasic)return {schema:1,kind:"基本能量卡",stage:"",regulation:/^[A-Z]$/.test(mark)?mark:print?.regulation||"",rarity:rarity||print?.rarity||"",lines:["基本能量卡","[energy:"+twBasic+"]"],weakness:null,resistance:null,retreat:null,complete:true};
+ const twNonPokemon=region==="tw"&&hp==null;
+ const twEffectKind=/^(物品卡|支援者卡|競技場卡|寶可夢道具|寶可夢道具卡|特殊能量|特殊能量卡)$/.test(kind);
+ const twEffectText=lines.slice(1).some(x=>/[\p{Script=Han}]/u.test(x)&&!/^\[[^\]]+\]$/.test(x));
  const complete=!!(bounded&&!parsed.unknown&&lines.length<140&&joined.length<=16000&&(
-  isPokemon?stage&&cells.length===3&&/HP|タイプ|屬性/.test(joined)&&/ワザ|招式|特性/.test(joined)&&energyCount>=2&&cells.slice(0,2).every(x=>x==="--"||x==="—"||/\[energy:/.test(x))&&(cells[2]===""||cells[2]==="--"||/\[energy:/.test(cells[2])):basic||first&&joined.length>=20&&/グッズ|サポート|スタジアム|どうぐ|エネルギー|物品卡|支援者卡|競技場卡|道具|能量/.test(kind)));
- return {schema:1,kind,stage,regulation:/^[A-Z]$/.test(mark)?mark:"",rarity,lines,weakness:cells[0]??null,resistance:cells[1]??null,retreat:cells[2]??null,complete};
+  isPokemon?stage&&cells.length===3&&/HP|タイプ|屬性/.test(joined)&&/ワザ|招式|特性/.test(joined)&&energyCount>=2&&cells.slice(0,2).every(x=>x==="--"||x==="—"||/\[energy:/.test(x))&&(cells[2]===""||cells[2]==="--"||/\[energy:/.test(cells[2])):twNonPokemon?!!print&&twEffectKind&&twEffectText:basic||first&&joined.length>=20&&/グッズ|サポート|スタジアム|どうぐ|エネルギー|物品卡|支援者卡|競技場卡|道具|能量/.test(kind)));
+ return {schema:1,kind,stage,regulation:/^[A-Z]$/.test(mark)?mark:print?.regulation||"",rarity:rarity||print?.rarity||"",lines,weakness:cells[0]??null,resistance:cells[1]??null,retreat:cells[2]??null,complete};
 }
 async function detailPayload(region,id,html,name,hp){
  const gameplay=detailsExtract(region,html,name,hp);
