@@ -4,7 +4,7 @@ let researchEnvProducts=[],researchCardsDirty=false;let researchSeriesRows=[],re
 const researchPageSize=48,catLabels={pke:"寶可夢",gds:"物品",tool:"寶可夢道具",sup:"支援者",sta:"競技場",ene:"能量",unknown:"尚未分類"};
 async function researchCall(action,payload={}){
  await refreshCredential();if(role!=="admin"||!credential?.Authorization)throw Error("需要管理者登入");
- const r=await fetch(BASE+"/functions/v1/jp-research",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json",...credential},body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(action==="editor_issue_official"?100000:action==="editor_standard_mapping"?60000:45000)});
+ const r=await fetch(BASE+"/functions/v1/jp-research",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json",...credential},body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(action==="editor_issue_official"?100000:["editor_standard_mapping","editor_import_official"].includes(action)?60000:45000)});
  const v=await r.json();if(!r.ok)throw Error(v.error||"研究資料 HTTP "+r.status);return v;
 }
 const marketName=x=>x==="JP"?"日本":"台灣";

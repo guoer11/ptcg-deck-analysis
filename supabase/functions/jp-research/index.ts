@@ -123,6 +123,40 @@ function officialDeckCounts(html:string){
 }
 function sameOfficialDeck(expected:Map<string,number>,actual:Map<string,number>){return expected.size===actual.size&&[...expected].every(([id,n])=>actual.get(id)===n);}
 
+
+const importCategories={pke:"pke",gds:"gds",tool:"tool",tech:"tool",sup:"sup",sta:"sta",ene:"ene",ajs:"unknown"};
+function importCategory(kind){return ({pokemon:"pke","グッズ":"gds","物品卡":"gds","サポート":"sup","支援者卡":"sup","スタジアム":"sta","競技場卡":"sta","ポケモンのどうぐ":"tool","寶可夢道具":"tool","寶可夢道具卡":"tool","基本エネルギー":"ene","特殊エネルギー":"ene","基本能量":"ene","基本能量卡":"ene","特殊能量":"ene","特殊能量卡":"ene"})[kind]||"unknown";}
+function importedJpCounts(html){
+ const form=html.match(/<form\b[^>]*\bid=["']inputArea["'][^>]*>([\s\S]*?)<\/form>/i)?.[1];
+ if(!form)throw Error("日本官網未提供有效牌表，請確認代碼");
+ const out=new Map(),seen=new Set();
+ for(const m of form.matchAll(/<input\b[^>]*>/gi)){
+  const field=m[0].match(/\bname=["']deck_([a-z]+)["']/i)?.[1];if(!field)continue;
+  const value=m[0].match(/\bvalue=["']([^"']*)["']/i)?.[1];if(value===undefined||seen.has(field))throw Error("日本官方牌表欄位異常");seen.add(field);
+  if(!value)continue;if(!Object.hasOwn(importCategories,field))throw Error("日本官方新增未知卡牌類別");
+  for(const item of value.split("-")){const parts=item.match(/^(\d{1,10})_(\d{1,2})_\d+$/);if(!parts)throw Error("日本官方牌表格式異常");const id=parts[1],n=Number(parts[2]),old=out.get(id);if(n<1||n>60||old&&old.category!==importCategories[field])throw Error("日本官方牌表張數或類別異常");out.set(id,{count:(old?.count||0)+n,category:importCategories[field]});}
+ }
+ if(!["pke","gds","sup","sta","ene"].every(k=>seen.has(k)))throw Error("日本官方牌表欄位缺漏");
+ if([...out.values()].reduce((n,c)=>n+c.count,0)!==60)throw Error("日本官網未提供完整60張牌組");
+ return out;
+}
+async function officialImportDeck(market,code){
+ let source;
+ if(market==="JP"){
+  const res=await fetch("https://www.pokemon-card.com/deck/confirm.html/deckID/"+code+"/",{redirect:"error",headers:{Accept:"text/html"},signal:AbortSignal.timeout(15000)});
+  if(!res.ok){await res.body?.cancel();throw Error("日本官網 HTTP "+res.status+"；請確認代碼或稍後再試");}const html=await res.text();if(html.length>3000000)throw Error("日本官網回應異常");source=importedJpCounts(html);
+ }else{
+  const page=await officialPage("?deckCode="+encodeURIComponent(code));const counts=officialDeckCounts(page.html);
+  if([...counts.values()].reduce((n,c)=>n+c,0)!==60)throw Error("台灣官網未提供完整60張牌組，請確認代碼");
+  source=new Map([...counts].map(([id,count])=>[id,{count,category:"unknown"}]));
+ }
+ const ids=[...source.keys()];if(!ids.length||ids.length>60)throw Error("官方牌表卡牌數量異常");
+ const tbl=market==="JP"?"jp_card_catalog":"tw_card_catalog",rows=await db(tbl+"?card_id=in.("+ids.join(",")+")&select=card_id,name,image_url,set_code,collector_number,gameplay");
+ const byId=new Map(rows.map(x=>[String(x.card_id),x])),missing=ids.filter(id=>!byId.has(id));
+ if(missing.length)return {missing};
+ return {market,code,total:60,cards:ids.map(id=>{const c=byId.get(id),src=source.get(id),kind=importCategory(c.gameplay?.kind||"");return {market,card_id:id,name:c.name,category:kind!=="unknown"?kind:src.category,image_url:c.image_url,set_code:c.set_code,collector_number:c.collector_number,count:src.count,ace:/ACE\s*SPEC/i.test([c.name,...(c.gameplay?.lines||[])].join(" "))};})};
+}
+
 Deno.serve(async(req)=>{
  const origin=req.headers.get("origin");if(origin&&origin!==ORIGIN)return reply({error:"Forbidden"},403);
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
@@ -209,6 +243,7 @@ Deno.serve(async(req)=>{
   // Only resolve existing official catalog records. Never substitute Pokemon by name alone.
 
   if(p.action==="editor_mapping")return reply({error:"舊版轉換已停用，請重新讀取 v2.2.0（標準賽制轉換）。"},409);
+  if(p.action==="editor_import_official"){if(!["JP","TW"].includes(p.market)||!deckOK(p.deck_code))return reply({error:"請確認市場及官方牌組代碼"},400);return reply(await officialImportDeck(p.market,p.deck_code));}
   if(p.action==="editor_standard_mapping"){
    if(!Array.isArray(p.jp)||!Array.isArray(p.tw)||p.jp.length+p.tw.length>120||![...p.jp,...p.tw].every(idOK))return reply({error:"卡牌對照條件錯誤"},400);
    const jp=[...new Set<string>(p.jp)],tw=[...new Set<string>(p.tw)],known=jp.length?await db("jp_card_catalog?select=card_id&card_id=in.("+jp.join(",")+")"):[];

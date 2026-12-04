@@ -265,13 +265,13 @@ Deno.serve(async(req)=>{
    return reply({...result,missing:result.ids.filter(id=>!known.has(id))});
   }
   if(p.action==="editor_source"){
-   const id=p.id;if(!idOK(id))return reply({error:"Invalid card id"},400);
-   const existing=await db("jp_card_catalog?card_id=eq."+id+"&select=card_id");
+   const id=p.id,region=p.market==="TW"?"tw":"jp";if(!idOK(id)||p.market!==undefined&&!["JP","TW"].includes(p.market))return reply({error:"Invalid card id or market"},400);
+   const tbl=table(region),existing=await db(tbl+"?card_id=eq."+id+"&select=card_id");
    if(existing.length)return reply({cached:true});
-   const source=JP+"/card-search/details.php/card/"+id,html=await official(source),card=parseCard("jp",id,html,source),details=await detailPayload("jp",id,html,card.name,card.hp);
-   if(!details.effect_key)throw Error("日本卡牌 "+id+" 效果尚未完整辨識");
-   await db("jp_card_catalog",{...card,...details},"resolution=ignore-duplicates,return=minimal");
-   return reply({cached:false,name:card.name});
+   const source=region==="jp"?JP+"/card-search/details.php/card/"+id:TW+"/tw/card-search/detail/"+id+"/",html=await official(source),card=parseCard(region,id,html,source),details=await detailPayload(region,id,html,card.name,card.hp);
+   if(!details.effect_key&&p.allow_partial!==true)throw Error("卡牌 "+id+" 效果尚未完整辨識");
+   await db(tbl,{...card,...details},"resolution=ignore-duplicates,return=minimal");
+   return reply({cached:false,name:card.name,complete:!!details.effect_key});
   }
   if(p.action==="card"){
    const {region,scope}=regionScope(p),id=p.id;
