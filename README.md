@@ -95,3 +95,6 @@ Recognize the three exact official legacy evolution glyph paths, preserving thei
 
 ### v2.1.4 follow-up: Taiwan deck and promo expansion marks
 Accept literal or percent-encoded spaces in the official mark filename and the exact PROMO.MARK filename; accept promotional collector numbers such as 016/M-P and 092/SV-P. Continue to require a print-only suffix and recognized official mark path; unknown gameplay icons and trailing effect text remain unverified. Test fixtures reconstructed from actual partial records; not a live full backfill. No schema, authorization, or existing completed record changes.
+
+### v2.1.4 follow-up: legacy Taiwan print marks and metadata
+Validate the decoded filename in the official expansion-mark directory, accepting Unicode names and @4x variants; continue requiring a print-only suffix. Support unnumbered promotional series marks and comma-separated collector numbers. Recognize official basic-energy name variants 基礎 and 炎 as basic-energy types. Unknown effect images, foreign paths, encoded traversal, and additional trailing effect text stay unverified. Fixtures reconstructed from current incomplete database records and representative official mark URLs, not a live full backfill. No database schema or completed-record writes.

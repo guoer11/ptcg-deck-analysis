@@ -127,18 +127,23 @@ function twEffectPrintBoundary(fragment){
  const tags=[...fragment.matchAll(/<img\b[^>]*>/gi)];
  for(const m of tags){
   const a=detailAttrs(m[0]),src=a.src||a["data-src"]||"";
-  if(!/^(?:https:\/\/asia\.pokemon-card\.com)?(?:\/tw)?\/card-img\/mark\/(?:(?:[A-Za-z0-9_-]|%20| )+|PROMO\.MARK)\.(?:png|gif|svg)(?:\?[^#]*)?$/i.test(src))continue;
+  // Match the official print-mark directory and validate the decoded filename,
+  // not a fixed list of artwork filenames (legacy @4x, Japanese names, spaces).
+  const path=src.match(/^(?:https:\/\/asia\.pokemon-card\.com)?(?:\/tw)?\/card-img\/mark\/([^/?#]+)(?:\?[^#]*)?$/i);
+  if(!path)continue;
+  let filename="";try{filename=decodeURIComponent(path[1]).normalize("NFC");}catch{continue;}
+  if(!/^[\p{L}\p{M}\p{N}_ .@-]+\.(?:png|gif|svg)$/iu.test(filename)||filename.includes(".."))continue;
   const tail=detailText(fragment.slice(m.index+m[0].length)),parts=tail.lines.join(" ").replace(/\s+/g," ").trim();
   // Require a collector number or official basic-energy abbreviation. Extra effect text,
   // unknown icons, or another rule after the marker must not be silently discarded.
-  const meta=parts.match(/^(?:([A-Z])\s+)?(?:\d{1,4}\s*\/\s*(?:\d{1,4}|[A-Z0-9]{1,8}-P)|GRA|FIR|WAT|LIG|PSY|FIG|DAR|MET|FAI)(?:\s+(C|U|R|RR|RRR|AR|SAR|SR|UR|HR|MA|MUR|S|SSR|PR|PROMO))?(?:\s*此卡牌的Q&A)?$/);
+  const meta=parts.match(/^(?:([A-Z])\s+)?(?:\d{1,4}\s*\/\s*(?:\d{1,4}|[A-Z0-9]{1,8}-P)(?:\s*[,，]\s*\d{1,4}\s*\/\s*(?:\d{1,4}|[A-Z0-9]{1,8}-P))*|[A-Z0-9]{1,8}-P|GRA|FIR|WAT|LIG|PSY|FIG|DAR|MET|FAI)(?:\s+(C|U|R|RR|RRR|AR|SAR|SR|UR|HR|MA|MUR|S|SSR|PR|PROMO))?(?:\s*此卡牌的Q&A)?$/);
   if(!tail.unknown&&meta)return {fragment:fragment.slice(0,m.index),regulation:meta[1]||"",rarity:meta[2]||""};
  }
  return null;
 }
 function twBasicEnergyType(name){
- const m=String(name).match(/^基本\s*[【〖［〔（(]?\s*([草火水雷超鬥惡鋼妖])\s*[】〗］〕）)]?\s*能量$/);
- return m?({草:"grass",火:"fire",水:"water",雷:"lightning",超:"psychic",鬥:"fighting",惡:"darkness",鋼:"metal",妖:"fairy"})[m[1]]:"";
+ const m=String(name).match(/^(?:基本|基礎)\s*[【〖［〔（(]?\s*([草火炎水雷超鬥惡鋼妖])\s*[】〗］〕）)]?\s*能量$/);
+ return m?({草:"grass",火:"fire",炎:"fire",水:"water",雷:"lightning",超:"psychic",鬥:"fighting",惡:"darkness",鋼:"metal",妖:"fairy"})[m[1]]:"";
 }
 
 function detailsExtract(region,html,name,hp){
