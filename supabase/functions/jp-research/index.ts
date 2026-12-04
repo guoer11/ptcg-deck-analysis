@@ -72,6 +72,57 @@ async function syncOfficialEnvironment(market:string){
  return {...saved,checked:queue.length,warnings};
 }
 
+
+const TW_DECK="https://asia.pokemon-card.com/tw/deck-build/";
+function officialUnescape(s:string){return s.replace(/&quot;|&#34;|&#39;|&apos;|&lt;|&gt;|&amp;|&#x[0-9a-f]+;|&#\d+;/gi,m=>{const a:Record<string,string>={"&quot;":'"',"&#34;":'"',"&#39;":"'","&apos;":"'","&lt;":"<","&gt;":">","&amp;":"&"};if(a[m.toLowerCase()]!==undefined)return a[m.toLowerCase()];const n=m.startsWith("&#x")?parseInt(m.slice(3,-1),16):parseInt(m.slice(2,-1),10);return Number.isInteger(n)&&n>=0&&n<=0x10ffff?String.fromCodePoint(n):m;});}
+function officialJsName(s:string){return officialUnescape(s.replace(/\\(?:u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|['"\\])/g,m=>m[1]==="u"?String.fromCharCode(parseInt(m.slice(2),16)):m[1]==="x"?String.fromCharCode(parseInt(m.slice(2),16)):m.slice(1)));}
+function officialStandardList(html:string){
+ if(!/<input\b[^>]*\bid=["']regulation1["'][^>]*\bchecked(?:\s|=|>)/i.test(html)||!/\bvar\s+cardList\s*=\s*\[\s*\]/.test(html))throw Error("官網未提供可確認的標準賽制清單");
+ const rows=new Map<string,string>();
+ const re=/cardList\.push\(\{\s*imgFileSrc:\s*'((?:\\.|[^'\\])*)',\s*cardId:\s*'(\d{1,10})',\s*cardName:\s*'((?:\\.|[^'\\])*)',\s*legendaryFlg:\s*'[^']*'/g;
+ for(const m of html.matchAll(re)){const name=officialJsName(m[3]);if(!name||name.length>200||rows.has(m[2]))throw Error("官方卡牌清單有重複或異常");rows.set(m[2],name);}
+ if(rows.size<100||rows.size>30000||rows.size!==[...html.matchAll(/cardList\.push\(/g)].length)throw Error("官方標準清單格式或筆數異常");
+ return rows;
+}
+function officialCookie(r:Response,previous=""){const cookies=new Map<string,string>();for(const part of previous.split("; ")){const i=part.indexOf("=");if(i>0)cookies.set(part.slice(0,i),part.slice(i+1));}const list=typeof r.headers.getSetCookie==="function"?r.headers.getSetCookie():[r.headers.get("set-cookie")||""];for(const raw of list){const m=raw.match(/^([A-Za-z0-9_-]+)=([^;\r\n]*)/);if(m){if(m[2])cookies.set(m[1],m[2]);else cookies.delete(m[1]);}}return [...cookies].map(([k,v])=>k+"="+v).join("; ");}
+async function officialPage(path="",cookie=""){
+ const response=await fetch(TW_DECK+path,{redirect:"manual",headers:{Accept:"text/html",...(cookie?{Cookie:cookie}:{})},signal:AbortSignal.timeout(12000)});
+ if(response.status!==200){await response.body?.cancel();throw Error("台灣官網 HTTP "+response.status+"，請稍後再試");}
+ const html=await response.text();if(html.length>6000000)throw Error("官方組牌回應異常");return {html,cookie:officialCookie(response,cookie)};
+}
+async function standardSession(){
+ const page=await officialPage();const names=officialStandardList(page.html),checked_at=new Date().toISOString();
+ // Atomic replacement of a complete list from the official deck builder itself, not card-search timestamps.
+ await db("tw_standard_snapshot",{singleton:true,scan_id:crypto.randomUUID(),ids:[...names.keys()],checked_at,page_count:1},"resolution=merge-duplicates,return=minimal");
+ return {...page,names,checked_at};
+}
+async function officialPost(path:string,body:URLSearchParams,cookie:string,ajax:boolean){
+ const r=await fetch(TW_DECK+path,{method:"POST",redirect:"manual",headers:{"Content-Type":"application/x-www-form-urlencoded; charset=UTF-8",Origin:"https://asia.pokemon-card.com",Referer:TW_DECK,...(cookie?{Cookie:cookie}:{}),...(ajax?{"X-Requested-With":"XMLHttpRequest",Accept:"application/json"}:{Accept:"text/html"})},body:body.toString(),signal:AbortSignal.timeout(12000)});
+ const data=await r.text();if(data.length>6000000)throw Error("官方回應異常");
+ return {status:r.status,data,location:r.headers.get("location")||"",cookie:officialCookie(r,cookie)};
+}
+function officialCheckPayload(deck:any[]){const p=new URLSearchParams();deck.forEach((c,i)=>{for(const key of ["cardId","cardName","count"])p.set("deckData["+i+"]["+key+"]",String(c[key]));});return p;}
+function officialCheckResult(r:any,standard:boolean){
+ if(r.status!==200)throw Error("官網賽制檢查 HTTP "+r.status);
+ let success;try{success=JSON.parse(r.data).success;}catch{throw Error("官網賽制檢查回應異常");}
+ if(!success||!Array.isArray(success.errors))throw Error("官網賽制檢查格式異常");
+ const errors=success.errors.filter(x=>typeof x==="string").slice(0,10).map(x=>x.slice(0,250));
+ if(success.errors.length)throw Error("官網檢查未通過："+(errors.join("；")||"請檢查牌組"));
+ if(standard&&success.regulationCheck?.["標準"]!==true)throw Error("官網標準賽制檢查未通過"+(Array.isArray(success.regulationMsg)?"："+success.regulationMsg.filter(x=>typeof x==="string").slice(0,6).join("；"):""));
+}
+function officialCode(location:string,html:string){
+ const a=location.match(/^(?:https:\/\/asia\.pokemon-card\.com)?\/tw\/deck-build\/code\/\?deckCode=([A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2})$/)?.[1];
+ const b=html.match(/\/tw\/deck-build\/recipe\/([A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2})\//)?.[1];
+ if(a&&b&&a!==b)throw Error("官方回傳代碼不一致");return a||b||"";
+}
+function officialDeckCounts(html:string){
+ const value=html.match(/<input\b[^>]*\bid=["']formDeckList["'][^>]*\bvalue="([^"]*)"/i)?.[1];
+ if(!value)throw Error("未能從官網重新確認牌組");
+ const rows=JSON.parse(officialUnescape(value));if(!Array.isArray(rows))throw Error("官方牌組格式異常");
+ const out=new Map<string,number>();for(const c of rows){const id=String(c.cardId),n=Number(c.count);if(!idOK(id)||!Number.isInteger(n)||n<1||n>60)throw Error("官網牌組卡牌異常");out.set(id,(out.get(id)||0)+n);}return out;
+}
+function sameOfficialDeck(expected:Map<string,number>,actual:Map<string,number>){return expected.size===actual.size&&[...expected].every(([id,n])=>actual.get(id)===n);}
+
 Deno.serve(async(req)=>{
  const origin=req.headers.get("origin");if(origin&&origin!==ORIGIN)return reply({error:"Forbidden"},403);
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
@@ -156,19 +207,37 @@ Deno.serve(async(req)=>{
    return reply({ready:true,rows:equivalents});
   }
   // Only resolve existing official catalog records. Never substitute Pokemon by name alone.
-  if(p.action==="editor_mapping"){
-   if(!Array.isArray(p.ids)||p.ids.length>120||!p.ids.every(idOK)||!Array.isArray(p.names)||p.names.length>120||!p.names.every((x:unknown)=>typeof x==="string"&&x.length>0&&x.length<=200))return reply({error:"卡牌對照條件錯誤"},400);
-   const ids=[...new Set<string>(p.ids)],names=[...new Set<string>(p.names)],exact:any[]=[],hints:any[]=[];
-   for(let i=0;i<ids.length;i+=40){exact.push(...await db("card_name_mapping?select=jp_card_id,jp_name,tw_card_id,zh_name,tw_image_url,set_code,collector_number&jp_card_id=in.("+ids.slice(i,i+40).join(",")+")"));}
-   for(let i=0;i<names.length;i+=30){const filter=encodeURIComponent("in.("+names.slice(i,i+30).map(x=>'"'+x.replaceAll("\\","\\\\").replaceAll('"','\\"')+'"').join(",")+")");hints.push(...await db("card_name_by_name?select=jp_name,zh_name&jp_name="+filter));}
-   const energyNames=["草","火","水","雷","超","鬥","惡","鋼","妖"].map(x=>"基本【"+x+"】能量");
-   const energyFilter=encodeURIComponent("in.("+energyNames.map(x=>'"'+x+'"').join(",")+")");
-   const energy=await db("tw_card_catalog?select=card_id,name,image_url,set_code,collector_number&name="+energyFilter+"&order=updated_at.desc,card_id.desc&limit=500");
+
+  if(p.action==="editor_mapping")return reply({error:"舊版轉換已停用，請重新讀取 v2.2.0（標準賽制轉換）。"},409);
+  if(p.action==="editor_standard_mapping"){
+   if(!Array.isArray(p.jp)||!Array.isArray(p.tw)||p.jp.length+p.tw.length>120||![...p.jp,...p.tw].every(idOK))return reply({error:"卡牌對照條件錯誤"},400);
+   const jp=[...new Set<string>(p.jp)],tw=[...new Set<string>(p.tw)],known=jp.length?await db("jp_card_catalog?select=card_id&card_id=in.("+jp.join(",")+")"):[];
+   const present=new Set(known.map(x=>x.card_id)),missing=jp.filter(x=>!present.has(x));
+   if(missing.length)return reply({missing});
+   const session=await standardSession();
    const pref=["normal","original","newest","rare"].includes(p.preference)?p.preference:"normal";
-   let smart:any[]=[],smart_warning="";
-   // The optional effect lookup must never discard confirmed print and basic-energy mappings.
-   if(ids.length)try{smart=await db("rpc/research_effect_candidates_v210",{p_ids:ids,p_pref:pref});}catch(e){console.warn("editor effect lookup failed",e instanceof Error?e.message:"unknown");smart_warning="同效果版本查詢暫時失敗，已保留原版本及基本能量對照，可稍後重試。";}
-   return reply({exact,hints,energy,smart,smart_warning});
+   const rows=await db("rpc/research_standard_candidates_v220",{p_jp:jp,p_tw:tw,p_pref:pref});
+   return reply({rows:rows.filter(x=>session.names.has(String(x.tw_card_id))),checked_at:session.checked_at,standard_count:session.names.size});
+  }
+  if(p.action==="editor_issue_official"){
+   if(!Array.isArray(p.cards)||p.cards.length<1||p.cards.length>60)return reply({error:"正式牌組必須為 60 張台灣卡牌"},400);
+   const expected=new Map<string,number>();
+   for(const c of p.cards){if(!c||!idOK(c.card_id)||!Number.isInteger(c.count)||c.count<1||c.count>60)return reply({error:"卡牌 ID 或張數錯誤"},400);expected.set(c.card_id,(expected.get(c.card_id)||0)+c.count);}
+   if([...expected.values()].reduce((n,c)=>n+c,0)!==60)return reply({error:"正式牌組必須為60張"},400);
+   const session=await standardSession(),missing=[...expected.keys()].filter(id=>!session.names.has(id));
+   if(missing.length)return reply({error:"有 "+missing.length+" 種卡牌不在台灣官方現行標準清單，請重新轉換。",missing},422);
+   const deck=[...expected].map(([cardId,count])=>({cardId,cardName:session.names.get(cardId),count:String(count)}));
+   const token=officialUnescape(session.html.match(/<input\b[^>]*\bname=["']token["'][^>]*\bvalue=["']([^"']+)["']/i)?.[1]||"");
+   if(!token||token.length>500)throw Error("官網發行表單驗證資訊缺漏");
+   const check=await officialPost("check/",officialCheckPayload(deck),session.cookie,true);officialCheckResult(check,true);
+   const before=await officialPost("beforecheck/",officialCheckPayload(deck),check.cookie,true);officialCheckResult(before,false);
+   // This is a user-requested public anonymous deck registration. Do not automatically retry it.
+   const register=await officialPost("register/",new URLSearchParams({token,deckData:JSON.stringify(deck)}),before.cookie,false);
+   if(![200,302,303].includes(register.status))throw Error("官網發行編碼 HTTP "+register.status);
+   const code=officialCode(register.location,register.data);if(!code)throw Error("官網未回傳可確認的牌組編碼，請先至官網確認，勿重複送出");
+   const page=await officialPage("?deckCode="+encodeURIComponent(code),register.cookie);
+   if(!sameOfficialDeck(expected,officialDeckCounts(page.html)))throw Error("官方已發行編碼 "+code+"，但回讀張數或卡牌不一致，請勿直接使用");
+   return reply({code,url:TW_DECK+"recipe/"+code+"/",total:60,standard:true,verified:true});
   }
   if(p.action==="deck_detail"){
    if(!deckOK(p.deck_code))return reply({error:"牌組代碼格式錯誤"},400);

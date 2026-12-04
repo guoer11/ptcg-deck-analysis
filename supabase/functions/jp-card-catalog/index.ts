@@ -264,6 +264,15 @@ Deno.serve(async(req)=>{
    if(scope==="standard"&&present.length)await patchCatalog(region,"card_id=in.("+present.map((x:any)=>x.card_id).join(",")+")",{standard_seen_at:new Date().toISOString()});
    return reply({...result,missing:result.ids.filter(id=>!known.has(id))});
   }
+  if(p.action==="editor_source"){
+   const id=p.id;if(!idOK(id))return reply({error:"Invalid card id"},400);
+   const existing=await db("jp_card_catalog?card_id=eq."+id+"&select=card_id");
+   if(existing.length)return reply({cached:true});
+   const source=JP+"/card-search/details.php/card/"+id,html=await official(source),card=parseCard("jp",id,html,source),details=await detailPayload("jp",id,html,card.name,card.hp);
+   if(!details.effect_key)throw Error("日本卡牌 "+id+" 效果尚未完整辨識");
+   await db("jp_card_catalog",{...card,...details},"resolution=ignore-duplicates,return=minimal");
+   return reply({cached:false,name:card.name});
+  }
   if(p.action==="card"){
    const {region,scope}=regionScope(p),id=p.id;
    if(!idOK(id))return reply({error:"Invalid card id"},400);
