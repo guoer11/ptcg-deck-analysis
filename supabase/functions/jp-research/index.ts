@@ -157,6 +157,22 @@ async function officialImportDeck(market,code){
  return {market,code,total:60,cards:ids.map(id=>{const c=byId.get(id),src=source.get(id),kind=importCategory(c.gameplay?.kind||"");return {market,card_id:id,name:c.name,category:kind!=="unknown"?kind:src.category,image_url:c.image_url,set_code:c.set_code,collector_number:c.collector_number,count:src.count,ace:/ACE\s*SPEC/i.test([c.name,...(c.gameplay?.lines||[])].join(" "))};})};
 }
 
+
+// Resolve print categories by market and official card ID, never by HP or the replaced card.
+async function officialCategoryRows(market,ids){
+ const unique=[...new Set(ids.map(String).filter(idOK))],out=new Map();
+ for(let i=0;i<unique.length;i+=100){
+  const table=market==="JP"?"jp_card_catalog":"tw_card_catalog";
+  const rows=await db(table+"?select=card_id,gameplay&card_id=in.("+unique.slice(i,i+100).join(",")+")");
+  for(const row of rows){const category=importCategory(row.gameplay?.kind||"");if(category!=="unknown")out.set(String(row.card_id),category);}
+ }
+ return out;
+}
+async function categoryEnrich(rows){
+ const [jp,tw]=await Promise.all(["JP","TW"].map(m=>officialCategoryRows(m,rows.filter(x=>x.market===m).map(x=>x.card_id))));
+ return rows.map(x=>({...x,category:(x.market==="JP"?jp:tw).get(String(x.card_id))||x.category||"unknown"}));
+}
+
 Deno.serve(async(req)=>{
  const origin=req.headers.get("origin");if(origin&&origin!==ORIGIN)return reply({error:"Forbidden"},403);
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
@@ -238,7 +254,7 @@ Deno.serve(async(req)=>{
    const items=await db(table+"?effect_key=eq."+key+"&select="+fields+"&order=card_id.asc&limit=100");
    const equivalents=items.map(x=>({...x,market:p.market,match_method:"same_language"}));
    if(p.market==="JP"){const tw=await db("rpc/research_effect_candidates_v210",{p_ids:[p.card_id],p_pref:"all"});for(const x of tw)equivalents.push({market:"TW",card_id:x.tw_card_id,name:x.zh_name,image_url:x.tw_image_url,set_code:x.set_code,collector_number:x.collector_number,standard_seen_at:x.standard_seen_at,match_method:x.match_method});}
-   return reply({ready:true,rows:equivalents});
+   return reply({ready:true,rows:await categoryEnrich(equivalents)});
   }
   // Only resolve existing official catalog records. Never substitute Pokemon by name alone.
 
@@ -252,7 +268,9 @@ Deno.serve(async(req)=>{
    const session=await standardSession();
    const pref=["normal","original","newest","rare"].includes(p.preference)?p.preference:"normal";
    const rows=await db("rpc/research_standard_candidates_v220",{p_jp:jp,p_tw:tw,p_pref:pref});
-   return reply({rows:rows.filter(x=>session.names.has(String(x.tw_card_id))),checked_at:session.checked_at,standard_count:session.names.size});
+   const eligible=rows.filter(x=>session.names.has(String(x.tw_card_id))),cats=await officialCategoryRows("TW",eligible.map(x=>x.tw_card_id));
+   const [jpCats,twCats]=await Promise.all([officialCategoryRows("JP",jp),officialCategoryRows("TW",tw)]);
+   return reply({rows:eligible.map(x=>({...x,category:cats.get(String(x.tw_card_id))||"unknown"})),categories:[...jpCats].map(([card_id,category])=>({market:"JP",card_id,category})).concat([...twCats].map(([card_id,category])=>({market:"TW",card_id,category}))),checked_at:session.checked_at,standard_count:session.names.size});
   }
   if(p.action==="editor_issue_official"){
    if(!Array.isArray(p.cards)||p.cards.length<1||p.cards.length>60)return reply({error:"正式牌組必須為 60 張台灣卡牌"},400);
@@ -288,7 +306,8 @@ Deno.serve(async(req)=>{
     names.length?db("card_name_overrides?jp_name="+filter+"&select=jp_name,zh_name"):Promise.resolve([])
    ]);
    const values=results.map(x=>x.status==="fulfilled"?x.value:[]);
-   return reply({deck,exact:values[0],officialNames:values[1],manual:values[2],mappingIncomplete:results.some(x=>x.status==="rejected")});
+   const cats=await officialCategoryRows("JP",ids);
+   return reply({deck:{...deck,cards:deck.cards.map(x=>({...x,category:cats.get(String(x.card_id))||x.category}))},exact:values[0],officialNames:values[1],manual:values[2],mappingIncomplete:results.some(x=>x.status==="rejected")});
   }
   if(p.action==="deck_test"){
    if(!deckOK(p.deck_code))return reply({error:"請輸入有效的官方 Deck Code"},400);
