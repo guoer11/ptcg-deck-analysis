@@ -50,8 +50,8 @@ $("envSync").onclick=()=>guarded(async()=>{if(role!=="admin")return;if(!$("catal
 
 $("envSave").onclick=async()=>{if(busy)return;const market=$("envMarket").value,date=$("envDate").value,label=$("envLabel").value.trim(),series=$("envSeries").value.trim();if(!date||!label){$("envStatus").textContent="請填入起始日期與環境名稱";return;}const old=researchEnvs.find(x=>x.market_code===market&&x.effective_from===date);if(old&&!confirm("更新 "+old.label+" 的設定？既有賽事將依新設定重新歸類。"))return;$("envSave").disabled=true;try{await researchCall("environment_save",{market,date,label,series});await loadResearchEnvs(true);$("envStatus").textContent="已儲存；賽事分類已重新計算。";}catch(e){$("envStatus").textContent=e.message;}finally{$("envSave").disabled=false;}};
 async function loadResearchSeries(force=false){if(researchSeriesLoading)return researchSeriesLoading;if(researchSeriesRows.length&&!force)return;const epoch=sessionEpoch;researchSeriesLoading=(async()=>{const v=await researchCall("series");if(epoch!==sessionEpoch)return;researchSeriesRows=v.series;researchProductRows=v.products;renderResearchSeries();})();try{await researchSeriesLoading;}finally{researchSeriesLoading=null;}}
-function renderResearchSeries(){
- const select=$("researchSeries"),old=select.value,market=$("researchMarket").value,group=new Map();select.replaceChildren(researchOption("","全部系列"));
+function renderResearchSeries(select=$("researchSeries"),market=$("researchMarket").value){
+ const old=select.value,group=new Map();select.replaceChildren(researchOption("","全部系列"));
  for(const x of researchSeriesRows.filter(x=>market==="ALL"||x.market===market)){
   if(!x.set_code)continue;const p=group.get(x.set_code)||{code:x.set_code,n:0,name:null,date:null};p.n+=Number(x.n);if(!p.name||x.market==="TW")p.name=x.product_name||p.name;if(x.release_date&&(!p.date||x.release_date>p.date))p.date=x.release_date;group.set(x.set_code,p);
  }
