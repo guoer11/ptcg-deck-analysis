@@ -127,11 +127,11 @@ function twEffectPrintBoundary(fragment){
  const tags=[...fragment.matchAll(/<img\b[^>]*>/gi)];
  for(const m of tags){
   const a=detailAttrs(m[0]),src=a.src||a["data-src"]||"";
-  if(!/^(?:https:\/\/asia\.pokemon-card\.com)?(?:\/tw)?\/card-img\/mark\/[A-Za-z0-9_-]+\.(?:png|gif|svg)(?:\?[^#]*)?$/i.test(src))continue;
+  if(!/^(?:https:\/\/asia\.pokemon-card\.com)?(?:\/tw)?\/card-img\/mark\/(?:(?:[A-Za-z0-9_-]|%20| )+|PROMO\.MARK)\.(?:png|gif|svg)(?:\?[^#]*)?$/i.test(src))continue;
   const tail=detailText(fragment.slice(m.index+m[0].length)),parts=tail.lines.join(" ").replace(/\s+/g," ").trim();
   // Require a collector number or official basic-energy abbreviation. Extra effect text,
   // unknown icons, or another rule after the marker must not be silently discarded.
-  const meta=parts.match(/^(?:([A-Z])\s+)?(?:\d{1,4}\s*\/\s*\d{1,4}|GRA|FIR|WAT|LIG|PSY|FIG|DAR|MET|FAI)(?:\s+(C|U|R|RR|RRR|AR|SAR|SR|UR|HR|MA|MUR|S|SSR|PR|PROMO))?(?:\s*此卡牌的Q&A)?$/);
+  const meta=parts.match(/^(?:([A-Z])\s+)?(?:\d{1,4}\s*\/\s*(?:\d{1,4}|[A-Z0-9]{1,8}-P)|GRA|FIR|WAT|LIG|PSY|FIG|DAR|MET|FAI)(?:\s+(C|U|R|RR|RRR|AR|SAR|SR|UR|HR|MA|MUR|S|SSR|PR|PROMO))?(?:\s*此卡牌的Q&A)?$/);
   if(!tail.unknown&&meta)return {fragment:fragment.slice(0,m.index),regulation:meta[1]||"",rarity:meta[2]||""};
  }
  return null;

@@ -92,3 +92,6 @@ For Taiwan non-Pokemon cards, identify the official expansion mark image followe
 
 ### v2.1.4 follow-up: Japanese legacy evolution glyphs and HP-bearing Items
 Recognize the three exact official legacy evolution glyph paths, preserving their semantic labels; mismatched alt text or unknown images remain unverified. For Japanese cards, prefer an explicit first gameplay trainer/energy heading within the gameplay container over the presence of HP, retaining the HP and any ability/effects in the fingerprint. Existing Pokemon validation and Taiwan parsing are unchanged. Retry only incomplete cards. Tests reconstruct the 11 stored partial records using the official glyph URLs and gameplay structure; production re-fetch still needs verification.
+
+### v2.1.4 follow-up: Taiwan deck and promo expansion marks
+Accept literal or percent-encoded spaces in the official mark filename and the exact PROMO.MARK filename; accept promotional collector numbers such as 016/M-P and 092/SV-P. Continue to require a print-only suffix and recognized official mark path; unknown gameplay icons and trailing effect text remain unverified. Test fixtures reconstructed from actual partial records; not a live full backfill. No schema, authorization, or existing completed record changes.
