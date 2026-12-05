@@ -21,7 +21,11 @@ function researchEnvironmentLabel(e){
  return names.every(Boolean)?names.join("／"):label;
 }
 function researchOption(value,label){const o=elem("option",label);o.value=value;return o;}
-function researchEnvOptions(){for(const id of ["filterEnv","crossEnv"]){const select=$(id),old=select.value;select.replaceChildren(researchOption("",id==="crossEnv"?"全部日本環境":"全部環境"),researchOption("unassigned","尚未設定環境"));for(const e of researchEnvs.filter(x=>x.market_code==="JP"))select.append(researchOption(e.id,researchEnvironmentLabel(e)+"（"+e.effective_from+" 起）"));select.value=[...select.options].some(o=>o.value===old)?old:"";}}
+// Keep historical environment definitions for date classification, not for event browsing.
+function researchRetainedEnvs(envs=researchEnvs,today=scanJapanToday()){const jp=envs.filter(e=>e.market_code==="JP"&&scanValidDate(e.effective_from)&&e.effective_from<=today).slice().sort((a,b)=>b.effective_from.localeCompare(a.effective_from));const dates=[...new Set(jp.map(e=>e.effective_from))].slice(0,2);return jp.filter(e=>dates.includes(e.effective_from));}
+function researchRetentionCutoff(){const dates=[...new Set(researchRetainedEnvs().map(e=>e.effective_from))];return dates.length===2?dates[1]:"";}
+function researchRetainedOptions(select,allLabel){const old=select.value;select.replaceChildren(researchOption("",allLabel));for(const e of researchRetainedEnvs())select.append(researchOption(e.id,researchEnvironmentLabel(e)+"（"+e.effective_from+" 起）"));select.append(researchOption("unassigned","尚未設定環境"));select.value=[...select.options].some(o=>o.value===old)?old:"";}
+function researchEnvOptions(){for(const id of ["filterEnv","crossEnv"])researchRetainedOptions($(id),id==="crossEnv"?"全部日本環境":"全部環境");}
 async function loadResearchEnvs(force=false){
  if(researchEnvLoading)return researchEnvLoading;
  if(researchEnvs.length&&!force)return;
@@ -48,7 +52,7 @@ async function syncResearchEnvironment(market){
 }
 $("envSync").onclick=()=>guarded(async()=>{if(role!=="admin")return;if(!$("catalogConsent").checked){if(!confirm("請確認你有權依官方資料使用規範收錄商品資料，是否同步？"))return;$("catalogConsent").checked=true;$("catalogConsent").onchange();}$("envStatus").textContent="正在同步官方商品及環境…";try{await syncResearchEnvironment($("envMarket").value);}catch(e){$("envStatus").textContent="環境同步失敗："+e.message;}});
 
-$("envSave").onclick=async()=>{if(busy)return;const market=$("envMarket").value,date=$("envDate").value,label=$("envLabel").value.trim(),series=$("envSeries").value.trim();if(!date||!label){$("envStatus").textContent="請填入起始日期與環境名稱";return;}const old=researchEnvs.find(x=>x.market_code===market&&x.effective_from===date);if(old&&!confirm("更新 "+old.label+" 的設定？既有賽事將依新設定重新歸類。"))return;$("envSave").disabled=true;try{await researchCall("environment_save",{market,date,label,series});await loadResearchEnvs(true);$("envStatus").textContent="已儲存；賽事分類已重新計算。";}catch(e){$("envStatus").textContent=e.message;}finally{$("envSave").disabled=false;}};
+$("envSave").onclick=async()=>{if(busy)return;const market=$("envMarket").value,date=$("envDate").value,label=$("envLabel").value.trim(),series=$("envSeries").value.trim();if(!date||!label){$("envStatus").textContent="請填入起始日期與環境名稱";return;}const old=researchEnvs.find(x=>x.market_code===market&&x.effective_from===date);if(market==="JP"&&!old&&!confirm("新增日本環境可能提前最近兩彈保留期限；已超過期限的賽事及牌組將由每日排程永久刪除。確定新增？"))return;if(old&&!confirm("更新 "+old.label+" 的設定？既有賽事將依新設定重新歸類。"))return;$("envSave").disabled=true;try{await researchCall("environment_save",{market,date,label,series});await loadResearchEnvs(true);$("envStatus").textContent="已儲存；賽事分類已重新計算。";}catch(e){$("envStatus").textContent=e.message;}finally{$("envSave").disabled=false;}};
 async function loadResearchSeries(force=false){if(researchSeriesLoading)return researchSeriesLoading;if(researchSeriesRows.length&&!force)return;const epoch=sessionEpoch;researchSeriesLoading=(async()=>{const v=await researchCall("series");if(epoch!==sessionEpoch)return;researchSeriesRows=v.series;researchProductRows=v.products;renderResearchSeries();})();try{await researchSeriesLoading;}finally{researchSeriesLoading=null;}}
 function renderResearchSeries(select=$("researchSeries"),market=$("researchMarket").value){
  const old=select.value,group=new Map();select.replaceChildren(researchOption("","全部系列"));

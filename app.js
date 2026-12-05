@@ -208,12 +208,12 @@ function scanValidDate(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d
 function scanShiftDate(s,days){if(!scanValidDate(s))throw Error("日期格式異常");const d=new Date(s+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
 function scanEventDate(e){const raw=String(e?.event_date_params||e?.eventDate?.date||e?.event_date||"").trim();let d="";if(/^\d{8}$/.test(raw))d=raw.slice(0,4)+"-"+raw.slice(4,6)+"-"+raw.slice(6);else{const m=raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|[T\s])/);if(m)d=m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");}return scanValidDate(d)?d:"";}
 function scanEnvDates(envs,id,today){const jp=envs.filter(e=>e.market_code==="JP"&&scanValidDate(e.effective_from)).slice().sort((a,b)=>a.effective_from.localeCompare(b.effective_from));const i=jp.findIndex(e=>e.id===id);if(i<0)throw Error("請先選擇日本環境");const from=jp[i].effective_from,to=jp[i+1]?scanShiftDate(jp[i+1].effective_from,-1):today;return {from,to:to>today?today:to};}
-function scanRange(){const today=scanJapanToday(),mode=$("scanMode").value,type=$("scanType").value;if(!["date","env"].includes(mode)||!["all","city","cl"].includes(type))throw Error("查詢方式異常");const range=mode==="env"?scanEnvDates(researchEnvs,$("scanEnv").value,today):{from:$("scanStart").value,to:$("scanEnd").value};if(!scanValidDate(range.from)||!scanValidDate(range.to))throw Error("請選擇有效的開始及結束日期");if(range.from>today||range.from>range.to)throw Error("此環境尚未開始，或開始日期晚於結束日期");if(range.to>today)throw Error("結束日期不可晚於日本今日");return {...range,type};}
-function scanRangeUI(){const mode=$("scanMode").value,today=scanJapanToday();$("scanDatePanel").hidden=mode!=="date";$("scanEnvPanel").hidden=mode!=="env";$("scanStart").max=today;$("scanEnd").max=today;try{const x=scanRange();$("scanRangeNote").textContent="日本賽事日期："+x.from+" ～ "+x.to+"（含首尾兩日）；只查詢已公布成績。";}catch(e){$("scanRangeNote").textContent=e.message;}}
+function scanRange(){const today=scanJapanToday(),mode=$("scanMode").value,type=$("scanType").value;if(!["date","env"].includes(mode)||!["all","city","cl"].includes(type))throw Error("查詢方式異常");const range=mode==="env"?scanEnvDates(researchEnvs,$("scanEnv").value,today):{from:$("scanStart").value,to:$("scanEnd").value};if(!scanValidDate(range.from)||!scanValidDate(range.to))throw Error("請選擇有效的開始及結束日期");if(range.from>today||range.from>range.to)throw Error("此環境尚未開始，或開始日期晚於結束日期");if(range.to>today)throw Error("結束日期不可晚於日本今日");const cutoff=typeof researchRetentionCutoff==="function"?researchRetentionCutoff():"";if(cutoff&&range.from<cutoff)throw Error("只保留最近兩彈日本賽事，開始日期不得早於 "+cutoff);return {...range,type};}
+function scanRangeUI(){const mode=$("scanMode").value,today=scanJapanToday();$("scanDatePanel").hidden=mode!=="date";$("scanEnvPanel").hidden=mode!=="env";$("scanStart").max=today;$("scanEnd").max=today;const cutoff=typeof researchRetentionCutoff==="function"?researchRetentionCutoff():"";$("scanStart").min=cutoff;$("scanEnd").min=cutoff;try{const x=scanRange();$("scanRangeNote").textContent="日本賽事日期："+x.from+" ～ "+x.to+"（含首尾兩日）；只查詢已公布成績。";}catch(e){$("scanRangeNote").textContent=e.message;}}
 function scanInvalidate(){if(busy)return;scanComplete=false;scanScope=null;candidates=[];$("candidates").replaceChildren();$("batchProgress").textContent="";$("batchSummary").textContent="條件已變更，請先查詢賽事";updateBatchControls();scanRangeUI();}
-function scanQuick(days,invalidate=true){const today=scanJapanToday();$("scanMode").value="date";$("scanStart").value=scanShiftDate(today,1-days);$("scanEnd").value=today;if(invalidate)scanInvalidate();else scanRangeUI();}
+function scanQuick(days,invalidate=true){const today=scanJapanToday();$("scanMode").value="date";const from=scanShiftDate(today,1-days),cutoff=typeof researchRetentionCutoff==="function"?researchRetentionCutoff():"";$("scanStart").value=cutoff&&from<cutoff?cutoff:from;$("scanEnd").value=today;if(invalidate)scanInvalidate();else scanRangeUI();}
 function scanDefaultRange(){$("scanType").value="all";$("scanEnv").value="";scanQuick(7,false);}
-function scanPopulateEnv(){const sel=$("scanEnv"),old=sel.value,today=scanJapanToday();const jp=researchEnvs.filter(e=>e.market_code==="JP").slice().sort((a,b)=>b.effective_from.localeCompare(a.effective_from));sel.replaceChildren(researchOption("","請選擇環境"));for(const e of jp){const o=researchOption(e.id,researchEnvironmentLabel(e)+"（"+e.effective_from+" 起）"+(e.effective_from>today?"｜尚未開始":""));o.disabled=e.effective_from>today;sel.append(o);}sel.value=jp.some(e=>e.id===old&&e.effective_from<=today)?old:(jp.find(e=>e.effective_from<=today)?.id||"");scanRangeUI();}
+function scanPopulateEnv(){const sel=$("scanEnv"),old=sel.value,today=scanJapanToday();const jp=researchRetainedEnvs(researchEnvs,today);sel.replaceChildren(researchOption("","請選擇環境"));for(const e of jp){const o=researchOption(e.id,researchEnvironmentLabel(e)+"（"+e.effective_from+" 起）"+(e.effective_from>today?"｜尚未開始":""));o.disabled=e.effective_from>today;sel.append(o);}sel.value=jp.some(e=>e.id===old&&e.effective_from<=today)?old:(jp.find(e=>e.effective_from<=today)?.id||"");scanRangeUI();}
 async function scanOnPage(){try{await loadResearchEnvs(true);if(role==="admin")scanPopulateEnv();}catch(e){$("scanRangeNote").textContent="環境清單讀取失敗："+e.message+"；仍可依日期查詢。";}}
 async function readKnownEvents(){
  const found=new Map();for(let offset=0;;offset+=100){batchCheck();const d=await eventRetry(()=>edge("events",{offset}));if(!Array.isArray(d.events))throw Error("已收錄賽事清單異常");let added=0;for(const e of d.events){if(!found.has(e.event_id))added++;found.set(e.event_id,e);}if(d.events.length<100){eventKnown=found;return;}if(!added)throw Error("已收錄賽事分頁重複，停止以免無限查詢");}
@@ -238,7 +238,7 @@ async function scanOfficialPages(scope,direct){
 }
 async function scanCandidates(){
  scanComplete=false;scanScope=null;candidates=[];$("candidates").replaceChildren();$("batchSummary").textContent="正在查詢賽事…";$("batchProgress").textContent="";$("progress").max=1;$("progress").value=0;
- if($("scanMode").value==="env"){await loadResearchEnvs(true);batchCheck();scanPopulateEnv();}
+ await loadResearchEnvs(true);batchCheck();if($("scanMode").value==="env")scanPopulateEnv();
  const scope=scanRange();scanScope=scope;await readKnownEvents();let direct=true;
  try{await scanOfficialPages(scope,true);}
  catch(e){
@@ -562,7 +562,7 @@ async function loadAccount(){
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
 
-const SITE_RELEASE="2.5.0",SITE_BUILD="20261205-navigation-preview-fix";
+const SITE_RELEASE="2.6.0",SITE_BUILD="20261205-two-environment-retention";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);
