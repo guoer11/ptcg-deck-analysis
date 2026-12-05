@@ -1,7 +1,8 @@
 "use strict";
 let tierExportBusy=false,tierExportUrl=null,tierExportRun=0;
 function tierExportGroups(data,mode){
- return (data?.groups||[]).map(g=>({...g,percent:tierPercent(g,data,mode),level:tierLevel(g,tierPercent(g,data,mode))})).filter(g=>g.level>=1&&g.level<=4).sort((a,b)=>a.level-b.level||b.percent-a.percent||Number(b.n)-Number(a.n)||a.label.localeCompare(b.label,"zh-Hant"));
+ const leader=tierLeader(data,mode);
+ return (data?.groups||[]).map(g=>({...g,percent:tierPercent(g,data,mode),level:tierLevel(g,leader,mode)})).filter(g=>g.level>=1&&g.level<=4).sort((a,b)=>a.level-b.level||b.percent-a.percent||Number(b.n)-Number(a.n)||a.label.localeCompare(b.label,"zh-Hant"));
 }
 function tierExportSync(){$("tierExport").disabled=tierExportBusy||role!=="admin"||!tierFilterSnapshot||!tierExportGroups(tierData,tierMode).length;}
 function tierExportRelease(){if(tierExportUrl)URL.revokeObjectURL(tierExportUrl);tierExportUrl=null;$("tierExportPreview").removeAttribute("src");$("tierExportPreview").hidden=true;$("tierExportDownload").removeAttribute("href");$("tierExportDownload").hidden=true;}
@@ -51,7 +52,7 @@ function tierExportDraw(ctx,s,layout,art){
  tierExportFitText(ctx,"實際資料 "+s.actualFrom+" ～ "+s.actualTo+"　｜　"+s.events.toLocaleString("zh-TW")+" 場　｜　"+s.total.toLocaleString("zh-TW")+" 副完整牌組"+(s.mode==="csp"?"　｜　"+s.points.toLocaleString("zh-TW")+" CSP":""),margin,131,width-2*margin,22,15,500,"#d4e2f5");
  const colors=["#b5443b","#b36a26","#947818","#4c7950"],pales=["#fae8e6","#f9ecdc","#f8f3d9","#e8f2e7"];
  for(const band of bands){const {level,items,y,height:bh}=band;ctx.fillStyle=pales[level-1];ctx.fillRect(margin,y,width-2*margin,bh);ctx.fillStyle=colors[level-1];ctx.fillRect(margin,y,labelW,bh);
- tierExportFitText(ctx,"Tier "+level,margin+labelW/2,y+bh/2-13,labelW-12,35,23,750,"#fff","center");tierExportFitText(ctx,tierRange(level),margin+labelW/2,y+bh/2+23,labelW-12,17,13,600,"#fff","center");
+ tierExportFitText(ctx,"Tier "+level,margin+labelW/2,y+bh/2,labelW-12,35,23,750,"#fff","center");
  items.forEach((g,i)=>{const x=margin+labelW+gap+(i%cols)*(cellW+gap),top=y+12+Math.floor(i/cols)*(cellH+gap),name=deckTypeDisplayLabel(g.label);ctx.fillStyle="#fff";ctx.fillRect(x,top,cellW,cellH);
  const main=art.get(g.image),secondary=art.get(g.secondary_image),ih=190;
  if(main||secondary){tierExportCardStack(ctx,main,secondary,x,top,cellW,g.image!==g.secondary_image);}else{ctx.fillStyle="#e8edf4";ctx.fillRect(x+8,top+10,cellW-16,ih);tierExportFitText(ctx,"卡圖暫無",x+cellW/2,top+100,cellW-20,17,13,500,"#657489","center");}

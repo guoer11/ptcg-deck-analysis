@@ -113,3 +113,6 @@ Open the editor as a native in-site modal, independent of the personal-decks lis
 
 ### v2.4.0 follow-up: official card categories
 The shared catalog view now prioritizes official gameplay.kind over historical tournament category and HP fallback. Fossil Items remain Items. Existing personal deck rows are corrected by market and card ID, changing category and updated_at only; historical decks and quantities are untouched. Editor conversion, archived deck import and equivalent-version selection receive official categories. Unknown categories are not inherited from an unrelated replacement card. Database audit: TW 5736 and JP 5975 categorized, zero unknown. M7 Battle Arena returned by Stadium filter. Live browser interaction not yet tested.
+
+## v2.4.1 Relative Tier ranking
+CSP mode tiers are based on the highest eligible archetype CSP in the selected filters; ranked-deck share mode uses the highest eligible archetype count. Thresholds: 75/50/25/10% of the leader; below 10% and unknown/mixed/pending groups are Other. Ineligible groups remain in the overall share denominator but cannot set the leader. No positive leader means no graded groups. Displayed percentages and ordering remain unchanged; web and PNG export share the same classification and omit threshold labels. No database changes.
