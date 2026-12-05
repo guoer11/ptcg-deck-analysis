@@ -58,7 +58,7 @@ function browserGroupCard(g,total){
  const line=elem("div",undefined,"browser-share-bar"),bar=elem("div");bar.style.width=(total?Math.min(100,100*g.n/total):0)+"%";line.append(bar);content.append(line,elem("span",(total?(100*g.n/total).toFixed(1):"0")+"% 收錄占比","browser-percent"));
  card.append(content);
  const art=browserGroupArt(g.image,g.secondary_image,deckTypeDisplayLabel(g.label));if(art)card.append(art);
- card.onclick=()=>{browserGroup=g.group_key;browserSubgroup="";browserOffset=0;$("filter").value="";browserInvalidate();renderEventBrowser();};return card;
+ card.onclick=()=>navTransition(()=>{browserGroup=g.group_key;browserSubgroup="";browserOffset=0;$("filter").value="";browserInvalidate();renderEventBrowser();});return card;
 }
 function browserDeckCard(e){
  const card=elem("button",undefined,"browser-deck-card");card.type="button";
@@ -105,7 +105,7 @@ function renderEventBrowser(){
  if(decks){$("more").hidden=true;fetchBrowserGroups();}else browserEventList();
 }
 function browserSwitch(mode){if(mode==="decks"&&role!=="admin")return;browserMode=mode;browserGroup="";browserSubgroup="";browserOffset=0;$("filter").value="";browserInvalidate();renderEventBrowser();}
-$("browseEvents").onclick=()=>browserSwitch("events");$("browseDecks").onclick=()=>browserSwitch("decks");$("browserBack").onclick=()=>{browserGroup="";browserSubgroup="";browserOffset=0;browserInvalidate();renderEventBrowser();};
+$("browseEvents").onclick=()=>browserSwitch("events");$("browseDecks").onclick=()=>browserSwitch("decks");$("browserBack").onclick=()=>navBackTo(s=>s.page==="jp"&&!s.browser?.group,()=>navTransition(()=>{browserGroup="";browserSubgroup="";browserOffset=0;browserInvalidate();renderEventBrowser();}));
 for(const id of ["filterType","filterDivision","filterEnv"])$(id).onchange=()=>{browserOffset=0;if(browserMode==="decks")browserInvalidate();renderEventBrowser();};
 $("filter").oninput=()=>renderEventBrowser();$("browserPrev").onclick=()=>{browserOffset=Math.max(0,browserOffset-browserSize);browserInvalidate();renderEventBrowser();};$("browserNext").onclick=()=>{if(browserData&&browserOffset+browserSize<browserData.count){browserOffset+=browserSize;browserInvalidate();renderEventBrowser();}};
 

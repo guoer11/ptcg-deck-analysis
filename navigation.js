@@ -1,0 +1,178 @@
+"use strict";
+// Session-only history. Private data stays in memory; history.state contains opaque IDs only.
+let navToken="",navId=0,navCurrent=null,navRestoring=false,navDepth=0,navPending=false,navSerial=0;
+const navEntries=new Map(),navSeen=new Set();
+let navDialogs=[];
+const navBaseShow=showPage,navBaseEvent=openEventDetail,navBaseTier=tierOpenDetail,navBaseCross=crossFromTier,navBaseBrowser=browserSwitch;
+const navBaseAnalysis=analysisSelectTab;
+const navInputs=ids=>Object.fromEntries(ids.map(id=>[id,$(id).value]));
+function navInputsRestore(values){for(const [id,value] of Object.entries(values||{})){const el=$(id);if(el&&el.tagName==="SELECT"&&value&&!Array.from(el.options).some(o=>o.value===value))el.append(new Option(value,value));if(el)el.value=value;}}
+const navNodes=id=>Array.from($(id).childNodes);
+const navTexts=ids=>Object.fromEntries(ids.map(id=>[id,$(id).textContent]));
+function navTextsRestore(values){for(const [id,value] of Object.entries(values||{}))$(id).textContent=value;}
+const navBrowserInputs=["filter","filterEnv","filterType","filterDivision"];
+const navTierInputs=["tierEnv","tierDays","tierDivision","tierStart","tierEnd"];
+const navCrossInputs=["crossEnv","crossDays","crossStart","crossEnd","crossDivision","crossType","crossDeck","crossPrint","crossQuery","crossCategory"];
+const navTierTexts=["tierEvents","tierDecks","tierPoints","tierStatus","tierDetailTitle","tierDetailStatus","tierPage"];
+const navCrossTexts=["crossEvents","crossDecks","crossAverage","crossNote"];
+const navCardInputs=["researchMarket","researchSeries","researchQuery","researchCategory"];
+function navCapture(){
+ const s={page:activePage,scroll:window.scrollY,dialogs:navDialogs.filter(x=>$(x.id).open).map(x=>({...x,scroll:$(x.id).scrollTop}))};
+ if(s.page==="jp")s.browser={mode:browserMode,group:browserGroup,sub:browserSubgroup,offset:browserOffset,data:browserData,key:browserKey,inputs:navInputs(navBrowserInputs)};
+ if(s.page==="eventDetail")s.event={target:eventDetailTarget,current:current&&Number(current.event.event_id)===Number(eventDetailTarget?.event_id)?current:null,search:$("deckSearch").value,byId:new Map(catalogById),byName:new Map(catalogByName),manual:new Map(manualNames)};
+ if(s.page==="analysis"&&role==="admin"){
+  s.analysis={tab:analysisTab,group:tierGroup,mode:tierMode,offset:tierOffset,count:tierCount,data:tierData,filter:tierFilterSnapshot,inputs:navInputs(navTierInputs),texts:navTexts(navTierTexts),detail:navNodes("tierDetailRows"),detailReady:!!$("tierDetailRows").childNodes.length,prev:$("tierPrev").disabled,next:$("tierNext").disabled};
+  if(analysisTab==="cross")s.analysis.cross={data:crossData,filter:crossFilterSnapshot,view:crossView,inputs:navInputs(navCrossInputs),deckLabel:$("crossDeck").selectedOptions[0]?.textContent,rows:navNodes("crossRows"),texts:navTexts(navCrossTexts)};
+ }
+ if(s.page==="cards")s.cards={inputs:navInputs(navCardInputs),mode:researchMode,family:researchFamily,offset:researchOffset,total:researchTotal,rows:navNodes("researchGrid"),products:navNodes("researchProducts"),texts:navTexts(["researchStatus"]),raw:$("researchQuery").dataset.rawName};
+ return s;
+}
+function navRouteKey(s){return JSON.stringify([s.page,s.event?.target?.event_id,s.browser?.mode,s.browser?.group,s.analysis?.tab,s.analysis?.tab==="tier"?s.analysis.group:""]);}
+function navKey(s){return JSON.stringify([navRouteKey(s),s.dialogs.map(x=>x.id)]);}
+function navHistoryState(entry){return {ptcgNav:navToken,id:entry.id,depth:entry.depth};}
+function navSyncBack(){const e=navEntries.get(navCurrent);$("siteBack").hidden=!role||!e||!navEntries.has(e.parent)||navDialogs.some(x=>$(x.id).open);}
+function navRoot(){
+ navToken=String(Date.now())+"-"+Math.random().toString(36).slice(2);navId=0;navEntries.clear();navSeen.clear();
+ const s=navCapture(),entry={id:++navId,depth:0,parent:null,s};navCurrent=entry.id;navEntries.set(entry.id,entry);navSeen.add(s.page);
+ history.replaceState(navHistoryState(entry),"");if("scrollRestoration" in history)history.scrollRestoration="manual";navSyncBack();
+}
+function navReset(){
+ navSerial++;navCurrent=null;navToken="";navEntries.clear();navSeen.clear();navDialogs=[];navPending=false;navRestoring=false;
+ if($("cardPreview").open)$("cardPreview").close();
+ $("siteBack").hidden=true;if(history.state?.ptcgNav)history.replaceState(null,"");
+}
+function navTransition(fn){
+ if(navRestoring||navDepth||!role)return fn();
+ if(!navCurrent){navDepth++;try{return fn();}finally{navDepth--;navRoot();}}
+ const entry=navEntries.get(navCurrent);if(!entry)return fn();const before=navCapture();entry.s=before;
+ navDepth++;let result;try{result=fn();}finally{
+  navDepth--;const after=navCapture();navSeen.add(after.page);
+  if(navKey(before)!==navKey(after)){
+   const next={id:++navId,depth:entry.depth+1,parent:entry.id,s:after};
+   history.pushState(navHistoryState(next),"");navEntries.set(next.id,next);navCurrent=next.id;
+   // Limit retained private DOM/data snapshots; old browser entries fall back to the home view.
+   while(navEntries.size>100)navEntries.delete(navEntries.keys().next().value);
+  }else entry.s=after;
+  navSyncBack();
+ }
+ return result;
+}
+function navBackTo(predicate,fallback){
+ if(navPending)return;const here=navEntries.get(navCurrent);let p=here&&navEntries.get(here.parent);
+ while(p){if(predicate(p.s)){navPending=true;history.go(p.depth-here.depth);return;}p=navEntries.get(p.parent);}
+ fallback();
+}
+function navBack(){const here=navEntries.get(navCurrent);if(navPending||!here||!navEntries.has(here.parent))return;navPending=true;history.back();}
+$("siteBack").onclick=navBack;
+function navDialog(id,open){
+ const d=$(id);if(d.open)return open();
+ return navTransition(()=>{const result=open();if(d.open){navDialogs=navDialogs.filter(x=>x.id!==id&&$(x.id).open);navDialogs.push({id,open});}return result;});
+}
+function navDialogClosed(id){
+ const d=$(id);if(d.open)return;
+ navDialogs=navDialogs.filter(x=>x.id!==id&&$(x.id).open);
+ if(navRestoring||navDepth||navPending||!role){navSyncBack();return;}
+ const here=navEntries.get(navCurrent),last=here?.s.dialogs.at(-1);
+ if(last?.id===id){const parent=navEntries.get(here.parent),now=navCapture();
+  if(parent&&navKey(parent.s)===navKey(now)){navBack();return;}
+  here.s=now;
+ }
+ navSyncBack();
+}
+for(const id of ["modal","researchModal","crossUsageDialog","cardPreview"])$(id).addEventListener("close",()=>navDialogClosed(id));
+// Existing functions are still the source of authorization, requests and rendering.
+showPage=function(page,options){return navTransition(()=>navBaseShow(page,options));};
+openEventDetail=function(e){return navTransition(()=>navBaseEvent(e));};
+tierOpenDetail=function(g){return navTransition(()=>{const result=navBaseTier(g);window.scrollTo({top:0,behavior:"auto"});return result;});};
+crossFromTier=function(key,filter){return navTransition(()=>navBaseCross(key,filter));};
+browserSwitch=function(mode){return navTransition(()=>navBaseBrowser(mode));};
+const navOpenDeck=openDeck,navOpenBrowserDeck=openBrowserDeck,navOpenResearchCard=openResearchCard,navOpenUsage=crossUsageOpen;
+openDeck=function(...args){return navDialog("modal",()=>navOpenDeck(...args));};
+openBrowserDeck=function(...args){return navDialog("modal",()=>navOpenBrowserDeck(...args));};
+openResearchCard=function(...args){return navDialog("researchModal",()=>navOpenResearchCard(...args));};
+crossUsageOpen=function(...args){return navDialog("crossUsageDialog",()=>navOpenUsage(...args));};
+async function navRestorePage(s){
+ const visited=navSeen.has(s.page);
+ if(s.page==="eventDetail"&&s.event?.target){
+  const e=s.event;
+  if(e.current){eventLoadTicket++;eventMappingTicket++;eventDetailTarget=e.target;current=e.current;catalogById=new Map(e.byId);catalogByName=new Map(e.byName);manualNames=new Map(e.manual);$("deckSearch").value=e.search;navBaseShow(s.page,{restore:true});renderDetail();renderAnalysisEvents();$("eventDetailStatus").textContent="已載入 "+current.results.length+" 筆排名｜"+current.decks.length+" 副完整牌組";$("eventDetailRetry").hidden=true;$("eventMappingStatus").textContent="";if(current.deckLabelState==="loading")loadEventDeckLabels(current).catch(()=>{});}
+  else{await navBaseEvent(e.target);$("deckSearch").value=e.search;renderDecks();}
+  return;
+ }
+ navBaseShow(s.page,{restore:visited});
+ if(s.page==="jp"&&s.browser){const b=s.browser;browserTicket++;browserPending=false;browserMode=b.mode;browserGroup=b.group;browserSubgroup=b.sub;browserOffset=b.offset;browserData=b.data;browserKey=b.key;navInputsRestore(b.inputs);renderEventBrowser();}
+ if(s.page==="analysis"&&s.analysis&&role==="admin"){
+  const a=s.analysis;tierTicket++;tierDetailTicket++;tierData=a.data;tierFilterSnapshot=a.filter;tierMode=a.mode;tierGroup=a.group;tierOffset=a.offset;tierCount=a.count;
+  navInputsRestore(a.inputs);tierDateUI();for(const [id,mode] of [["tierCsp","csp"],["tierShare","share"]]){$(id).classList.toggle("active",mode===tierMode);$(id).setAttribute("aria-pressed",String(mode===tierMode));}
+  navTextsRestore(a.texts);$("tierRefresh").disabled=false;$("tierApplyDates").disabled=false;
+  $("tierRows").hidden=!!a.group;$("tierDetail").hidden=!a.group;$("tierDetailRows").replaceChildren(...a.detail);$("tierPrev").disabled=a.prev;$("tierNext").disabled=a.next;
+  navBaseAnalysis(a.tab,{load:false});analysisTopbarOffset();
+  if(tierData)tierRender();else{$("tierRows").replaceChildren();tierExportSync();}
+  if(a.tab==="tier"){if(!tierData){await tierLoad();}else if(a.group&&!a.detailReady)await tierLoadDetail();}
+  else if(a.cross){const c=a.cross;researchCrossLoading++;crossData=c.data;crossFilterSnapshot=c.filter;crossView=c.view;navInputsRestore(c.inputs);if(c.deckLabel&&$("crossDeck").selectedOptions[0])$("crossDeck").selectedOptions[0].textContent=c.deckLabel;crossDateUI();crossSetView(c.view);navTextsRestore(c.texts);$("crossRows").replaceChildren(...c.rows);$("crossRun").disabled=false;$("crossApply").disabled=false;if(!crossData)await loadResearchCross();}
+ }
+ if(s.page==="cards"&&s.cards&&!researchCardsDirty){const c=s.cards;researchLoading++;researchFamily=c.family;researchOffset=c.offset;researchTotal=c.total;navInputsRestore(c.inputs);if(c.raw)$("researchQuery").dataset.rawName=c.raw;else delete $("researchQuery").dataset.rawName;updateFamilyUI();researchSetMode(c.mode);$("researchGrid").replaceChildren(...c.rows);$("researchProducts").replaceChildren(...c.products);navTextsRestore(c.texts);$("researchGo").disabled=false;if(c.mode==="cards"&&!c.rows.length)await searchResearchCards();}
+}
+let navBounce=false;
+window.addEventListener("popstate",async e=>{
+ if(!role)return;const target=e.state?.ptcgNav===navToken?navEntries.get(e.state.id):null;
+ if(navBounce){navBounce=false;navPending=false;navSyncBack();return;}
+ const here=navEntries.get(navCurrent);
+ if(!target||!here){navPending=false;if(e.state?.ptcgNav){navRestoring=true;try{navBaseShow("jp");}finally{navRestoring=false;navRoot();}}return;}
+ // Editing dialogs keep their existing cancel/dirty checks. Never silently discard a draft.
+ const protectedId=["editorPicker","editorImportDialog","rulePicker","tierExportDialog","editorPanel"].find(id=>$(id).open);
+ const currentTop=here.s.dialogs.at(-1);
+ if(protectedId&&!currentTop&&target.depth<here.depth){navBounce=true;history.go(here.depth-target.depth);const d=$(protectedId);if(protectedId==="editorPanel"){edClosePanel();}else if(!d.dispatchEvent(new Event("cancel",{cancelable:true}))){}else d.close();return;}
+ const before=navCapture();
+ // A close button may have already closed the modal before history.back(). Keep its original descriptor for Forward.
+ if(navKey(before)===navKey(here.s))here.s=before;else{here.s.scroll=before.scroll;for(const x of before.dialogs){const old=here.s.dialogs.find(y=>y.id===x.id);if(old)old.scroll=x.scroll;}}
+ const serial=++navSerial;navCurrent=target.id;navRestoring=true;navPending=true;
+ try{
+  const s=target.s;
+  for(const x of [...navDialogs].reverse())if($(x.id).open&&!s.dialogs.some(y=>y.id===x.id&&y.open===x.open))$(x.id).close();
+  navDialogs=navDialogs.filter(x=>$(x.id).open);
+  if(navRouteKey(before)!==navRouteKey(s))await navRestorePage(s);
+  if(serial!==navSerial||!role)return;
+  for(const x of s.dialogs){const d=$(x.id);if(!d.open)x.open();if(d.open&&!navDialogs.some(y=>y.id===x.id))navDialogs.push(x);}
+  requestAnimationFrame(()=>{if(serial!==navSerial||!role)return;window.scrollTo({top:s.scroll,behavior:"auto"});for(const x of s.dialogs)if($(x.id).open)$(x.id).scrollTop=x.scroll||0;});
+ }catch(err){console.warn("站內返回恢復失敗",err);}
+ finally{if(serial===navSerial){navRestoring=false;navPending=false;navSyncBack();}}
+});
+if(role&&!navCurrent)navRoot();
+
+// Image-only anchors open a shared native dialog; card selection buttons retain their own actions.
+let previewItems=[],previewIndex=0,previewStart=null;
+const previewPlain=".editor-art img,.my-deck-art img,#ruleImagePreview img,#ruleSecondaryPreview img,.rule-picker-card:not(button) img";
+function previewCandidate(el){
+ const a=el.closest("a[href]");if(a&&safeCardImage(a.href))return {node:a,url:a.href,name:a.querySelector("img")?.alt||"官方卡圖"};
+ const img=el.closest("img");if(img&&img.matches(previewPlain)&&!img.closest("button,a")&&safeCardImage(img.getAttribute("src")))return {node:img,url:img.src,name:img.alt||"官方卡圖"};
+ return null;
+}
+function previewGallery(clicked){
+ const root=clicked.node.closest("#cardList,#crossRows,#researchModalBody,#editorCards,#myDeckList,#ruleImagePreview,#ruleSecondaryPreview,.rule-picker-grid")||clicked.node.parentElement;
+ const items=[...root.querySelectorAll("a[href],"+previewPlain)].map(previewCandidate).filter(Boolean);
+ const idx=items.findIndex(x=>x.node===clicked.node);
+ return idx<0?{items:[clicked],index:0}:{items,index:idx};
+}
+function previewRender(){
+ const item=previewItems[previewIndex];if(!item)return;
+ const img=$("cardPreviewImage");$("cardPreviewName").textContent=item.name;$("cardPreviewCount").textContent=(previewIndex+1)+" / "+previewItems.length;
+ $("cardPreviewPrev").disabled=previewIndex===0;$("cardPreviewNext").disabled=previewIndex>=previewItems.length-1;
+ $("cardPreviewError").hidden=true;img.hidden=false;img.alt=item.name;img.src=item.url;
+}
+function previewOpen(items,index){previewItems=items;previewIndex=index;previewRender();const d=$("cardPreview");if(!d.open)d.showModal();}
+function previewMove(delta){const i=previewIndex+delta;if(i>=0&&i<previewItems.length){previewIndex=i;previewRender();const x=navDialogs.find(x=>x.id==="cardPreview");if(x)x.open=()=>previewOpen(previewItems.slice(),i);}}
+$("cardPreviewImage").onerror=()=>{$("cardPreviewImage").hidden=true;$("cardPreviewError").hidden=false;};
+$("cardPreviewClose").onclick=()=>$("cardPreview").close();
+$("cardPreviewPrev").onclick=()=>previewMove(-1);$("cardPreviewNext").onclick=()=>previewMove(1);
+$("cardPreview").addEventListener("click",e=>{if(e.target===$("cardPreview"))$("cardPreview").close();});
+$("cardPreview").addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();e.stopPropagation();previewMove(e.key==="ArrowLeft"?-1:1);}});
+$("cardPreview").addEventListener("touchstart",e=>{previewStart=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY]:null;},{passive:true});
+$("cardPreview").addEventListener("touchend",e=>{if(previewStart&&e.changedTouches.length===1){const dx=e.changedTouches[0].clientX-previewStart[0],dy=e.changedTouches[0].clientY-previewStart[1];if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5)previewMove(dx<0?1:-1);}previewStart=null;},{passive:true});
+$("cardPreview").addEventListener("touchcancel",()=>{previewStart=null;});
+document.addEventListener("click",e=>{
+ if(!role||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||!(e.target instanceof Element))return;
+ const clicked=previewCandidate(e.target);if(!clicked)return;
+ e.preventDefault();e.stopPropagation();const g=previewGallery(clicked);
+ navDialog("cardPreview",()=>previewOpen(g.items,g.index));
+},true);

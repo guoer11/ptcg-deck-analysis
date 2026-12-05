@@ -116,3 +116,6 @@ The shared catalog view now prioritizes official gameplay.kind over historical t
 
 ## v2.4.1 Relative Tier ranking
 CSP mode tiers are based on the highest eligible archetype CSP in the selected filters; ranked-deck share mode uses the highest eligible archetype count. Thresholds: 75/50/25/10% of the leader; below 10% and unknown/mixed/pending groups are Other. Ineligible groups remain in the overall share denominator but cannot set the leader. No positive leader means no graded groups. Displayed percentages and ordering remain unchanged; web and PNG export share the same classification and omit threshold labels. No database changes.
+
+## v2.5.0 In-page navigation and card preview
+Same-document session-scoped history for primary pages, event details, deck-browser groups, analysis tabs, Tier detail and read-only deck/card/usage dialogs. Back/forward and floating return use the same navigation state; cached list snapshots preserve filters and scroll positions during a session. Card-image-only links open a native stacked dialog with previous/next, keyboard, touch swipe, and backdrop/close controls; external official pages and card-selection actions retain their original behavior. Editor dialogs keep their existing unsaved-work protection. No database changes.

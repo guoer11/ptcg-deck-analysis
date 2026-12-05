@@ -80,3 +80,23 @@ body{background:#f4f6f9}header.topbar{position:sticky;top:0;z-index:20;padding:1
 .editor-picker-filters label{display:grid;gap:5px;min-width:0;font-size:13px}
 .editor-picker-filters select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
 @media(max-width:700px){#editorPanel{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:0 12px max(18px,env(safe-area-inset-bottom));border:0;border-radius:0}#editorPanel .editor-window-head{min-height:60px}#editorPanel .editor-window-head h2{font-size:18px}#editorPanel .editor-sticky{top:60px}#editorPicker{box-sizing:border-box;max-width:96vw}.editor-picker-filters{grid-template-columns:minmax(0,1fr)}}
+
+/* v2.5.0: in-page navigation and native top-layer card preview. */
+#siteBack{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:35;display:flex;align-items:center;gap:7px;min-height:46px;padding:10px 16px;border:1px solid #345777;border-radius:999px;background:#142b48;color:#fff;font-weight:700;box-shadow:0 4px 16px #142b4840}
+#siteBack[hidden]{display:none!important}#siteBack span:first-child{font-size:23px;line-height:1}
+body:has(#siteBack:not([hidden])) .page-content{padding-bottom:90px}
+#cardPreview{box-sizing:border-box;width:min(900px,96vw);max-width:96vw;max-height:96dvh;padding:0;border:0;border-radius:14px;color:#fff;background:#101c2b;overflow:hidden;margin:auto}
+#cardPreview::backdrop{background:rgba(4,10,20,.83)}
+.card-preview-shell{display:flex;flex-direction:column;gap:5px;padding:10px 12px 8px}
+.card-preview-head{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px}
+.card-preview-head strong{font-size:16px;overflow-wrap:anywhere}
+#cardPreview button{color:#fff;background:#263a53;border:1px solid #51657f;border-radius:10px;font-weight:700;min-width:42px;min-height:44px;padding:4px 8px;font-size:28px}
+#cardPreview button:disabled{opacity:.25;cursor:default}
+#cardPreviewClose{flex:none}
+.card-preview-stage{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:center;gap:8px;touch-action:pan-y pinch-zoom}
+.card-preview-art{display:grid;place-items:center;min-height:100px}
+#cardPreviewImage{display:block;max-width:100%;max-height:min(77dvh,950px);width:auto;height:auto;object-fit:contain;border-radius:8px}
+#cardPreviewImage[hidden],#cardPreviewError[hidden]{display:none!important}
+#cardPreviewCount{margin:3px 0;text-align:center;color:#d7e2ef;font-size:13px}
+.editor-art img[src],.my-deck-art img[src],#ruleImagePreview img,#ruleSecondaryPreview img{cursor:zoom-in}
+@media(max-width:700px){#siteBack{right:max(12px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));padding:8px 13px}.card-preview-shell{padding:6px}.card-preview-stage{grid-template-columns:36px minmax(0,1fr) 36px;gap:3px}#cardPreview .card-preview-stage button{min-width:36px;padding:2px}#cardPreviewImage{max-height:77dvh}}
