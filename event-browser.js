@@ -58,7 +58,7 @@ function browserGroupCard(g,total){
  const line=elem("div",undefined,"browser-share-bar"),bar=elem("div");bar.style.width=(total?Math.min(100,100*g.n/total):0)+"%";line.append(bar);content.append(line,elem("span",(total?(100*g.n/total).toFixed(1):"0")+"% 收錄占比","browser-percent"));
  card.append(content);
  const art=browserGroupArt(g.image,g.secondary_image,deckTypeDisplayLabel(g.label));if(art)card.append(art);
- card.onclick=()=>navTransition(()=>{browserGroup=g.group_key;browserSubgroup="";browserOffset=0;$("filter").value="";browserInvalidate();renderEventBrowser();});return card;
+ card.onclick=()=>navTransition(()=>{browserGroup=g.group_key;browserSubgroup="";browserOffset=0;$("filter").value="";browserInvalidate();renderEventBrowser();window.scrollTo({top:0,behavior:"auto"});});return card;
 }
 function browserDeckCard(e){
  const card=elem("button",undefined,"browser-deck-card");card.type="button";
@@ -102,7 +102,7 @@ function renderEventBrowser(){
  for(const [id,active] of [["browseEvents",!decks],["browseDecks",decks]]){$(id).classList.toggle("active",active);$(id).setAttribute("aria-pressed",String(active));}
  $("browserBreadcrumb").hidden=!decks||!browserGroup;if(!decks||!browserGroup)$("browserSubgroup").hidden=true;$("browserPager").hidden=true;$("filter").hidden=decks&&!!browserGroup;
  $("filter").placeholder=decks?"搜尋牌組名稱，例如多龍":"搜尋日期、地區、店家、組別";$("filter").setAttribute("aria-label",decks?"搜尋牌組":"搜尋賽事");
- if(decks){$("more").hidden=true;fetchBrowserGroups();}else browserEventList();
+ if(decks){$("more").hidden=true;return fetchBrowserGroups();}else browserEventList();
 }
 function browserSwitch(mode){if(mode==="decks"&&role!=="admin")return;browserMode=mode;browserGroup="";browserSubgroup="";browserOffset=0;$("filter").value="";browserInvalidate();renderEventBrowser();}
 $("browseEvents").onclick=()=>browserSwitch("events");$("browseDecks").onclick=()=>browserSwitch("decks");$("browserBack").onclick=()=>navBackTo(s=>s.page==="jp"&&!s.browser?.group,()=>navTransition(()=>{browserGroup="";browserSubgroup="";browserOffset=0;browserInvalidate();renderEventBrowser();}));

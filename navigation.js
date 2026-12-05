@@ -4,10 +4,12 @@ let navToken="",navId=0,navCurrent=null,navRestoring=false,navDepth=0,navPending
 const navEntries=new Map(),navSeen=new Set();
 let navDialogs=[];
 const navBaseShow=showPage,navBaseEvent=openEventDetail,navBaseTier=tierOpenDetail,navBaseCross=crossFromTier,navBaseBrowser=browserSwitch;
-const navBaseAnalysis=analysisSelectTab;
+const navBaseAnalysis=analysisSelectTab,navBaseResearchMode=researchSetMode;
 const navInputs=ids=>Object.fromEntries(ids.map(id=>[id,$(id).value]));
 function navInputsRestore(values){for(const [id,value] of Object.entries(values||{})){const el=$(id);if(el&&el.tagName==="SELECT"&&value&&!Array.from(el.options).some(o=>o.value===value))el.append(new Option(value,value));if(el)el.value=value;}}
 const navNodes=id=>Array.from($(id).childNodes);
+const navOptions=id=>Array.from($(id).options,o=>[o.value,o.textContent]);
+function navRestoreOptions(id,options){$(id).replaceChildren(...options.map(([value,label])=>new Option(label,value)));}
 const navTexts=ids=>Object.fromEntries(ids.map(id=>[id,$(id).textContent]));
 function navTextsRestore(values){for(const [id,value] of Object.entries(values||{}))$(id).textContent=value;}
 const navBrowserInputs=["filter","filterEnv","filterType","filterDivision"];
@@ -22,12 +24,12 @@ function navCapture(){
  if(s.page==="eventDetail")s.event={target:eventDetailTarget,current:current&&Number(current.event.event_id)===Number(eventDetailTarget?.event_id)?current:null,search:$("deckSearch").value,byId:new Map(catalogById),byName:new Map(catalogByName),manual:new Map(manualNames)};
  if(s.page==="analysis"&&role==="admin"){
   s.analysis={tab:analysisTab,group:tierGroup,mode:tierMode,offset:tierOffset,count:tierCount,data:tierData,filter:tierFilterSnapshot,inputs:navInputs(navTierInputs),texts:navTexts(navTierTexts),detail:navNodes("tierDetailRows"),detailReady:!!$("tierDetailRows").childNodes.length,prev:$("tierPrev").disabled,next:$("tierNext").disabled};
-  if(analysisTab==="cross")s.analysis.cross={data:crossData,filter:crossFilterSnapshot,view:crossView,inputs:navInputs(navCrossInputs),deckLabel:$("crossDeck").selectedOptions[0]?.textContent,rows:navNodes("crossRows"),texts:navTexts(navCrossTexts)};
+  if(analysisTab==="cross")s.analysis.cross={data:crossData,filter:crossFilterSnapshot,view:crossView,inputs:navInputs(navCrossInputs),options:navOptions("crossDeck"),rows:navNodes("crossRows"),texts:navTexts(navCrossTexts)};
  }
- if(s.page==="cards")s.cards={inputs:navInputs(navCardInputs),mode:researchMode,family:researchFamily,offset:researchOffset,total:researchTotal,rows:navNodes("researchGrid"),products:navNodes("researchProducts"),texts:navTexts(["researchStatus"]),raw:$("researchQuery").dataset.rawName};
+ if(s.page==="cards")s.cards={inputs:navInputs(navCardInputs),mode:researchMode,family:researchFamily,offset:researchOffset,total:researchTotal,rows:navNodes("researchGrid"),products:navNodes("researchProducts"),texts:navTexts(["researchStatus","researchPageText"]),series:navOptions("researchSeries"),prev:$("researchPrev").disabled,next:$("researchNext").disabled,raw:$("researchQuery").dataset.rawName};
  return s;
 }
-function navRouteKey(s){return JSON.stringify([s.page,s.event?.target?.event_id,s.browser?.mode,s.browser?.group,s.analysis?.tab,s.analysis?.tab==="tier"?s.analysis.group:""]);}
+function navRouteKey(s){return JSON.stringify([s.page,s.event?.target?.event_id,s.browser?.mode,s.browser?.group,s.analysis?.tab,s.analysis?.tab==="tier"?s.analysis.group:"",s.cards?.mode]);}
 function navKey(s){return JSON.stringify([navRouteKey(s),s.dialogs.map(x=>x.id)]);}
 function navHistoryState(entry){return {ptcgNav:navToken,id:entry.id,depth:entry.depth};}
 function navSyncBack(){const e=navEntries.get(navCurrent);$("siteBack").hidden=!role||!e||!navEntries.has(e.parent)||navDialogs.some(x=>$(x.id).open);}
@@ -86,6 +88,7 @@ openEventDetail=function(e){return navTransition(()=>navBaseEvent(e));};
 tierOpenDetail=function(g){return navTransition(()=>{const result=navBaseTier(g);window.scrollTo({top:0,behavior:"auto"});return result;});};
 crossFromTier=function(key,filter){return navTransition(()=>navBaseCross(key,filter));};
 browserSwitch=function(mode){return navTransition(()=>navBaseBrowser(mode));};
+researchSetMode=function(mode){return navTransition(()=>navBaseResearchMode(mode));};
 const navOpenDeck=openDeck,navOpenBrowserDeck=openBrowserDeck,navOpenResearchCard=openResearchCard,navOpenUsage=crossUsageOpen;
 openDeck=function(...args){return navDialog("modal",()=>navOpenDeck(...args));};
 openBrowserDeck=function(...args){return navDialog("modal",()=>navOpenBrowserDeck(...args));};
@@ -100,7 +103,7 @@ async function navRestorePage(s){
   return;
  }
  navBaseShow(s.page,{restore:visited});
- if(s.page==="jp"&&s.browser){const b=s.browser;browserTicket++;browserPending=false;browserMode=b.mode;browserGroup=b.group;browserSubgroup=b.sub;browserOffset=b.offset;browserData=b.data;browserKey=b.key;navInputsRestore(b.inputs);renderEventBrowser();}
+ if(s.page==="jp"&&s.browser){const b=s.browser;browserTicket++;browserPending=false;browserMode=b.mode;browserGroup=b.group;browserSubgroup=b.sub;browserOffset=b.offset;browserData=b.data;browserKey=b.key;navInputsRestore(b.inputs);await renderEventBrowser();}
  if(s.page==="analysis"&&s.analysis&&role==="admin"){
   const a=s.analysis;tierTicket++;tierDetailTicket++;tierData=a.data;tierFilterSnapshot=a.filter;tierMode=a.mode;tierGroup=a.group;tierOffset=a.offset;tierCount=a.count;
   navInputsRestore(a.inputs);tierDateUI();for(const [id,mode] of [["tierCsp","csp"],["tierShare","share"]]){$(id).classList.toggle("active",mode===tierMode);$(id).setAttribute("aria-pressed",String(mode===tierMode));}
@@ -109,9 +112,9 @@ async function navRestorePage(s){
   navBaseAnalysis(a.tab,{load:false});analysisTopbarOffset();
   if(tierData)tierRender();else{$("tierRows").replaceChildren();tierExportSync();}
   if(a.tab==="tier"){if(!tierData){await tierLoad();}else if(a.group&&!a.detailReady)await tierLoadDetail();}
-  else if(a.cross){const c=a.cross;researchCrossLoading++;crossData=c.data;crossFilterSnapshot=c.filter;crossView=c.view;navInputsRestore(c.inputs);if(c.deckLabel&&$("crossDeck").selectedOptions[0])$("crossDeck").selectedOptions[0].textContent=c.deckLabel;crossDateUI();crossSetView(c.view);navTextsRestore(c.texts);$("crossRows").replaceChildren(...c.rows);$("crossRun").disabled=false;$("crossApply").disabled=false;if(!crossData)await loadResearchCross();}
+  else if(a.cross){const c=a.cross;researchCrossLoading++;crossData=c.data;crossFilterSnapshot=c.filter;crossView=c.view;navRestoreOptions("crossDeck",c.options);navInputsRestore(c.inputs);crossDateUI();crossSetView(c.view);navTextsRestore(c.texts);$("crossRows").replaceChildren(...c.rows);$("crossRun").disabled=false;$("crossApply").disabled=false;if(!crossData)await loadResearchCross();}
  }
- if(s.page==="cards"&&s.cards&&!researchCardsDirty){const c=s.cards;researchLoading++;researchFamily=c.family;researchOffset=c.offset;researchTotal=c.total;navInputsRestore(c.inputs);if(c.raw)$("researchQuery").dataset.rawName=c.raw;else delete $("researchQuery").dataset.rawName;updateFamilyUI();researchSetMode(c.mode);$("researchGrid").replaceChildren(...c.rows);$("researchProducts").replaceChildren(...c.products);navTextsRestore(c.texts);$("researchGo").disabled=false;if(c.mode==="cards"&&!c.rows.length)await searchResearchCards();}
+ if(s.page==="cards"&&s.cards&&!researchCardsDirty){const c=s.cards;researchLoading++;researchFamily=c.family;researchOffset=c.offset;researchTotal=c.total;navRestoreOptions("researchSeries",c.series);navInputsRestore(c.inputs);if(c.raw)$("researchQuery").dataset.rawName=c.raw;else delete $("researchQuery").dataset.rawName;updateFamilyUI();researchSetMode(c.mode);$("researchGrid").replaceChildren(...c.rows);$("researchProducts").replaceChildren(...c.products);navTextsRestore(c.texts);$("researchPrev").disabled=c.prev;$("researchNext").disabled=c.next;$("researchGo").disabled=false;if(c.mode==="cards"&&!c.rows.length)await searchResearchCards();}
 }
 let navBounce=false;
 window.addEventListener("popstate",async e=>{
@@ -161,7 +164,7 @@ function previewRender(){
  $("cardPreviewError").hidden=true;img.hidden=false;img.alt=item.name;img.src=item.url;
 }
 function previewOpen(items,index){previewItems=items;previewIndex=index;previewRender();const d=$("cardPreview");if(!d.open)d.showModal();}
-function previewMove(delta){const i=previewIndex+delta;if(i>=0&&i<previewItems.length){previewIndex=i;previewRender();const x=navDialogs.find(x=>x.id==="cardPreview");if(x)x.open=()=>previewOpen(previewItems.slice(),i);}}
+function previewMove(delta){const i=previewIndex+delta;if(i>=0&&i<previewItems.length){previewIndex=i;previewRender();const x=navDialogs.find(x=>x.id==="cardPreview");if(x){const items=previewItems.slice();x.open=()=>previewOpen(items,i);const currentEntry=navEntries.get(navCurrent),stored=currentEntry?.s.dialogs.find(y=>y.id==="cardPreview");if(stored)stored.open=x.open;}}}
 $("cardPreviewImage").onerror=()=>{$("cardPreviewImage").hidden=true;$("cardPreviewError").hidden=false;};
 $("cardPreviewClose").onclick=()=>$("cardPreview").close();
 $("cardPreviewPrev").onclick=()=>previewMove(-1);$("cardPreviewNext").onclick=()=>previewMove(1);
