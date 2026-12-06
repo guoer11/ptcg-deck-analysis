@@ -153,3 +153,6 @@ Tier-only groups merge existing root classification keys via a unique mapping; t
 
 ## v2.10.0 Environment trends
 Third environment analysis tab compares two custom dates and displays consecutive seven-day bins ending on period B's end date (4/6/8 weeks). Both periods use the same environment, division and current family/leaf recognition. Metrics: complete TOP16 deck share or official CSP share, change in percentage points, relative Tier, counts, CSP, champions, runners-up and TOP8. Zero sample denominators produce unavailable percentages rather than zero; only confirmed zero occurrences within a nonempty sample count as zero. New/emerging labels refer to the two compared samples, not first-ever play. Weekly line gaps indicate no data. PNG preview/download includes selected deck or a top-eight comparison; art failure leaves data intact. Admin-only batch RPC reads existing rankings without new official scraping or data changes. Date ranges beyond retained history may have no data.
+
+## v2.10.1 Deck browser regression fix
+Remove the accidentally copied Tier leaf validation from the deck browser action, which uses subgroup instead; validate leaf in the Tier action where it is declared. No data or rule changes.
