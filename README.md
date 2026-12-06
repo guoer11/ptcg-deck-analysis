@@ -147,3 +147,6 @@ v2.8.2 follow-up: align the remove icon closer to the tile's outer right edge an
 
 ## v2.8.3 Taiwan default for rule artwork
 The main/secondary artwork pickers default to Taiwan cards and still allow Japan. Required/excluded card rule pickers remain Japan-only, preserving Japanese card ID matching. No database changes.
+
+## v2.9.0 Tier family grouping
+Tier-only groups merge existing root classification keys via a unique mapping; the original classification and Japanese event browser are unchanged. Main/secondary artwork can be selected from the official catalog (Taiwan by default). Tier detail filters by original leaf; construction analysis supports merged and original leaf keys. Tier PNG uses the aggregated data. Seeded steel Lucario from the three confirmed distinct classifications. RLS and grants restrict the new tables/RPCs to service_role, behind the existing admin-verified edge. No changes to official event collection.

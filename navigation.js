@@ -23,7 +23,7 @@ function navCapture(){
  if(s.page==="jp")s.browser={mode:browserMode,group:browserGroup,sub:browserSubgroup,offset:browserOffset,data:browserData,key:browserKey,inputs:navInputs(navBrowserInputs)};
  if(s.page==="eventDetail")s.event={target:eventDetailTarget,current:current&&Number(current.event.event_id)===Number(eventDetailTarget?.event_id)?current:null,search:$("deckSearch").value,byId:new Map(catalogById),byName:new Map(catalogByName),manual:new Map(manualNames)};
  if(s.page==="analysis"&&role==="admin"){
-  s.analysis={tab:analysisTab,group:tierGroup,mode:tierMode,offset:tierOffset,count:tierCount,data:tierData,filter:tierFilterSnapshot,inputs:navInputs(navTierInputs),texts:navTexts(navTierTexts),detail:navNodes("tierDetailRows"),detailReady:!!$("tierDetailRows").childNodes.length,prev:$("tierPrev").disabled,next:$("tierNext").disabled};
+  s.analysis={tab:analysisTab,group:tierGroup,leaf:tierLeaf,leafOptions:navOptions("tierLeaf"),leafHidden:$("tierLeaf").hidden,mode:tierMode,offset:tierOffset,count:tierCount,data:tierData,filter:tierFilterSnapshot,inputs:navInputs(navTierInputs),texts:navTexts(navTierTexts),detail:navNodes("tierDetailRows"),detailReady:!!$("tierDetailRows").childNodes.length,prev:$("tierPrev").disabled,next:$("tierNext").disabled};
   if(analysisTab==="cross")s.analysis.cross={data:crossData,filter:crossFilterSnapshot,view:crossView,inputs:navInputs(navCrossInputs),options:navOptions("crossDeck"),rows:navNodes("crossRows"),texts:navTexts(navCrossTexts)};
  }
  if(s.page==="cards")s.cards={inputs:navInputs(navCardInputs),mode:researchMode,family:researchFamily,offset:researchOffset,total:researchTotal,rows:navNodes("researchGrid"),products:navNodes("researchProducts"),texts:navTexts(["researchStatus","researchPageText"]),series:navOptions("researchSeries"),prev:$("researchPrev").disabled,next:$("researchNext").disabled,raw:$("researchQuery").dataset.rawName};
@@ -105,7 +105,7 @@ async function navRestorePage(s){
  navBaseShow(s.page,{restore:visited});
  if(s.page==="jp"&&s.browser){const b=s.browser;browserTicket++;browserPending=false;browserMode=b.mode;browserGroup=b.group;browserSubgroup=b.sub;browserOffset=b.offset;browserData=b.data;browserKey=b.key;navInputsRestore(b.inputs);await renderEventBrowser();}
  if(s.page==="analysis"&&s.analysis&&role==="admin"){
-  const a=s.analysis;tierTicket++;tierDetailTicket++;tierData=a.data;tierFilterSnapshot=a.filter;tierMode=a.mode;tierGroup=a.group;tierOffset=a.offset;tierCount=a.count;
+  const a=s.analysis;tierTicket++;tierDetailTicket++;tierData=a.data;tierFilterSnapshot=a.filter;tierMode=a.mode;tierGroup=a.group;tierLeaf=a.leaf||"";navRestoreOptions("tierLeaf",a.leafOptions||[["","全部構築"]]);$("tierLeaf").value=tierLeaf;$("tierLeaf").hidden=a.leafHidden??true;tierOffset=a.offset;tierCount=a.count;
   navInputsRestore(a.inputs);tierDateUI();for(const [id,mode] of [["tierCsp","csp"],["tierShare","share"]]){$(id).classList.toggle("active",mode===tierMode);$(id).setAttribute("aria-pressed",String(mode===tierMode));}
   navTextsRestore(a.texts);$("tierRefresh").disabled=false;$("tierApplyDates").disabled=false;
   $("tierRows").hidden=!!a.group;$("tierDetail").hidden=!a.group;$("tierDetailRows").replaceChildren(...a.detail);$("tierPrev").disabled=a.prev;$("tierNext").disabled=a.next;

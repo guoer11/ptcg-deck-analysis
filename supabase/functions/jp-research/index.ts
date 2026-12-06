@@ -220,6 +220,14 @@ Deno.serve(async(req)=>{
   }
   const groupOK=(x:unknown)=>typeof x==="string"&&/^[a-z0-9-]{1,40}$/.test(x)&&!["mixed","unknown","pending"].includes(x);
   const deckOK=(x:unknown)=>typeof x==="string"&&/^[A-Za-z0-9]{6}-[A-Za-z0-9]{6}-[A-Za-z0-9]{6}$/.test(x);
+  if(p.action==="tier_family_list"){
+   const [families,members]=await Promise.all([db("research_tier_family?select=*&order=label.asc&limit=1000"),db("research_tier_family_member?select=*&limit=1000")]);return reply({families,members});
+  }
+  if(p.action==="tier_family_save"){
+   const key=p.key||"tf-"+crypto.randomUUID(),label=str(p.label??"",80),members=p.members??[],image=p.image??null,secondary=p.secondary??null,remove=p.remove??false;
+   if(!/^tf-[a-f0-9-]{36}$/.test(key)||typeof remove!=="boolean"||!remove&&(!label?.trim()||!Array.isArray(members)||members.length<1||members.length>100||!members.every(groupOK))||[image,secondary].some(x=>x!==null&&(typeof x!=="string"||x.length>500)))return reply({error:"主分類設定錯誤"},400);
+   return reply(await db("rpc/research_tier_family_save_v290",{p_key:key,p_label:label,p_members:members,p_image:image,p_secondary:secondary,p_delete:remove}));
+  }
   if(p.action==="rule_retire"){
    if(!groupOK(p.key)||typeof p.retired!=="boolean")return reply({error:"分類設定錯誤"},400);
    const v=await db("rpc/research_rule_retire",{p_key:p.key,p_retired:p.retired});
@@ -320,7 +328,7 @@ Deno.serve(async(req)=>{
   }
   if(p.action==="deck_browser"){
    const division=p.division??"",type=p.type??0,group=str(p.group??"",40),offset=p.offset??0;
-   if(!envOK(p.environment)||!["","ジュニア","シニア","オープン","マスター"].includes(division)||![0,1,2].includes(type)||group===null||!/^[a-z0-9-]*$/.test(group)||!Number.isInteger(offset)||offset<0||offset>100000)return reply({error:"查詢條件錯誤"},400);
+   if(!envOK(p.environment)||!["","ジュニア","シニア","オープン","マスター"].includes(division)||![0,1,2].includes(type)||group===null||!/^[a-z0-9-]*$/.test(group)||leaf===null||!/^[a-z0-9-]*$/.test(leaf)||!Number.isInteger(offset)||offset<0||offset>100000)return reply({error:"查詢條件錯誤"},400);
    const sub=str(p.subgroup??"",40);if(sub===null||!/^[a-z0-9-]*$/.test(sub))return reply({error:"子類型錯誤"},400);
    const [data,types]=await Promise.all([db("rpc/research_deck_browser_v130",{p_environment:p.environment,p_division:division,p_type:type,p_group:group,p_offset:offset,p_subgroup:sub}),db("research_deck_type?select=key,secondary_image_url&secondary_image_url=not.is.null&retired=eq.false&limit=1000")]);
    const secondary=new Map(types.map((t:any)=>[t.key,t.secondary_image_url]));
@@ -328,16 +336,16 @@ Deno.serve(async(req)=>{
    return reply(data);
   }
   if(p.action==="tier"){
-   const division=p.division??"",days=p.days??14,group=str(p.group??"",40),offset=p.offset??0;
+   const division=p.division??"",days=p.days??14,group=str(p.group??"",40),leaf=str(p.leaf??"",40),offset=p.offset??0;
    if(!envOK(p.environment)||!["","ジュニア","シニア","オープン","マスター"].includes(division)||![0,7,14,30].includes(days)||group===null||!/^[a-z0-9-]*$/.test(group)||!Number.isInteger(offset)||offset<0||offset>100000)return reply({error:"Tier 查詢條件錯誤"},400);
    const start=p.start_date??null,end=p.end_date??null;
    const validDate=(x:unknown):x is string=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+"T00:00:00Z"))&&new Date(x+"T00:00:00Z").toISOString().slice(0,10)===x;
    const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
    if(start!==null||end!==null){
     if(days!==0||!validDate(start)||!validDate(end)||start>end||end>today)return reply({error:"請選擇有效日期，開始日不得晚於結束日，且不得晚於日本今日。"},400);
-    return reply(await db("rpc/research_tier_v170",{p_environment:p.environment,p_division:division,p_days:0,p_group:group,p_offset:offset,p_start:start,p_end:end}));
+    return reply(await db("rpc/research_tier_v290",{p_environment:p.environment,p_division:division,p_days:0,p_group:group,p_offset:offset,p_start:start,p_end:end,p_leaf:leaf}));
    }
-   return reply(await db("rpc/research_tier_v150",{p_environment:p.environment,p_division:division,p_days:days,p_group:group,p_offset:offset}));
+   return reply(await db("rpc/research_tier_v290",{p_environment:p.environment,p_division:division,p_days:days,p_group:group,p_offset:offset,p_start:null,p_end:null,p_leaf:leaf}));
   }
   if(p.action==="deck_usage"||p.action==="deck_usage_details"){
    const division=p.division??"",days=p.days??0,type=p.type??0,deck=p.deck??"",print=p.print??false,start=p.start_date??null,end=p.end_date??null;
@@ -348,9 +356,9 @@ Deno.serve(async(req)=>{
    if(p.action==="deck_usage_details"){
     const name=str(p.name,200),category=p.category??null,cardId=p.card_id??null,sort=p.sort??"copies",offset=p.offset??0;
     if(!name||!name.trim()||(category!==null&&(typeof category!=="string"||category.length>40))||(cardId!==null&&!idOK(cardId))||(!print&&cardId!==null)||!["copies","date","rank"].includes(sort)||!Number.isSafeInteger(offset)||offset<0||offset>1000000||offset%24!==0)return reply({error:"卡牌使用牌組查詢條件錯誤"},400);
-    return reply(await db("rpc/research_deck_usage_details_v1100",{...filters,p_name:name,p_category:category,p_card_id:cardId,p_sort:sort,p_offset:offset}));
+    return reply(await db("rpc/research_deck_usage_details_v290",{...filters,p_name:name,p_category:category,p_card_id:cardId,p_sort:sort,p_offset:offset}));
    }
-   return reply(await db("rpc/research_deck_usage_v180",filters));
+   return reply(await db("rpc/research_deck_usage_v290",filters));
   }
   if(p.action==="stats"){
    const q=str(p.query??"",120);if(!envOK(p.environment)||q===null)return reply({error:"Invalid query"},400);
