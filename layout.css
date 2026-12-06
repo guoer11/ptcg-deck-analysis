@@ -107,5 +107,12 @@ body:has(#siteBack:not([hidden])) .page-content{padding-bottom:90px}
 /* v2.8.0 official event capacity, separate from actual attendance */
 .event-size{display:block;font-size:12px;line-height:1.5;font-weight:650;color:#365b80;overflow-wrap:anywhere}#eventSizeDetail,#modalEventSize{font-size:14px;background:#edf3fa;border-radius:7px;padding:7px 10px;margin:8px 0}.browser-event-card .event-size,.browser-deck-card .event-size{margin:0;text-align:left}@media(max-width:700px){.browser-deck-card .event-size{font-size:11px}}
 
-/* v2.8.2 follow-up: compact remove icon separate from image gestures. */
-#editorCards .ed-art-wrap{position:relative;width:100%;min-width:0}#editorCards .ed-card-remove{position:absolute;top:2px;right:2px;z-index:2;display:grid;place-items:center;width:32px;height:32px;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:#fff;font:700 18px/1 system-ui,sans-serif;cursor:pointer;isolation:isolate;touch-action:manipulation}#editorCards .ed-card-remove::before{content:"";position:absolute;inset:4px;border-radius:50%;background:#25384be8;box-shadow:0 0 0 1px #ffffffd9;z-index:-1}#editorCards .ed-card-remove:hover::before,#editorCards .ed-card-remove:focus-visible::before{background:#b43a40}#editorCards .ed-card-remove:focus-visible{outline:2px solid #236ab2;outline-offset:1px}#editorCards .ed-card-remove:disabled{opacity:.45;cursor:default}@media(pointer:coarse){#editorCards .ed-card-remove{width:40px;height:40px}#editorCards .ed-card-remove::before{inset:8px}}
+/* v2.8.2 follow-up: a dedicated top-right control row, outside the card image. */
+#editorCards .ed-art-wrap{display:flex;flex-direction:column;align-items:stretch;position:relative;width:100%;min-width:0;box-sizing:border-box}
+#editorCards .ed-card-remove{position:relative;align-self:flex-end;flex:0 0 auto;margin:-5px -5px 1px 0;display:grid;place-items:center;width:30px;height:30px;min-width:0;min-height:0;padding:0;border:0;border-radius:6px;background:transparent;color:#526579;font:600 19px/1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+#editorCards .ed-card-remove:hover,#editorCards .ed-card-remove:focus-visible{background:#f9e6e7;color:#a82f37}
+#editorCards .ed-card-remove:focus-visible{outline:2px solid #236ab2;outline-offset:-2px}
+#editorCards .ed-card-remove:disabled{opacity:.45;cursor:default}
+@media(max-width:600px){#editorCards .ed-card-remove{margin:-3px -3px 1px 0}}
+@media(pointer:coarse){#editorCards .ed-card-remove{width:36px;height:36px}}
+
