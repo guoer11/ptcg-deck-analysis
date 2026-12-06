@@ -174,7 +174,7 @@ $("analysisTierTab").onclick=()=>navTransition(()=>analysisSelectTab("tier",{scr
 $("analysisCrossTab").onclick=()=>navTransition(()=>analysisSelectTab("cross",{scroll:true}));
 $("analysisTabs").addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;e.preventDefault();const target=e.key==="Home"?"tier":e.key==="End"?"cross":analysisTab==="tier"?"cross":"tier";navTransition(()=>analysisSelectTab(target,{scroll:true}));$(target==="tier"?"analysisTierTab":"analysisCrossTab").focus({preventScroll:true});});
 analysisTopbarOffset();window.addEventListener("resize",analysisTopbarOffset);if(typeof ResizeObserver==="function"){const header=document.querySelector("header.topbar");if(header)new ResizeObserver(analysisTopbarOffset).observe(header);}
-function researchInvalidateCatalog(){
+function researchInvalidateCatalog(){if(typeof edClearSearchCache==="function")edClearSearchCache();
  researchCardsDirty=true;researchSeriesRows=[];researchProductRows=[];
  // Ignore results of requests begun before the completed catalog update.
  researchLoading++;researchDetailLoading++;researchCrossLoading++;crossUsageReset();
