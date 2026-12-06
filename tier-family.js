@@ -11,7 +11,8 @@ function tfRenderArt(){if(!tfDraft)return;$("tierFamilyMainArt").replaceChildren
 function tfRenderMembers(){
  if(!tfDraft)return;const root=$("tierFamilyMembers"),q=$("tierFamilyFilter").value.trim().toLowerCase();root.replaceChildren();
  const used=new Map((tfData?.members||[]).map(m=>[m.group_key,m.family_key]));
- for(const t of tfTypes().slice().sort((a,b)=>a.label.localeCompare(b.label,"zh-Hant"))){
+ const valid=tfTypes(),keys=new Set(valid.map(t=>t.key)),retired=[...tfDraft.members].filter(k=>!keys.has(k)).map(key=>({key,label:tfTypeLabel(key)+"（已停用，請取消勾選）",retired:true}));
+ for(const t of [...valid,...retired].sort((a,b)=>a.label.localeCompare(b.label,"zh-Hant"))){
   if(q&&!t.label.toLowerCase().includes(q))continue;const other=used.get(t.key),blocked=other&&other!==tfDraft.key;
   const l=elem("label"),c=elem("input");c.type="checkbox";c.checked=tfDraft.members.has(t.key);c.disabled=!!blocked||tfBusy;
   c.onchange=()=>{if(!tfDraft)return;c.checked?tfDraft.members.add(t.key):tfDraft.members.delete(t.key);};
@@ -38,9 +39,9 @@ function tfRefreshStats(){
 async function tfSave(removeKey=null){
  if(tfBusy||role!=="admin"||!tfData)return;
  const draft=tfDraft,label=$("tierFamilyName").value.trim(),members=draft?[...draft.members]:[];
- if(!removeKey&&(!draft||!label||!members.length)){tfStatus("請輸入主分類名稱及至少一種構築。");return;}
+ if(!removeKey&&(!draft||!label||!members.length)){tfStatus("請輸入主分類名稱及至少一種構築。");return;}if(!removeKey&&members.some(k=>!tfTypes().some(t=>t.key===k))){tfStatus("請先取消已停用分類的勾選。");return;}
  const epoch=sessionEpoch;tfBusy=true;$("tierFamilySave").disabled=true;$("tierFamilyNew").disabled=true;
- try{await researchCall("tier_family_save",removeKey?{key:removeKey,remove:true}:{key:draft.key,label,members,image:draft.image,secondary:draft.secondary});if(epoch!==sessionEpoch)return;tfCancel();tfRefreshStats();await tfLoad();tfStatus(removeKey?"已解除合併，原辨識分類保留。":"已儲存，Tier 將依新分類重新統計。");}
+ try{await researchCall("tier_family_save",removeKey?{key:removeKey,remove:true}:{key:draft.key,label,members,image:draft.image,secondary:draft.secondary});if(epoch!==sessionEpoch)return;tfCancel();tfRefreshStats();await tfLoad();if(epoch!==sessionEpoch||!tfDialog.open)return;tfStatus(removeKey?"已解除合併，原辨識分類保留。":"已儲存，Tier 將依新分類重新統計。");}
  catch(e){if(epoch===sessionEpoch)tfStatus(e.message);}
  finally{tfBusy=false;$("tierFamilySave").disabled=false;$("tierFamilyNew").disabled=false;tfRenderMembers();}
 }
@@ -57,3 +58,5 @@ $("tierFamilyNew").onclick=()=>tfEdit();$("tierFamilyCancel").onclick=()=>{if(!t
 $("tierFamilyPickMain").onclick=()=>tfStartArt("image");$("tierFamilyPickSecondary").onclick=()=>tfStartArt("secondary");
 $("tierFamilyClearMain").onclick=()=>{if(tfDraft&&!tfBusy){tfDraft.image=null;tfRenderArt();}};$("tierFamilyClearSecondary").onclick=()=>{if(tfDraft&&!tfBusy){tfDraft.secondary=null;tfRenderArt();}};
 $("tierFamilyArtCancel").onclick=tfCloseArt;$("tierFamilyArtGo").onclick=()=>{tfArtOffset=0;tfSearchArt();};$("tierFamilyArtQuery").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();$("tierFamilyArtGo").click();}};$("tierFamilyArtMarket").onchange=()=>$("tierFamilyArtGo").click();$("tierFamilyArtPrev").onclick=()=>{tfArtOffset=Math.max(0,tfArtOffset-48);tfSearchArt();};$("tierFamilyArtNext").onclick=()=>{if(tfArtOffset+48<tfArtTotal){tfArtOffset+=48;tfSearchArt();}};
+
+function tfReset(){tfTicket++;tfArtTicket++;tfBusy=false;tfData=null;tfCancel();$("tierFamilyList").replaceChildren();$("tierFamilyName").value="";tfStatus("");if(tfDialog.open)tfDialog.close();}
