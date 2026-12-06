@@ -144,3 +144,6 @@ v2.8.2 follow-up: remove the dedicated top control row and per-card market/stand
 v2.8.2 follow-up: same-version asset update detection compares versioned local JS/CSS links in the deployed index with the running page, without changing VERSION. The check is throttled, runs on page visibility/return and periodically, and does not automatically reload same-version changes during an open dialog or unsaved draft. Already-loaded clients using the previous version-only checker need one manual fresh-page load to obtain the new checker.
 
 v2.8.2 follow-up: align the remove icon closer to the tile's outer right edge and use a single-line, responsive card name. Names shrink as needed to a 9px minimum; exceptionally long names use an ellipsis, retaining the full tooltip and card detail. No extra row or image overlay.
+
+## v2.8.3 Taiwan default for rule artwork
+The main/secondary artwork pickers default to Taiwan cards and still allow Japan. Required/excluded card rule pickers remain Japan-only, preserving Japanese card ID matching. No database changes.
