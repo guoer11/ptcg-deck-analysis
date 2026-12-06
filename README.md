@@ -138,3 +138,5 @@ Click/tap a card image to open existing card-effect details; drag the image dire
 v2.8.2 follow-up: the separate remove row is replaced by a top-right × overlay. It is a sibling of the card image action, so tapping it removes the entire card entry without opening details or starting a drag. The quantity controls remain below the image.
 
 v2.8.2 follow-up: the remove × is moved into a dedicated, normal-flow row aligned to the outer card tile's top-right edge. This reserves vertical space for the entire touch target on desktop and mobile, rather than covering the card image or its HP/type symbols. The image remains full width.
+
+v2.8.2 follow-up: remove the dedicated top control row and per-card market/standard text. The remove × shares the right side of the existing card-name row, outside the card art; full-width art, quantity controls and the overall standard-validation counter remain. Card-name tooltip retains per-card validation status. No database changes.
