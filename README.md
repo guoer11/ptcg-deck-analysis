@@ -131,3 +131,6 @@ Event cards, deck browser/Tier/usage detail cards and deck/event dialogs show of
 
 ## v2.8.1 Default to latest environment
 Japanese event browsing, Tier ranking and deck construction analysis select the newest effective JP environment on initial load. Options are newest, previous, unassigned, all; explicit selections remain while the session is active and valid. New login resets the default. No database changes.
+
+## v2.8.2 Simplified editor card controls
+Click/tap a card image to open existing card-effect details; drag the image directly to reorder within its category. Touch requires a 320ms hold, and ordinary vertical swipes remain available. Focused images support arrow-key reordering. The per-card effect, replace and drag/arrow buttons are removed; quantity and removal stay. Underlying picker and official conversion functions are retained. No database changes.

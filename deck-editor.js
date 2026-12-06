@@ -9,7 +9,7 @@ function edCard(c){const count=Number(c.count);if(!["JP","TW"].includes(c.market
 const edCategoryRank=c=>{const i=edCategories.indexOf(c.category);return i<0?edCategories.length-1:i;};
 function edOrdered(cards){return cards.slice().sort((a,b)=>edCategoryRank(a)-edCategoryRank(b));}
 function edMoveCards(cards,from,to){if(!Number.isInteger(from)||!Number.isInteger(to)||from===to||!cards[from]||!cards[to]||cards[from].category!==cards[to].category)return null;const next=cards.slice();const [card]=next.splice(from,1);next.splice(to,0,card);return next;}
-function edMove(from,to){if(!ed||edBusy)return;const next=edMoveCards(ed.cards,from,to);if(!next)return;ed.cards=next;edChanged();const tile=$("editorCards").querySelector("[data-ed-index=\""+to+"\"]");tile?.querySelector(".ed-drag-handle")?.focus({preventScroll:true});}
+function edMove(from,to){if(!ed||edBusy)return;const next=edMoveCards(ed.cards,from,to);if(!next)return;ed.cards=next;edChanged();const tile=$("editorCards").querySelector("[data-ed-index=\""+to+"\"]");tile?.querySelector(".ed-card-image-action")?.focus({preventScroll:true});}
 function edMerge(cards){const map=new Map();for(const raw of cards){const c=edCard(raw),k=edKey(c),old=map.get(k);if(old){old.count+=c.count;if(old.count>60)throw Error("單張卡牌數量超過60");old.ace=old.ace||c.ace;}else map.set(k,c);}return edOrdered([...map.values()]);}
 function edTotal(){return ed?.cards.reduce((n,c)=>n+c.count,0)||0;}
 function edCheck(cards){const totals=new Map();let total=0,tw=0,ace=0;for(const c of cards){total+=c.count;if(c.market==="TW")tw+=c.count;if(c.ace)ace+=c.count;if(edBasicName(c.name))continue;const name=edName(c).replace(/\s*[（(]ACE\s*SPEC[）)]\s*/gi,"").replace(/\s+/g,"");totals.set(name,(totals.get(name)||0)+c.count);}return {total,tw,ace,over:[...totals].filter(x=>x[1]>4)};}
@@ -26,37 +26,58 @@ function edChanged(){if(ed)ed.cards=edOrdered(ed.cards);$("editorOfficialResult"
 function edImg(c){const img=elem("img");img.alt=edName(c);img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";if(safeCardImage(c.image_url))img.src=c.image_url;else img.alt="卡圖暫無："+edName(c);img.onerror=()=>{img.removeAttribute("src");img.alt="卡圖暫無："+edName(c);};return img;}
 function edRender(){edDragStop();if(!ed)return;const check=edCheck(ed.cards),root=$("editorCards");$("editorTotal").textContent=check.total+" / 60 張";$("editorTotal").classList.toggle("editor-complete",check.total===60);const verified=ed.cards.filter(edStandardOK).reduce((n,c)=>n+c.count,0);$("editorMapped").textContent="標準清單已確認 "+verified+" / "+check.total+" 張";$("editorDirty").textContent=edDirty?"尚未儲存":"已儲存";$("editorSource").textContent=ed.source_code?"來源"+(ed.source_market==="TW"?"台灣":"日本")+"牌組："+ed.source_code:"自建牌組";$("editorRestore").disabled=edBusy||!ed.source_code;$("editorCopyIds").disabled=edBusy||check.total!==60||verified!==60;$("editorConvert").disabled=edBusy||!ed.cards.length;$("editorIssue").disabled=edBusy||check.total!==60;$("editorPreference").disabled=edBusy;
  $("editorWarnings").textContent=[check.total!==60?"正式牌組需60張":null,check.tw<check.total?"仍有 "+(check.total-check.tw)+" 張日本版本，可逐張選擇台灣替代卡":null,...check.over.map(([n,k])=>n+" 共 "+k+" 張（同名上限需確認）"),check.ace>1?"已辨識的 ACE SPEC 超過1張":null,"完整賽制、例外張數及發售狀態仍須以台灣官網確認"].filter(Boolean).join("；");
- root.replaceChildren();for(const [title,cats] of [["寶可夢",["pke"]],["物品",["gds"]],["支援者",["sup"]],["寶可夢道具",["tool"]],["競技場",["sta"]],["能量",["ene"]],["其他／待確認",["unknown"]]]){const list=ed.cards.map((c,i)=>({c,i})).filter(x=>cats.includes(x.c.category));if(!list.length)continue;root.append(elem("h3",title+"（"+list.reduce((n,x)=>n+x.c.count,0)+" 張）"));const grid=elem("div",undefined,"editor-card-grid");for(const {c,i} of list){const tile=elem("article",undefined,"editor-card"),art=elem("div",undefined,"editor-art");tile.dataset.edIndex=String(i);tile.dataset.edCategory=c.category;art.append(edImg(c),elem("span","×"+c.count,"editor-count"));tile.append(art,elem("strong",edName(c)),elem("small",c.market==="TW"?"台灣版本"+(edStandardOK(c)?"｜標準清單已確認":"｜標準待確認"):"日本版本"+(c.zh?"｜已有中文名稱":""),c.market==="TW"?"editor-tw":"warn"));const qty=elem("div",undefined,"editor-qty");const minus=btn("−",()=>edAdjust(i,-1)),plus=btn("＋",()=>edAdjust(i,1));minus.disabled=edBusy||c.count<=1;plus.disabled=edBusy||edTotal()>=120||c.count>=60;qty.append(minus,elem("b",c.count),plus);tile.append(qty);const pos=list.findIndex(x=>x.i===i),order=elem("div",undefined,"ed-order-row"),left=btn("←",()=>edMove(i,list[pos-1]?.i)),right=btn("→",()=>edMove(i,list[pos+1]?.i)),handle=elem("button","⠿ 拖曳","ed-drag-handle");handle.type="button";handle.title="拖曳卡牌調整同類順序";handle.setAttribute("aria-label","拖曳排序 "+edName(c)+"；亦可用左右方向鍵");handle.disabled=edBusy||list.length<2;left.disabled=edBusy||pos===0;right.disabled=edBusy||pos===list.length-1;left.setAttribute("aria-label","往前移動 "+edName(c));right.setAttribute("aria-label","往後移動 "+edName(c));handle.onpointerdown=e=>edDragStart(e,i,handle,tile);handle.onkeydown=e=>{if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();edMove(i,list[pos+(["ArrowLeft","ArrowUp"].includes(e.key)?-1:1)]?.i);}};order.append(left,handle,right);tile.append(order);const actions=elem("div",undefined,"editor-card-actions"),replace=btn(c.market==="JP"?"選擇台灣卡":"更換卡牌",()=>edOpenPicker(i)),remove=btn("移除",()=>{if(edBusy)return;ed.cards.splice(i,1);edChanged();});replace.disabled=remove.disabled=edBusy;const info=btn("卡牌效果",()=>openResearchCard({...c,other_name:c.zh}));info.disabled=edBusy;actions.append(info,replace,remove);tile.append(actions);grid.append(tile);}root.append(grid);}if(!ed.cards.length)root.append(elem("p","請按「加入卡牌」開始組牌。","muted"));
+ root.replaceChildren();for(const [title,cats] of [["寶可夢",["pke"]],["物品",["gds"]],["支援者",["sup"]],["寶可夢道具",["tool"]],["競技場",["sta"]],["能量",["ene"]],["其他／待確認",["unknown"]]]){const list=ed.cards.map((c,i)=>({c,i})).filter(x=>cats.includes(x.c.category));if(!list.length)continue;root.append(elem("h3",title+"（"+list.reduce((n,x)=>n+x.c.count,0)+" 張）"));const grid=elem("div",undefined,"editor-card-grid");for(const {c,i} of list){const tile=elem("article",undefined,"editor-card"),art=elem("button",undefined,"editor-art ed-card-image-action");tile.dataset.edIndex=String(i);tile.dataset.edCategory=c.category;art.type="button";art.disabled=edBusy;const image=edImg(c);image.draggable=false;art.append(image,elem("span","×"+c.count,"editor-count"));art.title="點擊查看卡牌效果；按住圖片拖曳排序";art.setAttribute("aria-label","查看 "+edName(c)+" 卡牌效果；可用方向鍵調整同類順序");art.onpointerdown=e=>edDragStart(e,i,art,tile);art.onclick=e=>{if(edBusy||edDrag|| (e.detail!==0&&art.dataset.suppressClick==="1"))return;openResearchCard({...c,other_name:c.zh});};art.oncontextmenu=e=>e.preventDefault();art.onkeydown=e=>{if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();const pos=list.findIndex(x=>x.i===i);edMove(i,list[pos+(["ArrowLeft","ArrowUp"].includes(e.key)?-1:1)]?.i);}};tile.append(art,elem("strong",edName(c)),elem("small",c.market==="TW"?"台灣版本"+(edStandardOK(c)?"｜標準清單已確認":"｜標準待確認"):"日本版本"+(c.zh?"｜已有中文名稱":""),c.market==="TW"?"editor-tw":"warn"));const qty=elem("div",undefined,"editor-qty");const minus=btn("−",()=>edAdjust(i,-1)),plus=btn("＋",()=>edAdjust(i,1));minus.disabled=edBusy||c.count<=1;plus.disabled=edBusy||edTotal()>=120||c.count>=60;qty.append(minus,elem("b",c.count),plus);tile.append(qty);const actions=elem("div",undefined,"editor-card-actions"),remove=btn("移除",()=>{if(edBusy)return;ed.cards.splice(i,1);edChanged();});remove.disabled=edBusy;actions.append(remove);tile.append(actions);grid.append(tile);}root.append(grid);}if(!ed.cards.length)root.append(elem("p","請按「加入卡牌」開始組牌。","muted"));
 }
-// Pointer-based drag handle works with mouse, touch and pen without hijacking card-image taps.
+// Tap opens card details. Desktop drags after movement; touch drags after a deliberate hold.
+// pan-y keeps normal vertical scrolling available, including gestures starting on a card.
 let edDrag=null;
 function edDragTarget(){
  const d=edDrag;if(!d)return;
  const target=document.elementFromPoint(d.x,d.y)?.closest("#editorCards [data-ed-index]");
  const next=target&&target.dataset.edCategory===d.category?Number(target.dataset.edIndex):null;
- if(d.target!==target||d.to!==next){d.target?.classList.remove("ed-drop-target");d.target=next!==null&&next!==d.from?target:null;d.to=next;d.target?.classList.add("ed-drop-target");}
+ d.target?.classList.remove("ed-drop-target");d.target=next!==null&&next!==d.from?target:null;d.to=next;d.target?.classList.add("ed-drop-target");
 }
 function edDragFrame(){
- const d=edDrag;if(!d)return;
- if(d.moved){const panel=$("editorPanel"),r=panel.getBoundingClientRect(),edge=65;let step=0;
+ const d=edDrag;if(!d||!d.moved)return;
+ const panel=$("editorPanel"),r=panel.getBoundingClientRect(),edge=65;let step=0;
  if(d.y>r.bottom-edge&&d.y<r.bottom+20)step=Math.min(18,Math.ceil((d.y-r.bottom+edge)/4));
  else if(d.y<r.top+edge&&d.y>r.top-20)step=-Math.min(18,Math.ceil((r.top+edge-d.y)/4));
- if(step){panel.scrollTop+=step;edDragTarget();}}
+ if(step){panel.scrollTop+=step;edDragTarget();}
  d.frame=requestAnimationFrame(edDragFrame);
 }
+function edDragActivate(d){
+ if(edDrag!==d||d.moved||d.cancelled)return;
+ d.moved=true;d.handle.dataset.suppressClick="1";d.tile.classList.add("ed-dragging");edDragTarget();d.frame=requestAnimationFrame(edDragFrame);
+}
 function edDragStop(){
- const d=edDrag;if(!d)return;edDrag=null;cancelAnimationFrame(d.frame);d.tile.classList.remove("ed-dragging");d.target?.classList.remove("ed-drop-target");
+ const d=edDrag;if(!d)return;edDrag=null;clearTimeout(d.hold);cancelAnimationFrame(d.frame);d.tile.classList.remove("ed-dragging");d.target?.classList.remove("ed-drop-target");
  d.handle.removeEventListener("pointermove",edDragMove);d.handle.removeEventListener("pointerup",edDragEnd);d.handle.removeEventListener("pointercancel",edDragCancel);d.handle.removeEventListener("lostpointercapture",edDragCancel);
  if(d.handle.hasPointerCapture(d.id))d.handle.releasePointerCapture(d.id);
 }
 function edDragStart(e,from,handle,tile){
  if(edBusy||!ed?.cards[from]||e.button!==0||e.isPrimary===false)return;
- e.preventDefault();edDragStop();edDrag={id:e.pointerId,from,category:ed.cards[from].category,handle,tile,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,to:null,target:null,moved:false,frame:0};
- handle.setPointerCapture(e.pointerId);handle.addEventListener("pointermove",edDragMove);handle.addEventListener("pointerup",edDragEnd);handle.addEventListener("pointercancel",edDragCancel);handle.addEventListener("lostpointercapture",edDragCancel);edDrag.frame=requestAnimationFrame(edDragFrame);
+ edDragStop();delete handle.dataset.suppressClick;
+ const d={id:e.pointerId,from,category:ed.cards[from].category,handle,tile,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,to:null,target:null,moved:false,cancelled:false,touch:e.pointerType==="touch",hold:0,frame:0,sortable:ed.cards.filter(c=>c.category===ed.cards[from].category).length>1};
+ edDrag=d;
+ handle.setPointerCapture(e.pointerId);handle.addEventListener("pointermove",edDragMove);handle.addEventListener("pointerup",edDragEnd);handle.addEventListener("pointercancel",edDragCancel);handle.addEventListener("lostpointercapture",edDragCancel);
+ if(d.touch&&d.sortable)d.hold=setTimeout(()=>edDragActivate(d),320);
 }
-function edDragMove(e){const d=edDrag;if(!d||d.id!==e.pointerId)return;d.x=e.clientX;d.y=e.clientY;if(!d.moved&&Math.hypot(d.x-d.startX,d.y-d.startY)>6){d.moved=true;d.tile.classList.add("ed-dragging");}if(d.moved)edDragTarget();}
-function edDragEnd(e){const d=edDrag;if(!d||d.id!==e.pointerId)return;edDragMove(e);const from=d.from,to=d.to,moved=d.moved;edDragStop();if(moved&&to!==null)edMove(from,to);}
-function edDragCancel(e){if(edDrag?.id===e.pointerId)edDragStop();}
+function edDragMove(e){
+ const d=edDrag;if(!d||d.id!==e.pointerId)return;d.x=e.clientX;d.y=e.clientY;
+ const distance=Math.hypot(d.x-d.startX,d.y-d.startY);
+ if(!d.moved&&distance>8){
+  if(d.touch||!d.sortable){clearTimeout(d.hold);d.cancelled=true;d.handle.dataset.suppressClick="1";}
+  else edDragActivate(d);
+ }
+ if(d.moved)edDragTarget();
+}
+function edDragEnd(e){
+ const d=edDrag;if(!d||d.id!==e.pointerId)return;edDragMove(e);
+ const from=d.from,to=d.to,moved=d.moved;
+ if(d.cancelled||moved)d.handle.dataset.suppressClick="1";
+ edDragStop();if(moved&&to!==null&&to!==from)edMove(from,to);
+}
+function edDragCancel(e){if(edDrag?.id===e.pointerId){edDrag.handle.dataset.suppressClick="1";edDragStop();}}
 function edAdjust(i,delta){if(edBusy||!ed?.cards[i])return;const c=ed.cards[i],n=c.count+delta;if(n<1||n>60||edTotal()+delta>120)return;c.count=n;edChanged();}
 
 function edImportInput(value,market){
