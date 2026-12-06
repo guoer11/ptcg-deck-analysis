@@ -128,3 +128,6 @@ Stable category order (Pokémon, items, supporters, tools, stadiums, energy, the
 
 ## v2.8.0 Official event size labels
 Event cards, deck browser/Tier/usage detail cards and deck/event dialogs show official event capacity from existing jp_events metadata. Capacity is explicitly labeled as a limit. Unverified actual attendance is omitted from the display, and published ranking counts are never substituted. Missing metadata is resolved with a session-scoped cache and a shared paginated request to the existing authorized events endpoint. No database or edge deployment needed.
+
+## v2.8.1 Default to latest environment
+Japanese event browsing, Tier ranking and deck construction analysis select the newest effective JP environment on initial load. Options are newest, previous, unassigned, all; explicit selections remain while the session is active and valid. New login resets the default. No database changes.
