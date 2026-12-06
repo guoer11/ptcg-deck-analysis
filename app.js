@@ -63,7 +63,7 @@ $("logout").onclick=async()=>{const auth=credential;resetLocalLogin();if(auth?.A
 // Official capacity is a venue limit, not verified attendance. Never infer attendance from published rankings.
 const eventSizeCache=new Map();let eventSizeFlight=null,eventSizeGeneration=0,eventSizeComplete=false;
 function eventCapacity(e){const n=e?.capacity;return Number.isSafeInteger(n)&&n>0?n:null;}
-function eventSizeText(e){const n=eventCapacity(e);return (n===null?"定員未提供":"定員 "+n.toLocaleString("zh-TW")+" 人")+"｜實際參賽未確認";}
+function eventSizeText(e){const n=eventCapacity(e);return n===null?"定員未提供":"定員 "+n.toLocaleString("zh-TW")+" 人";}
 function eventSizeSeed(rows){for(const e of rows||[]){if(Number.isSafeInteger(Number(e.event_id))&&Object.hasOwn(e,"capacity"))eventSizeCache.set(String(e.event_id),e);}}
 function eventSizeReset(){eventSizeGeneration++;eventSizeFlight=null;eventSizeComplete=false;eventSizeCache.clear();}
 async function eventSizeLookup(id){
@@ -79,7 +79,7 @@ async function eventSizeLookup(id){
 function eventSizeFill(node,e){
  const id=e?.event_id,key=String(id),epoch=sessionEpoch;eventSizeSeed([e||{}]);eventSizeSeed(events);
  const known=Object.hasOwn(e||{},"capacity")?e:eventSizeCache.get(key);
- node.textContent=known?eventSizeText(known):id?"定員讀取中…｜實際參賽未確認":eventSizeText(null);
+ node.textContent=known?eventSizeText(known):id?"定員讀取中…":eventSizeText(null);
  if(!known&&id){eventSizeLookup(id).then(v=>{if(epoch===sessionEpoch&&node.dataset.eventSizeId===key)node.textContent=eventSizeText(v);});}
  node.dataset.eventSizeId=key;return node;
 }
@@ -587,7 +587,7 @@ async function loadAccount(){
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
 
-const SITE_RELEASE="2.8.0",SITE_BUILD="20261206-event-size";
+const SITE_RELEASE="2.8.0",SITE_BUILD="20261206-event-size-label";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);
