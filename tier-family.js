@@ -32,9 +32,9 @@ async function tfLoad(){
 }
 function tfRefreshStats(){
  tierTicket++;tierCloseDetail();tierData=null;tierFilterSnapshot=null;tierExportSync();$("tierRows").replaceChildren();
- researchCrossLoading++;crossData=null;crossFilterSnapshot=null;$("crossRows").replaceChildren();analysisVisited={tier:false,cross:false};
+ researchCrossLoading++;crossData=null;crossFilterSnapshot=null;$("crossRows").replaceChildren();analysisVisited={tier:false,cross:false,trend:false};if(typeof trendInvalidate==="function")trendInvalidate();
  // History snapshots made before a grouping edit must not revive outdated aggregates.
- if(typeof navEntries!=="undefined")for(const e of navEntries.values())if(e.s?.analysis){e.s.analysis.data=null;e.s.analysis.detail=[];e.s.analysis.detailReady=false;e.s.analysis.group="";e.s.analysis.leaf="";if(e.s.analysis.cross)e.s.analysis.cross.data=null;}
+ if(typeof navEntries!=="undefined")for(const e of navEntries.values())if(e.s?.analysis){e.s.analysis.data=null;e.s.analysis.detail=[];e.s.analysis.detailReady=false;e.s.analysis.group="";e.s.analysis.leaf="";if(e.s.analysis.cross)e.s.analysis.cross.data=null;if(e.s.analysis.trend)e.s.analysis.trend.data=null;}
 }
 async function tfSave(removeKey=null){
  if(tfBusy||role!=="admin"||!tfData)return;

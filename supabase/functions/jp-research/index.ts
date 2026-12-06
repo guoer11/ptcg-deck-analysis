@@ -335,6 +335,13 @@ Deno.serve(async(req)=>{
    if(Array.isArray(data.groups))for(const g of data.groups)g.secondary_image=secondary.get(g.group_key)||null;
    return reply(data);
   }
+  if(p.action==="environment_trend"){
+   const division=p.division??"",level=p.level??"group",periods=p.periods;
+   const validDate=(x:unknown):x is string=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+"T00:00:00Z"))&&new Date(x+"T00:00:00Z").toISOString().slice(0,10)===x;
+   const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+   if(!envOK(p.environment)||!["","ジュニア","シニア","オープン","マスター"].includes(division)||!["group","leaf"].includes(level)||!Array.isArray(periods)||periods.length<2||periods.length>10||!periods.every((q:any)=>q&&validDate(q.start)&&validDate(q.end)&&q.start<=q.end&&q.end<=today&&q.start>="2000-01-01"&&(Date.parse(q.end)-Date.parse(q.start))/86400000<=366))return reply({error:"趨勢分析日期或條件錯誤"},400);
+   return reply(await db("rpc/research_trend_v2100",{p_environment:p.environment,p_division:division,p_periods:periods.map((q:any)=>({start:q.start,end:q.end})),p_level:level}));
+  }
   if(p.action==="tier"){
    const division=p.division??"",days=p.days??14,group=str(p.group??"",40),leaf=str(p.leaf??"",40),offset=p.offset??0;
    if(!envOK(p.environment)||!["","ジュニア","シニア","オープン","マスター"].includes(division)||![0,7,14,30].includes(days)||group===null||!/^[a-z0-9-]*$/.test(group)||!Number.isInteger(offset)||offset<0||offset>100000)return reply({error:"Tier 查詢條件錯誤"},400);

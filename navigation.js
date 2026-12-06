@@ -6,7 +6,7 @@ let navDialogs=[];
 const navBaseShow=showPage,navBaseEvent=openEventDetail,navBaseTier=tierOpenDetail,navBaseCross=crossFromTier,navBaseBrowser=browserSwitch;
 const navBaseAnalysis=analysisSelectTab,navBaseResearchMode=researchSetMode;
 const navInputs=ids=>Object.fromEntries(ids.map(id=>[id,$(id).value]));
-function navInputsRestore(values){for(const [id,value] of Object.entries(values||{})){const el=$(id);if(el&&el.tagName==="SELECT"&&value&&!Array.from(el.options).some(o=>o.value===value)){if(["filterEnv","crossEnv","tierEnv","scanEnv"].includes(id)){el.value="";continue;}el.append(new Option(value,value));}if(el)el.value=value;}}
+function navInputsRestore(values){for(const [id,value] of Object.entries(values||{})){const el=$(id);if(el&&el.tagName==="SELECT"&&value&&!Array.from(el.options).some(o=>o.value===value)){if(["filterEnv","crossEnv","tierEnv","scanEnv","trendEnv"].includes(id)){el.value="";continue;}el.append(new Option(value,value));}if(el)el.value=value;}}
 const navNodes=id=>Array.from($(id).childNodes);
 const navOptions=id=>Array.from($(id).options,o=>[o.value,o.textContent]);
 function navRestoreOptions(id,options){$(id).replaceChildren(...options.map(([value,label])=>new Option(label,value)));}
@@ -24,6 +24,7 @@ function navCapture(){
  if(s.page==="eventDetail")s.event={target:eventDetailTarget,current:current&&Number(current.event.event_id)===Number(eventDetailTarget?.event_id)?current:null,search:$("deckSearch").value,byId:new Map(catalogById),byName:new Map(catalogByName),manual:new Map(manualNames)};
  if(s.page==="analysis"&&role==="admin"){
   s.analysis={tab:analysisTab,group:tierGroup,leaf:tierLeaf,leafOptions:navOptions("tierLeaf"),leafHidden:$("tierLeaf").hidden,mode:tierMode,offset:tierOffset,count:tierCount,data:tierData,filter:tierFilterSnapshot,inputs:navInputs(navTierInputs),texts:navTexts(navTierTexts),detail:navNodes("tierDetailRows"),detailReady:!!$("tierDetailRows").childNodes.length,prev:$("tierPrev").disabled,next:$("tierNext").disabled};
+  if(analysisTab==="trend"&&typeof trendCapture==="function")s.analysis.trend=trendCapture();
   if(analysisTab==="cross")s.analysis.cross={data:crossData,filter:crossFilterSnapshot,view:crossView,inputs:navInputs(navCrossInputs),options:navOptions("crossDeck"),rows:navNodes("crossRows"),texts:navTexts(navCrossTexts)};
  }
  if(s.page==="cards")s.cards={inputs:navInputs(navCardInputs),mode:researchMode,family:researchFamily,offset:researchOffset,total:researchTotal,rows:navNodes("researchGrid"),products:navNodes("researchProducts"),texts:navTexts(["researchStatus","researchPageText"]),series:navOptions("researchSeries"),prev:$("researchPrev").disabled,next:$("researchNext").disabled,raw:$("researchQuery").dataset.rawName};
@@ -112,6 +113,7 @@ async function navRestorePage(s){
   navBaseAnalysis(a.tab,{load:false});analysisTopbarOffset();
   if(tierData)tierRender();else{$("tierRows").replaceChildren();tierExportSync();}
   if(a.tab==="tier"){if(!tierData){await tierLoad();}else if(a.group&&!a.detailReady)await tierLoadDetail();}
+  else if(a.tab==="trend"){await trendRestore(a.trend);}
   else if(a.cross){const c=a.cross;researchCrossLoading++;crossData=c.data;crossFilterSnapshot=c.filter;crossView=c.view;navRestoreOptions("crossDeck",c.options);navInputsRestore(c.inputs);crossDateUI();crossSetView(c.view);navTextsRestore(c.texts);$("crossRows").replaceChildren(...c.rows);$("crossRun").disabled=false;$("crossApply").disabled=false;if(!crossData)await loadResearchCross();}
  }
  if(s.page==="cards"&&s.cards&&!researchCardsDirty){const c=s.cards;researchLoading++;researchFamily=c.family;researchOffset=c.offset;researchTotal=c.total;navRestoreOptions("researchSeries",c.series);navInputsRestore(c.inputs);if(c.raw)$("researchQuery").dataset.rawName=c.raw;else delete $("researchQuery").dataset.rawName;updateFamilyUI();researchSetMode(c.mode);$("researchGrid").replaceChildren(...c.rows);$("researchProducts").replaceChildren(...c.products);navTextsRestore(c.texts);$("researchPrev").disabled=c.prev;$("researchNext").disabled=c.next;$("researchGo").disabled=false;if(c.mode==="cards"&&!c.rows.length)await searchResearchCards();}
@@ -123,7 +125,7 @@ window.addEventListener("popstate",async e=>{
  const here=navEntries.get(navCurrent);
  if(!target||!here){navPending=false;if(e.state?.ptcgNav){navRestoring=true;try{navBaseShow("jp");}finally{navRestoring=false;navRoot();}}return;}
  // Editing dialogs keep their existing cancel/dirty checks. Never silently discard a draft.
- const protectedId=["editorPicker","editorImportDialog","rulePicker","tierExportDialog","editorPanel"].find(id=>$(id).open);
+ const protectedId=["editorPicker","editorImportDialog","rulePicker","tierExportDialog","trendExportDialog","tierFamilyDialog","editorPanel"].find(id=>$(id).open);
  const currentTop=here.s.dialogs.at(-1);
  if(protectedId&&!currentTop&&target.depth<here.depth){navBounce=true;history.go(here.depth-target.depth);const d=$(protectedId);if(protectedId==="editorPanel"){edClosePanel();}else if(!d.dispatchEvent(new Event("cancel",{cancelable:true}))){}else d.close();return;}
  const before=navCapture();

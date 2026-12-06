@@ -31,7 +31,7 @@ function researchRetainedOptions(select,allLabel){
  select.value=initialized&&valid?old:(retained[0]?.id||"");
  if(retained.length)select.dataset.envInitialized="1";else delete select.dataset.envInitialized;
 }
-function researchEnvOptions(){for(const id of ["filterEnv","crossEnv","tierEnv"])researchRetainedOptions($(id),id==="filterEnv"?"全部環境":"全部日本環境");}
+function researchEnvOptions(){for(const id of ["filterEnv","crossEnv","tierEnv","trendEnv"])researchRetainedOptions($(id),id==="filterEnv"?"全部環境":"全部日本環境");}
 async function loadResearchEnvs(force=false){
  if(researchEnvLoading)return researchEnvLoading;
  if(researchEnvs.length&&!force)return;
@@ -53,7 +53,7 @@ async function syncResearchEnvironment(market){
  if(epoch!==sessionEpoch)throw Error("登入狀態已變更");
  const added=Array.isArray(v.environments_added)?v.environments_added:[],warnings=Array.isArray(v.warnings)?[...v.warnings]:[];
  const summary=marketName(market)+"環境同步：新增 "+added.length+" 個環境、"+Number(v.products_added||0)+" 個商品（新增或補齊）"+(added.length?"（"+added.map(e=>e.series_code+" "+e.effective_from).join("、")+"）":warnings.length?"（有待確認資料）":"（無新環境）");
- try{await loadResearchEnvs(true);if(typeof tierPopulateEnv==="function")tierPopulateEnv();researchSeriesRows=[];researchProductRows=[];researchCardsDirty=true;if(activePage==="analysis"){analysisVisited={tier:false,cross:false};analysisSelectTab(analysisTab,{force:true});}}catch(e){warnings.push("資料已同步，重新讀取畫面失敗："+e.message);}
+ try{await loadResearchEnvs(true);if(typeof tierPopulateEnv==="function")tierPopulateEnv();researchSeriesRows=[];researchProductRows=[];researchCardsDirty=true;if(activePage==="analysis"){analysisVisited={tier:false,cross:false,trend:false};analysisSelectTab(analysisTab,{force:true});}}catch(e){warnings.push("資料已同步，重新讀取畫面失敗："+e.message);}
  $("envStatus").textContent=summary+(warnings.length?"；"+warnings.join("；"):"");return {summary,warnings};
 }
 $("envSync").onclick=()=>guarded(async()=>{if(role!=="admin")return;if(!$("catalogConsent").checked){if(!confirm("請確認你有權依官方資料使用規範收錄商品資料，是否同步？"))return;$("catalogConsent").checked=true;$("catalogConsent").onchange();}$("envStatus").textContent="正在同步官方商品及環境…";try{await syncResearchEnvironment($("envMarket").value);}catch(e){$("envStatus").textContent="環境同步失敗："+e.message;}});
@@ -161,30 +161,31 @@ $("crossUsageClose").onclick=()=>$("crossUsageDialog").close();$("crossUsageDial
 $("crossUsageSort").onchange=()=>{crossUsageOffset=0;crossUsageLoad();};$("crossUsagePrev").onclick=()=>{crossUsageOffset=Math.max(0,crossUsageOffset-24);crossUsageLoad();};$("crossUsageNext").onclick=()=>{if(crossUsageOffset+24<crossUsageTotal){crossUsageOffset+=24;crossUsageLoad();}};
 // The two analysis panels keep their DOM, filters and results when switching tabs.
 const analysisTabKey="jp-analysis-active-tab";
-let analysisTab="tier",analysisVisited={tier:false,cross:false};
-try{if(localStorage.getItem(analysisTabKey)==="cross")analysisTab="cross";}catch{}
+let analysisTab="tier",analysisVisited={tier:false,cross:false,trend:false};
+try{const saved=localStorage.getItem(analysisTabKey);if(["cross","trend"].includes(saved))analysisTab=saved;}catch{}
 function analysisSelectTab(tab,{load=true,scroll=false,force=false}={}){
- if(role!=="admin"||!["tier","cross"].includes(tab))return;
+ if(role!=="admin"||!["tier","cross","trend"].includes(tab))return;
  const changed=analysisTab!==tab;analysisTab=tab;
  $("analysisTabs").hidden=false;
- for(const [key,id,panel] of [["tier","analysisTierTab","tierPanel"],["cross","analysisCrossTab","crossPanel"]]){
+ for(const [key,id,panel] of [["tier","analysisTierTab","tierPanel"],["cross","analysisCrossTab","crossPanel"],["trend","analysisTrendTab","trendPanel"]]){
   const active=key===tab,b=$(id);b.classList.toggle("active",active);b.setAttribute("aria-selected",String(active));b.tabIndex=active?0:-1;$(panel).hidden=!active;
  }
  try{localStorage.setItem(analysisTabKey,tab);}catch{}
  if(scroll&&changed)window.scrollTo({top:0,behavior:"auto"});
  if(!load){analysisVisited[tab]=true;return;}
- if(force||!analysisVisited[tab]){analysisVisited[tab]=true;if(tab==="tier")tierLoad();else loadResearchCross();}
+ if(force||!analysisVisited[tab]){analysisVisited[tab]=true;if(tab==="tier")tierLoad();else if(tab==="cross")loadResearchCross();else trendLoad();}
 }
 function analysisTopbarOffset(){const header=document.querySelector("header.topbar");if(header)document.documentElement.style.setProperty("--analysis-sticky-top",Math.ceil(header.getBoundingClientRect().height)+"px");}
 $("analysisTierTab").onclick=()=>navTransition(()=>analysisSelectTab("tier",{scroll:true}));
 $("analysisCrossTab").onclick=()=>navTransition(()=>analysisSelectTab("cross",{scroll:true}));
-$("analysisTabs").addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;e.preventDefault();const target=e.key==="Home"?"tier":e.key==="End"?"cross":analysisTab==="tier"?"cross":"tier";navTransition(()=>analysisSelectTab(target,{scroll:true}));$(target==="tier"?"analysisTierTab":"analysisCrossTab").focus({preventScroll:true});});
+$("analysisTrendTab").onclick=()=>navTransition(()=>analysisSelectTab("trend",{scroll:true}));
+$("analysisTabs").addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;e.preventDefault();const tabs=["tier","cross","trend"],ids=["analysisTierTab","analysisCrossTab","analysisTrendTab"],i=tabs.indexOf(analysisTab),target=e.key==="Home"?0:e.key==="End"?2:(i+(e.key==="ArrowLeft"?2:1))%3;navTransition(()=>analysisSelectTab(tabs[target],{scroll:true}));$(ids[target]).focus({preventScroll:true});});
 analysisTopbarOffset();window.addEventListener("resize",analysisTopbarOffset);if(typeof ResizeObserver==="function"){const header=document.querySelector("header.topbar");if(header)new ResizeObserver(analysisTopbarOffset).observe(header);}
 function researchInvalidateCatalog(){if(typeof edClearSearchCache==="function")edClearSearchCache();
  researchCardsDirty=true;researchSeriesRows=[];researchProductRows=[];
  // Ignore results of requests begun before the completed catalog update.
  researchLoading++;researchDetailLoading++;researchCrossLoading++;crossUsageReset();
- analysisVisited={tier:false,cross:false};tierTicket++;tierCloseDetail();tierData=null;tierFilterSnapshot=null;if(typeof tierExportSync==="function")tierExportSync();
+ analysisVisited={tier:false,cross:false,trend:false};if(typeof trendInvalidate==="function")trendInvalidate();tierTicket++;tierCloseDetail();tierData=null;tierFilterSnapshot=null;if(typeof tierExportSync==="function")tierExportSync();
  crossData=null;crossFilterSnapshot=null;
  if(activePage==="analysis")analysisSelectTab(analysisTab,{force:true});
  if(activePage==="cards")researchRefreshCatalogPage().catch(e=>$("researchStatus").textContent=e.message);
@@ -194,6 +195,6 @@ async function researchRefreshCatalogPage(){
  try{if(researchMode==="products"){await loadResearchSeries(true);renderResearchProducts();}else await searchResearchCards();}
  catch(e){researchCardsDirty=true;throw e;}
 }
-function researchOnPage(page){if(role!=="admin")return;if(page==="jp"||page==="eventDetail"||page==="environments"||page==="analysis")loadResearchEnvs().catch(e=>{$("envStatus").textContent=e.message;});if(page==="sync"&&typeof scanOnPage==="function")scanOnPage();if(page==="cards"){if(researchCardsDirty)researchRefreshCatalogPage().catch(e=>$("researchStatus").textContent=e.message);else if(!$("researchGrid").children.length&&researchMode==="cards")searchResearchCards();}if(page==="analysis"){analysisTopbarOffset();analysisVisited={tier:false,cross:false};analysisSelectTab(analysisTab);}}
+function researchOnPage(page){if(role!=="admin")return;if(page==="jp"||page==="eventDetail"||page==="environments"||page==="analysis")loadResearchEnvs().catch(e=>{$("envStatus").textContent=e.message;});if(page==="sync"&&typeof scanOnPage==="function")scanOnPage();if(page==="cards"){if(researchCardsDirty)researchRefreshCatalogPage().catch(e=>$("researchStatus").textContent=e.message);else if(!$("researchGrid").children.length&&researchMode==="cards")searchResearchCards();}if(page==="analysis"){analysisTopbarOffset();analysisVisited={tier:false,cross:false,trend:false};analysisSelectTab(analysisTab);}}
 function researchReload(page){if(role!=="admin")return false;if(page==="cards"){loadResearchSeries(true).then(()=>researchMode==="products"?renderResearchProducts():searchResearchCards()).catch(e=>$("researchStatus").textContent=e.message);return true;}if(page==="environments"){loadResearchEnvs(true).catch(e=>$("envStatus").textContent=e.message);return true;}if(page==="analysis"){analysisSelectTab(analysisTab,{force:true});return true;}return false;}
-function researchReset(){researchEnvProducts=[];researchCardsDirty=false;crossUsageReset();crossFilterSnapshot=null;analysisVisited={tier:false,cross:false};$("analysisTabs").hidden=true;$("tierPanel").hidden=true;$("crossPanel").hidden=true;if(typeof tierReset==="function")tierReset();researchLoading++;researchDetailLoading++;researchCrossLoading++;crossData=null;$("crossDeck").replaceChildren(researchOption("","全部牌組"));$("crossDays").value="0";$("crossStart").value="";$("crossEnd").value="";$("crossDivision").value="";$("crossType").value="0";$("crossPrint").value="name";$("crossQuery").value="";$("crossCategory").value="";crossDateUI();crossSetView("grid");$("crossNote").textContent="";$("crossRun").disabled=false;$("crossApply").disabled=false;for(const id of ["crossEvents","crossDecks","crossAverage"])$(id).textContent="—";researchEnvs=[];for(const id of ["filterEnv","crossEnv","tierEnv"]){delete $(id).dataset.envInitialized;$(id).value="";}researchSeriesRows=[];researchProductRows=[];researchFamily=null;researchOffset=0;researchTotal=0;researchEnvLoading=null;researchSeriesLoading=null;for(const id of ["researchGrid","researchProducts","envRows","crossRows","researchModalBody","researchUsage"])$(id).replaceChildren();if($("researchModal").open)$("researchModal").close();researchEnvOptions();renderResearchSeries();updateFamilyUI();}
+function researchReset(){if(typeof trendReset==="function")trendReset();researchEnvProducts=[];researchCardsDirty=false;crossUsageReset();crossFilterSnapshot=null;analysisVisited={tier:false,cross:false,trend:false};$("analysisTabs").hidden=true;$("tierPanel").hidden=true;$("crossPanel").hidden=true;$("trendPanel").hidden=true;if(typeof tierReset==="function")tierReset();researchLoading++;researchDetailLoading++;researchCrossLoading++;crossData=null;$("crossDeck").replaceChildren(researchOption("","全部牌組"));$("crossDays").value="0";$("crossStart").value="";$("crossEnd").value="";$("crossDivision").value="";$("crossType").value="0";$("crossPrint").value="name";$("crossQuery").value="";$("crossCategory").value="";crossDateUI();crossSetView("grid");$("crossNote").textContent="";$("crossRun").disabled=false;$("crossApply").disabled=false;for(const id of ["crossEvents","crossDecks","crossAverage"])$(id).textContent="—";researchEnvs=[];for(const id of ["filterEnv","crossEnv","tierEnv","trendEnv"]){delete $(id).dataset.envInitialized;$(id).value="";}researchSeriesRows=[];researchProductRows=[];researchFamily=null;researchOffset=0;researchTotal=0;researchEnvLoading=null;researchSeriesLoading=null;for(const id of ["researchGrid","researchProducts","envRows","crossRows","researchModalBody","researchUsage"])$(id).replaceChildren();if($("researchModal").open)$("researchModal").close();researchEnvOptions();renderResearchSeries();updateFamilyUI();}
