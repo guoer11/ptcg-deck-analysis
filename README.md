@@ -142,3 +142,5 @@ v2.8.2 follow-up: the remove × is moved into a dedicated, normal-flow row align
 v2.8.2 follow-up: remove the dedicated top control row and per-card market/standard text. The remove × shares the right side of the existing card-name row, outside the card art; full-width art, quantity controls and the overall standard-validation counter remain. Card-name tooltip retains per-card validation status. No database changes.
 
 v2.8.2 follow-up: same-version asset update detection compares versioned local JS/CSS links in the deployed index with the running page, without changing VERSION. The check is throttled, runs on page visibility/return and periodically, and does not automatically reload same-version changes during an open dialog or unsaved draft. Already-loaded clients using the previous version-only checker need one manual fresh-page load to obtain the new checker.
+
+v2.8.2 follow-up: align the remove icon closer to the tile's outer right edge and use a single-line, responsive card name. Names shrink as needed to a 9px minimum; exceptionally long names use an ellipsis, retaining the full tooltip and card detail. No extra row or image overlay.
