@@ -25,7 +25,7 @@ function browserEmpty(message){$("eventRows").replaceChildren(elem("p",message,"
 function browserHeader(e){const head=elem("div",undefined,"browser-card-head");head.append(browserBadge(e),elem("span",browserType(e.event_type),"browser-type"));return head;}
 function browserEventCard(e){
  const card=elem("button",undefined,"browser-event-card");card.type="button";card.title=[e.title,e.shop_name].filter(Boolean).join(" / ");
- card.append(browserHeader(e),browserMeta(e),elem("strong",browserEventTitle(e),"browser-event-title"));
+ card.append(browserHeader(e),browserMeta(e),eventSizeNode(e),elem("strong",browserEventTitle(e),"browser-event-title"));
  const shop=browserShop(e.shop_name);if(shop)card.append(elem("span",shop,"browser-shop"));if(shop&&shop!==e.shop_name)card.append(elem("span",e.shop_name,"browser-original"));
  const foot=elem("div",undefined,"browser-foot");foot.append(elem("span",browserEnvName(e),"browser-env"),elem("span",stateLabel(e.sync_state),e.sync_state==="complete"?"browser-complete":"browser-partial"));card.append(foot);
  card.onclick=()=>openEventDetail(e);return card;
@@ -64,7 +64,7 @@ function browserDeckCard(e){
  const card=elem("button",undefined,"browser-deck-card");card.type="button";
  const head=browserHeader(e);head.append(elem("span","第 "+e.rank+" 名","browser-rank"));card.append(head);
  if(codeOK(e.deck_code)){const img=elem("img",undefined,"browser-deck-picture");img.src=deckImage(e.deck_code);img.alt="日本官方60張牌組縮圖";img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";img.onerror=()=>img.replaceWith(elem("span","官方縮圖暫無法顯示","muted"));card.append(img);}
- card.append(browserMeta(e),elem("strong",browserEventTitle(e),"browser-event-title"));
+ card.append(browserMeta(e),eventSizeNode(e),elem("strong",browserEventTitle(e),"browser-event-title"));
  if(e.shop_name)card.append(elem("span",browserShop(e.shop_name),"browser-shop"));if(e.leaf_label)card.append(elem("span",deckTypeDisplayLabel(e.leaf_label),"browser-env"));if(e.method==="tie")card.append(elem("span","同優先候選："+(e.candidates||[]).filter(x=>x.top).map(x=>x.label).join("／"),"browser-partial"));if(e.method==="unknown")card.append(elem("span","未符合辨識規則","browser-partial"));card.append(elem("span",e.deck_code,"browser-code"));
  card.onclick=()=>openBrowserDeck(e);return card;
 }
