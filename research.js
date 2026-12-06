@@ -185,7 +185,7 @@ function researchInvalidateCatalog(){if(typeof edClearSearchCache==="function")e
  researchCardsDirty=true;researchSeriesRows=[];researchProductRows=[];
  // Ignore results of requests begun before the completed catalog update.
  researchLoading++;researchDetailLoading++;researchCrossLoading++;crossUsageReset();
- analysisVisited={tier:false,cross:false,trend:false};if(typeof trendInvalidate==="function")trendInvalidate();tierTicket++;tierCloseDetail();tierData=null;tierFilterSnapshot=null;if(typeof tierExportSync==="function")tierExportSync();
+ analysisVisited={tier:false,cross:false,trend:false};if(typeof trendInvalidate==="function")trendInvalidate(true);tierTicket++;tierCloseDetail();tierData=null;tierFilterSnapshot=null;if(typeof tierExportSync==="function")tierExportSync();
  crossData=null;crossFilterSnapshot=null;
  if(activePage==="analysis")analysisSelectTab(analysisTab,{force:true});
  if(activePage==="cards")researchRefreshCatalogPage().catch(e=>$("researchStatus").textContent=e.message);
