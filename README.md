@@ -134,3 +134,5 @@ Japanese event browsing, Tier ranking and deck construction analysis select the 
 
 ## v2.8.2 Simplified editor card controls
 Click/tap a card image to open existing card-effect details; drag the image directly to reorder within its category. Touch requires a 320ms hold, and ordinary vertical swipes remain available. Focused images support arrow-key reordering. The per-card effect, replace and drag/arrow buttons are removed; quantity and removal stay. Underlying picker and official conversion functions are retained. No database changes.
+
+v2.8.2 follow-up: the separate remove row is replaced by a top-right × overlay. It is a sibling of the card image action, so tapping it removes the entire card entry without opening details or starting a drag. The quantity controls remain below the image.
