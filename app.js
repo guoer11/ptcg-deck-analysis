@@ -587,7 +587,7 @@ async function loadAccount(){
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
 
-const SITE_RELEASE="2.8.2",SITE_BUILD="20261206-editor-compact-name";
+const SITE_RELEASE="2.8.2",SITE_BUILD="20261206-release-asset-check";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);
@@ -602,17 +602,39 @@ function newerRelease(latest,current){
  const a=latest.split(".").map(Number),b=current.split(".").map(Number),idx=a.findIndex((n,i)=>n!==b[i]);
  return idx>=0&&a[idx]>b[idx];
 }
+// Detect same-version deployments by comparing the versioned local assets in index.html.
+// VERSION continues to contain only the public semantic version.
+function releaseAssetStamp(doc){
+ const assets=[...doc.querySelectorAll("script[src],link[rel=stylesheet][href]")].map(el=>el.getAttribute("src")||el.getAttribute("href")||"").filter(x=>/^(?:\.\/)?[\w.-]+\.(?:js|css)\?v=[^#]+$/.test(x)).sort();
+ if(!assets.some(x=>/^(?:\.\/)?app\.js\?v=/.test(x)))return "";
+ let hash=2166136261;for(const ch of assets.join("\n")){hash=Math.imul(hash^ch.charCodeAt(0),16777619);}
+ return (hash>>>0).toString(16);
+}
 async function checkSiteRelease(){
  if(!releaseSafe()||releaseNavigating||navigator.onLine===false)return false;
  if(releaseCheck)return releaseCheck;
  if(Date.now()-releaseCheckedAt<60000)return false;
  releaseCheckedAt=Date.now();
  const task=(async()=>{try{
-  const response=await fetch(GOOGLE_REDIRECT+"VERSION?_="+Date.now(),{cache:"no-store",signal:AbortSignal.timeout(5000)});
+  const nonce=Date.now(),response=await fetch(GOOGLE_REDIRECT+"VERSION?_="+nonce,{cache:"no-store",signal:AbortSignal.timeout(5000)});
   if(!response.ok)return false;const latest=(await response.text()).trim();
-  if(!newerRelease(latest,SITE_RELEASE))return false;
-  const here=new URL(location.href);if(here.searchParams.get("v")===latest&&here.searchParams.has("reload"))return false;
-  return releaseReload(latest,"release");
+  if(!/^\d+\.\d+\.\d+$/.test(latest)||(!newerRelease(latest,SITE_RELEASE)&&latest!==SITE_RELEASE))return false;
+  const here=new URL(location.href);
+  if(newerRelease(latest,SITE_RELEASE)){
+   if(here.searchParams.get("v")===latest&&here.searchParams.has("reload"))return false;
+   return releaseReload(latest,"release");
+  }
+  const html=await fetch(GOOGLE_REDIRECT+"index.html?_="+nonce,{cache:"no-store",signal:AbortSignal.timeout(5000)});
+  if(!html.ok)return false;
+  const remote=new DOMParser().parseFromString(await html.text(),"text/html");
+  const currentStamp=releaseAssetStamp(document),latestStamp=releaseAssetStamp(remote);
+  if(!currentStamp||!latestStamp||currentStamp===latestStamp)return false;
+  // A stale CDN response must not cause repeated reloads for the same asset set.
+  const build="assets-"+latestStamp;
+  if(here.searchParams.get("build")===build&&here.searchParams.has("reload"))return false;
+  // Do not interrupt an active editor/modal or discard unsaved changes.
+  if(document.querySelector("dialog[open]"))return false;
+  return releaseReload(latest,build);
  }catch{return false;}})();
  releaseCheck=task;try{return await task;}finally{if(releaseCheck===task)releaseCheck=null;}
 }
@@ -638,4 +660,7 @@ async function finishGoogle(){
  }catch(e){$("loginmsg").textContent=e.message;}finally{authInteractive=false;}
 }
 $("loginReload").onclick=()=>releaseReload();
+// Retry after a dialog closes if an automatic update was deferred, and while the page is in use.
+document.addEventListener("close",()=>{if(!document.querySelector("dialog[open]"))checkSiteRelease();},true);
+setInterval(()=>{if(document.visibilityState==="visible"&&!document.querySelector("dialog[open]"))checkSiteRelease();},60000);
 $("googleSign").disabled=true;checkGoogle();finishGoogle().catch(e=>{$("loginmsg").textContent=e.message;}).finally(()=>checkSiteRelease());
