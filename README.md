@@ -180,3 +180,5 @@ v2.13.0 timeout follow-up: preaggregate card period statistics once, materialize
 
 ## v2.14.0 Quick catalog update
 TW compares complete official deck-builder standard IDs against stored cards, cross-checks search count and first page, imports missing only. JP samples five pages and official product codes against a full same-month baseline; changes, missing baseline or pending sweep trigger full scan. Sampling cannot prove all pages unchanged. Existing editor legality validation and pause/resume retained.
+
+v2.14.0 follow-up: unavailable JP product links no longer prevent recording a full-sweep baseline. Compare sample page IDs as unordered sets, disclose unavailable product checks, and log full-sweep fallback reasons. Quick checks are still sampling, not full ID verification.

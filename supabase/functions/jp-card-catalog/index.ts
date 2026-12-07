@@ -58,7 +58,7 @@ async function quickTaiwan(){
 }
 function jpSamplePages(last:number){return [...new Set([1,Math.ceil(last/4),Math.ceil(last/2),Math.ceil(last*3/4),last])];}
 function validQuickBaseline(v:any,last:number){
- return v&&v.last===last&&Number.isInteger(v.total)&&v.total>0&&Array.isArray(v.products)&&v.products.length>0&&v.products.length<=1000&&v.products.every(x=>typeof x==="string"&&/^[A-Z]{1,4}[0-9]{1,3}[A-Z]?$/.test(x))&&v.samples&&jpSamplePages(last).every(p=>Array.isArray(v.samples[p])&&v.samples[p].length>0&&v.samples[p].length<=100&&v.samples[p].every(idOK));
+ return v&&v.last===last&&Number.isInteger(v.total)&&v.total>0&&Array.isArray(v.products)&&v.products.length<=1000&&v.products.every(x=>typeof x==="string"&&/^[A-Z]{1,4}[0-9]{1,3}[A-Z]?$/.test(x))&&v.samples&&jpSamplePages(last).every(p=>Array.isArray(v.samples[p])&&v.samples[p].length>0&&v.samples[p].length<=100&&v.samples[p].every(idOK));
 }
 function twSeries(html:string){
  const section=cap(html,/<section\b[^>]*class=["'][^"']*\bexpansionLinkColumn\b[^"']*["'][^>]*>([\s\S]*?)<\/section>/i);
