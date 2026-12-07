@@ -15,7 +15,7 @@ function navTextsRestore(values){for(const [id,value] of Object.entries(values||
 const navBrowserInputs=["filter","filterEnv","filterType","filterDivision"];
 const navTierInputs=["tierEnv","tierDays","tierDivision","tierStart","tierEnd"];
 const navCrossInputs=["crossEnv","crossDays","crossStart","crossEnd","crossDivision","crossType","crossDeck","crossPrint","crossQuery","crossCategory"];
-const navTierTexts=["tierEvents","tierDecks","tierPoints","tierStatus","tierDetailTitle","tierDetailStatus","tierPage"];
+const navTierTexts=["tierEvents","tierDecks","tierPoints","tierDP","tierStatus","tierDetailTitle","tierDetailStatus","tierPage"];
 const navCrossTexts=["crossEvents","crossDecks","crossAverage","crossNote"];
 const navCardInputs=["researchMarket","researchSeries","researchQuery","researchCategory"];
 function navCapture(){

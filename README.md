@@ -168,3 +168,5 @@ v2.12.0 follow-up: adds actionable research suggestions based on peer comparison
 v2.12.0 follow-up: DP（平均 CSP） = recorded CSP / complete placing decks, shown in all Tier modes, trend comparisons, insight summaries and all three PNG exports. Missing/zero deck samples display a dash; missing positive CSP can depress the recorded average. No new ranking mode, backend calls or change to existing Tier thresholds.
 
 v2.12.0 UI follow-up: prefix DP（平均 CSP） display labels with 🔥 in Tier, trend and insight views and PNG exports; formulas unchanged.
+
+v2.12.0 UI follow-up: plain-text DP（平均 CSP） in the overall Tier metrics and selected deck detail summary. Detail CSP sums all matching placements including selected leaf, not paginated rows. Flame icon remains on ranking cards. No ranking formula changes.
