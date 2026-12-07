@@ -187,3 +187,5 @@ v2.14.0 follow-up: exclude legacy JP X30/Y30 starter series from automatic new-e
 
 ## v3.0.0 International foundation
 Separate admin-only International page and Edge Function, private RLS cache. Limitless Labs public browser endpoints, explicit refresh, cached source timestamps, RK9 links for verification. Age divisions isolated; source archetype usage, conversion and match win rates, ranks and public individual 60-card lists, per-round accumulating matchup summaries. English card names, no official CP/DP or scheduled import yet. JP/TW modules unchanged except verified Steven Beldum/Metang print/name mapping. Source interface undocumented; review terms and rate limits before recurring automated imports.
+
+v3.0.0 localization follow-up: Traditional Chinese display names for cached international event locations, event types, all currently cached archetypes and common card names including the tested 60-card deck. Unmapped names retain English with a pending marker. Original event IDs, deck grouping keys, card identities and results are unchanged. Name labels do not establish equivalent prints, effects or legal status.
