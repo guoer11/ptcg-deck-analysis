@@ -90,7 +90,7 @@ function trendCard(r){
  info.append(elem("strong",trendLabel(r)),elem("div",trendDelta(r.delta)+" 百分點","trend-delta "+trendDirection(r)));
  const scale=Math.max(r.pa||0,r.pb||0,0.01);
  info.append(trendBar("前期",r.pa,scale),trendBar("後期",r.pb,scale),elem("small","入賞 "+trendInteger(r.a?.n??0)+" → "+trendInteger(r.b?.n??0)+" 副 · "+trendTier(r.ta)+" → "+trendTier(r.tb)));
- if($("trendMetric").value==="weighted"&&r.delta!==null)info.append(elem("small","加權 "+weightScore(r.a)+" → "+weightScore(r.b)+" 分"));box.append(info);const art=browserGroupArt(r.image,r.secondary_image,trendLabel(r));if(art)box.append(art);box.onclick=()=>trendSelect(r.key);return box;
+ if($("trendMetric").value==="weighted"&&r.delta!==null)info.append(elem("small","加權 "+weightScore(r.a)+" → "+weightScore(r.b)+" 分"));info.append(elem("small","DP（平均 CSP） "+deckPowerText(r.a)+" → "+deckPowerText(r.b)));box.append(info);const art=browserGroupArt(r.image,r.secondary_image,trendLabel(r));if(art)box.append(art);box.onclick=()=>trendSelect(r.key);return box;
 }
 function trendRender(){
  if(!trendData||!trendFilter)return;const [a,b]=trendData.periods,mode=$("trendMetric").value,rows=trendComparison(a,b,mode);
@@ -108,10 +108,10 @@ function trendRenderRows(rows){
   if(q&&!trendLabel(r).toLowerCase().includes(q)&&!r.label.toLowerCase().includes(q))continue;
   const tr=elem("tr");tr.dataset.selected=String(selected===r.key);const name=elem("td"),button=btn(trendLabel(r),()=>trendSelect(r.key));name.append(button);
   if(r.newly||r.missing)name.append(elem("span",r.newly?"本期新入賞":"本期無入賞","trend-tag"));tr.append(name,elem("td",trendFmt(r.pa)),elem("td",trendFmt(r.pb)),elem("td",trendDelta(r.delta),trendDirection(r)),elem("td",trendTier(r.ta)+" → "+trendTier(r.tb)));
-  for(const field of ["n","csp","first_places","second_places","top8"])tr.append(elem("td",trendInteger(a.total?r.a?.[field]??0:null)+" → "+trendInteger(b.total?r.b?.[field]??0:null)));tr.append(elem("td",trendInteger(a.total?weightScore(r.a):null)+" → "+trendInteger(b.total?weightScore(r.b):null)),elem("td",(weightAverage(r.a)?.toFixed(2)??"—")+" → "+(weightAverage(r.b)?.toFixed(2)??"—")));
+  for(const field of ["n","csp","first_places","second_places","top8"])tr.append(elem("td",trendInteger(a.total?r.a?.[field]??0:null)+" → "+trendInteger(b.total?r.b?.[field]??0:null)));tr.append(elem("td",trendInteger(a.total?weightScore(r.a):null)+" → "+trendInteger(b.total?weightScore(r.b):null)),elem("td",(weightAverage(r.a)?.toFixed(2)??"—")+" → "+(weightAverage(r.b)?.toFixed(2)??"—")),elem("td",deckPowerText(r.a)+" → "+deckPowerText(r.b)));
   root.append(tr);
  }
- if(!root.children.length){const tr=elem("tr"),td=elem("td","沒有符合的牌組。","muted");td.colSpan=12;tr.append(td);root.append(tr);}
+ if(!root.children.length){const tr=elem("tr"),td=elem("td","沒有符合的牌組。","muted");td.colSpan=13;tr.append(td);root.append(tr);}
 }
 function trendChartSeries(data,key,mode){
  const [a,b,...weeks]=data.periods,all=new Map();for(const p of data.periods)for(const g of p.groups)all.set(g.group_key,g);
@@ -154,25 +154,25 @@ async function trendExportMake(){
  let image=null;try{
   if(selected&&safeCardImage(selected.image))image=await tierExportFetch(selected.image);
   if(document.fonts?.ready)await document.fonts.ready;if(!valid())return;
-  const width=1200,height=selected?960:1110,canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d");if(!ctx)throw Error("無法建立圖片");
+  const width=1200,height=selected?1000:1110,canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d");if(!ctx)throw Error("無法建立圖片");
   ctx.fillStyle="#eef3f9";ctx.fillRect(0,0,width,height);ctx.fillStyle="#142b48";ctx.fillRect(0,0,width,160);
   const text=(s,x,y,w,size=26,color="#142b48",weight=600,align="left")=>tierExportFitText(ctx,s,x,y,w,size,12,weight,color,align);
   text("PTCG 牌組分析｜環境趨勢",36,42,1128,34,"#fff",700);text(weightModeLabel(mode)+(mode==="weighted"?" "+weightText():"")+" · "+(filter.level==="group"?"主分類":"細部分類")+" · "+filter.divisionLabel,36,88,1128,23,"#e0e9f4");text(filter.envLabel,36,127,1128,21,"#e0e9f4");
   text("第一期 "+trendPeriodLabel(a)+"｜"+a.total+" 副 / "+a.events+" 場",36,192,1128,24);
   text("第二期 "+trendPeriodLabel(b)+"｜"+b.total+" 副 / "+b.events+" 場",36,230,1128,24);
   if(selected){
-   ctx.fillStyle="#fff";ctx.fillRect(36,262,1128,318);text(trendLabel(selected),56,302,820,36);text(trendDelta(selected.delta)+" 百分點",56,350,820,40,selected.delta==null?"#63758b":selected.delta>0?"#19764f":selected.delta<0?"#aa4051":"#63758b",700);
+   ctx.fillStyle="#fff";ctx.fillRect(36,262,1128,358);text(trendLabel(selected),56,302,820,36);text(trendDelta(selected.delta)+" 百分點",56,350,820,40,selected.delta==null?"#63758b":selected.delta>0?"#19764f":selected.delta<0?"#aa4051":"#63758b",700);
    text("占比 "+trendFmt(selected.pa)+" → "+trendFmt(selected.pb),56,408,820,29);
    text("入賞 "+trendInteger(a.total?selected.a?.n??0:null)+" → "+trendInteger(b.total?selected.b?.n??0:null)+" 副 · "+trendTier(selected.ta)+" → "+trendTier(selected.tb),56,456,820,26);
    text((mode==="weighted"?"加權 "+trendInteger(a.total?weightScore(selected.a):null)+" → "+trendInteger(b.total?weightScore(selected.b):null):"CSP "+trendInteger(a.total?selected.a?.csp??0:null)+" → "+trendInteger(b.total?selected.b?.csp??0:null))+" · TOP8 "+trendInteger(a.total?selected.a?.top8??0:null)+" → "+trendInteger(b.total?selected.b?.top8??0:null),56,505,820,24);
    text("冠軍 "+trendInteger(a.total?selected.a?.first_places??0:null)+" → "+trendInteger(b.total?selected.b?.first_places??0:null)+" · 亞軍 "+trendInteger(a.total?selected.a?.second_places??0:null)+" → "+trendInteger(b.total?selected.b?.second_places??0:null),56,550,820,24);
-   if(image)tierExportArt(ctx,image,890,282,250,276);
+   text("DP（平均 CSP） "+deckPowerText(selected.a)+" → "+deckPowerText(selected.b),56,590,820,24);if(image)tierExportArt(ctx,image,890,282,250,310);
    else text("卡圖未設定／無法載入",900,420,240,18,"#63758b");
   }else{
-   ctx.fillStyle="#fff";ctx.fillRect(36,262,1128,465);text((b.groups.length?"第二期前 8 名":"第一期前 8 名")+"｜牌組／前期／後期／變化（百分點）",56,292,1088,26);
-   rows.slice(0,8).forEach((r,i)=>{const y=338+i*47;ctx.fillStyle=i%2?"#f1f5f9":"#fff";ctx.fillRect(48,y-21,1104,42);text(trendLabel(r),62,y,450,25);text(trendFmt(r.pa),550,y,150,24);text(trendFmt(r.pb),735,y,150,24);text(trendDelta(r.delta),925,y,200,26,r.delta==null?"#63758b":r.delta>0?"#19764f":r.delta<0?"#aa4051":"#63758b");});
+   ctx.fillStyle="#fff";ctx.fillRect(36,262,1128,465);text((b.groups.length?"第二期前 8 名":"第一期前 8 名")+"｜牌組／前期／後期／變化／DP（平均 CSP）",56,292,1088,26);
+   rows.slice(0,8).forEach((r,i)=>{const y=338+i*47;ctx.fillStyle=i%2?"#f1f5f9":"#fff";ctx.fillRect(48,y-21,1104,42);text(trendLabel(r),62,y,310,25);text(trendFmt(r.pa),390,y,125,22);text(trendFmt(r.pb),525,y,125,22);text(deckPowerText(r.a)+" → "+deckPowerText(r.b),845,y,290,22);text(trendDelta(r.delta),665,y,165,24,r.delta==null?"#63758b":r.delta>0?"#19764f":r.delta<0?"#aa4051":"#63758b");});
   }
-  const chartY=selected?608:755;text("多週走勢｜每 7 天",36,chartY,1128,24);trendChartDraw(ctx,36,chartY+25,1128,220,weeks,series);let lx=50,ly=chartY+265;
+  const chartY=selected?648:755;text("多週走勢｜每 7 天",36,chartY,1128,24);trendChartDraw(ctx,36,chartY+25,1128,220,weeks,series);let lx=50,ly=chartY+265;
   for(const s of series){const w=Math.min(220,Math.max(120,Array.from(s.label).length*16+28));if(lx+w>1160){lx=50;ly+=22;}ctx.fillStyle=s.color;ctx.fillRect(lx,ly-6,12,12);text(s.label,lx+18,ly,w-18,17);lx+=w;}
   text("依已收錄完整 TOP16 牌組；非全體參賽者使用率。無資料期間顯示 —。",36,height-25,1128,19,"#52637a");
   const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("PNG 產生失敗")),"image/png"));if(!valid())return;

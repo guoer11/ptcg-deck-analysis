@@ -8,7 +8,7 @@ function tierExportSync(){$("tierExport").disabled=tierExportBusy||role!=="admin
 function tierExportRelease(){if(tierExportUrl)URL.revokeObjectURL(tierExportUrl);tierExportUrl=null;$("tierExportPreview").removeAttribute("src");$("tierExportPreview").hidden=true;$("tierExportDownload").removeAttribute("href");$("tierExportDownload").hidden=true;}
 function tierExportReset(){tierExportRun++;tierExportBusy=false;tierExportRelease();if($("tierExportDialog").open)$("tierExportDialog").close();}
 function tierExportLayout(groups){
- const width=1600,margin=28,labelW=148,cols=8,gap=12,cellW=(width-2*margin-labelW-2*gap-(cols-1)*gap)/cols,cellH=282,header=178,footer=80;
+ const width=1600,margin=28,labelW=148,cols=8,gap=12,cellW=(width-2*margin-labelW-2*gap-(cols-1)*gap)/cols,cellH=310,header=178,footer=80;
  let y=header;const bands=[];
  for(let level=1;level<=4;level++){const items=groups.filter(g=>g.level===level);if(!items.length)continue;const rows=Math.ceil(items.length/cols),height=rows*cellH+(rows-1)*gap+24;bands.push({level,items,y,height});y+=height+gap;}
  return {width,height:y+footer,margin,labelW,cols,gap,cellW,cellH,bands};
@@ -56,7 +56,7 @@ function tierExportDraw(ctx,s,layout,art){
  items.forEach((g,i)=>{const x=margin+labelW+gap+(i%cols)*(cellW+gap),top=y+12+Math.floor(i/cols)*(cellH+gap),name=deckTypeDisplayLabel(g.label);ctx.fillStyle="#fff";ctx.fillRect(x,top,cellW,cellH);
  const main=art.get(g.image),secondary=art.get(g.secondary_image),ih=190;
  if(main||secondary){tierExportCardStack(ctx,main,secondary,x,top,cellW,g.image!==g.secondary_image);}else{ctx.fillStyle="#e8edf4";ctx.fillRect(x+8,top+10,cellW-16,ih);tierExportFitText(ctx,"卡圖暫無",x+cellW/2,top+100,cellW-20,17,13,500,"#657489","center");}
- tierExportFitText(ctx,name,x+cellW/2,top+213,cellW-10,20,14,650,"#14243a","center");tierExportFitText(ctx,g.percent.toFixed(2)+"%",x+cellW/2,top+(s.mode==="weighted"?243:248),cellW-10,33,22,750,colors[level-1],"center");if(s.mode==="weighted")tierExportFitText(ctx,g.weighted+" 分",x+cellW/2,top+269,cellW-10,17,13,600,"#52637a","center");});}
+ tierExportFitText(ctx,name,x+cellW/2,top+213,cellW-10,20,14,650,"#14243a","center");tierExportFitText(ctx,g.percent.toFixed(2)+"%",x+cellW/2,top+(s.mode==="weighted"?243:248),cellW-10,33,22,750,colors[level-1],"center");if(s.mode==="weighted")tierExportFitText(ctx,g.weighted+" 分",x+cellW/2,top+269,cellW-10,17,13,600,"#52637a","center");tierExportFitText(ctx,"DP（平均 CSP）",x+cellW/2,top+284,cellW-10,14,11,600,"#52637a","center");tierExportFitText(ctx,deckPowerText(g),x+cellW/2,top+299,cellW-10,17,13,700,"#14243a","center");});}
  tierExportFitText(ctx,"僅呈現 Tier 1–4；其他與待確認仍納入占比分母。統計為已收錄入賞牌組，非全場使用率。",margin,height-40,width-2*margin,20,14,500,"#52637a");
 }
 async function tierExportMake(){
