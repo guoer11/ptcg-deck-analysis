@@ -45,7 +45,9 @@ function envCandidateCodes(market,listed,series,products,environments){
  const recent=environments.filter(e=>e.market_code===market).sort((a,b)=>b.effective_from.localeCompare(a.effective_from))[0];
  const current=String(recent?.series_code||"").match(/^([A-Z]+)(\d+)/);
  const historical=new Set(["DP","SM","SV","S","XY","CP","EP","SP","SC","AC","AS","WCS","MP"]);
- const codeOK=code=>/^[A-Z]{1,4}[0-9]{1,3}[A-Z]?$/.test(code)&&!known.has(code);
+ // Legacy 2014 XY starter decks, not new expansion environments. Keep card records intact.
+ const legacyStarter=market==="JP"?new Set(["X30","Y30"]):new Set();
+ const codeOK=code=>/^[A-Z]{1,4}[0-9]{1,3}[A-Z]?$/.test(code)&&!known.has(code)&&!legacyStarter.has(code);
  const eligible=code=>{if(!codeOK(code))return false;const m=code.match(/^([A-Z]+)(\d+)/);if(!m)return false;if(current&&m[1]===current[1])return Number(m[2])>=Number(current[2]);return !historical.has(m[1]);};
  const catalog=series.filter(x=>eligible(x.set_code)&&(market==="JP"||!x.product_name||!!envPackLabel(market,x.product_name))).sort((a,b)=>Number(b.n)-Number(a.n)).map(x=>x.set_code);
  return [...new Set([...listed.filter(eligible),...catalog])];
