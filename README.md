@@ -156,3 +156,6 @@ Third environment analysis tab compares two custom dates and displays consecutiv
 
 ## v2.10.1 Deck browser regression fix
 Remove the accidentally copied Tier leaf validation from the deck browser action, which uses subgroup instead; validate leaf in the Tier action where it is declared. No data or rule changes.
+
+## v2.11.0 Weighted ranking
+Adds an independent weighted TOP16 metric to Tier, comparison, weekly trends and exports. Default weights 10/6/4/2/1; browser-local custom positive integer weights 1–100 in nonincreasing order. Mutually exclusive final rank bands derived from cumulative TOP4/TOP8, avoiding duplicate counts. Total denominator includes all classified/unknown complete decks; Tier relative thresholds unchanged. Average score is per complete placing deck, not win rate. Trend RPC now returns TOP4 alongside TOP8; no official scraping or recognition changes.

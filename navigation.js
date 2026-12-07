@@ -107,12 +107,12 @@ async function navRestorePage(s){
  if(s.page==="jp"&&s.browser){const b=s.browser;browserTicket++;browserPending=false;browserMode=b.mode;browserGroup=b.group;browserSubgroup=b.sub;browserOffset=b.offset;browserData=b.data;browserKey=b.key;navInputsRestore(b.inputs);await renderEventBrowser();}
  if(s.page==="analysis"&&s.analysis&&role==="admin"){
   const a=s.analysis;tierTicket++;tierDetailTicket++;tierData=a.data;tierFilterSnapshot=a.filter;tierMode=a.mode;tierGroup=a.group;tierLeaf=a.leaf||"";navRestoreOptions("tierLeaf",a.leafOptions||[["","全部構築"]]);$("tierLeaf").value=tierLeaf;$("tierLeaf").hidden=a.leafHidden??true;tierOffset=a.offset;tierCount=a.count;
-  navInputsRestore(a.inputs);tierDateUI();for(const [id,mode] of [["tierCsp","csp"],["tierShare","share"]]){$(id).classList.toggle("active",mode===tierMode);$(id).setAttribute("aria-pressed",String(mode===tierMode));}
+  navInputsRestore(a.inputs);tierDateUI();$("tierWeightSettings").hidden=tierMode!=="weighted";$("tierWeightTotalBox").hidden=tierMode!=="weighted";for(const [id,mode] of [["tierCsp","csp"],["tierShare","share"],["tierWeighted","weighted"]]){$(id).classList.toggle("active",mode===tierMode);$(id).setAttribute("aria-pressed",String(mode===tierMode));}
   navTextsRestore(a.texts);$("tierRefresh").disabled=false;$("tierApplyDates").disabled=false;
   $("tierRows").hidden=!!a.group;$("tierDetail").hidden=!a.group;$("tierDetailRows").replaceChildren(...a.detail);$("tierPrev").disabled=a.prev;$("tierNext").disabled=a.next;
   navBaseAnalysis(a.tab,{load:false});analysisTopbarOffset();
   if(tierData)tierRender();else{$("tierRows").replaceChildren();tierExportSync();}
-  if(a.tab==="tier"){if(!tierData){await tierLoad();}else if(a.group&&!a.detailReady)await tierLoadDetail();}
+  if(a.tab==="tier"){if(!tierData){await tierLoad();}else if(a.group&&(!a.detailReady||tierMode==="weighted"))await tierLoadDetail();}
   else if(a.tab==="trend"){await trendRestore(a.trend);}
   else if(a.cross){const c=a.cross;researchCrossLoading++;crossData=c.data;crossFilterSnapshot=c.filter;crossView=c.view;navRestoreOptions("crossDeck",c.options);navInputsRestore(c.inputs);crossDateUI();crossSetView(c.view);navTextsRestore(c.texts);$("crossRows").replaceChildren(...c.rows);$("crossRun").disabled=false;$("crossApply").disabled=false;if(!crossData)await loadResearchCross();}
  }

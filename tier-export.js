@@ -2,7 +2,7 @@
 let tierExportBusy=false,tierExportUrl=null,tierExportRun=0;
 function tierExportGroups(data,mode){
  const leader=tierLeader(data,mode);
- return (data?.groups||[]).map(g=>({...g,percent:tierPercent(g,data,mode),level:tierLevel(g,leader,mode)})).filter(g=>g.level>=1&&g.level<=4).sort((a,b)=>a.level-b.level||b.percent-a.percent||Number(b.n)-Number(a.n)||a.label.localeCompare(b.label,"zh-Hant"));
+ return (data?.groups||[]).map(g=>({...g,percent:tierPercent(g,data,mode),weighted:weightScore(g),level:tierLevel(g,leader,mode)})).filter(g=>g.level>=1&&g.level<=4).sort((a,b)=>a.level-b.level||b.percent-a.percent||Number(b.n)-Number(a.n)||a.label.localeCompare(b.label,"zh-Hant"));
 }
 function tierExportSync(){$("tierExport").disabled=tierExportBusy||role!=="admin"||!tierFilterSnapshot||!tierExportGroups(tierData,tierMode).length;}
 function tierExportRelease(){if(tierExportUrl)URL.revokeObjectURL(tierExportUrl);tierExportUrl=null;$("tierExportPreview").removeAttribute("src");$("tierExportPreview").hidden=true;$("tierExportDownload").removeAttribute("href");$("tierExportDownload").hidden=true;}
@@ -16,7 +16,7 @@ function tierExportLayout(groups){
 function tierExportSnapshot(){
  const data=tierData,mode=tierMode,filter={...tierFilterSnapshot};
  const env=researchEnvs.find(e=>e.id===filter.environment);
- return {groups:tierExportGroups(data,mode),mode,environment:env?researchEnvironmentLabel(env):filter.environment==="unassigned"?"尚未設定環境":"全部日本環境",division:$("tierDivision").selectedOptions[0]?.textContent||"全部組別",actualFrom:data.first_date||"無資料",actualTo:data.last_date||"無資料",total:Number(data.total),events:Number(data.events),points:Number(data.total_csp),epoch:sessionEpoch,ticket:tierTicket};
+ return {groups:tierExportGroups(data,mode),mode,environment:env?researchEnvironmentLabel(env):filter.environment==="unassigned"?"尚未設定環境":"全部日本環境",division:$("tierDivision").selectedOptions[0]?.textContent||"全部組別",actualFrom:data.first_date||"無資料",actualTo:data.last_date||"無資料",total:Number(data.total),events:Number(data.events),points:Number(data.total_csp),weighted:weightTotal(data),weights:weightText(),weightRevision,epoch:sessionEpoch,ticket:tierTicket};
 }
 async function tierExportFetch(url){
  if(!safeCardImage(url))return null;let blob;
@@ -48,20 +48,20 @@ function tierExportDraw(ctx,s,layout,art){
  const {width,height,margin,labelW,gap,cellW,cellH,cols,bands}=layout;
  ctx.fillStyle="#f4f6fa";ctx.fillRect(0,0,width,height);ctx.fillStyle="#10243c";ctx.fillRect(0,0,width,158);
  tierExportFitText(ctx,"日本 PTCG 環境 Tier 排行榜",margin,42,width-2*margin,40,28,750,"#ffffff");
- tierExportFitText(ctx,s.environment+" ｜ "+s.division+" ｜ "+(s.mode==="csp"?"CSP 積分排行":"入賞占比排行"),margin,94,width-2*margin,28,18,650,"#e6edf7");
- tierExportFitText(ctx,"實際資料 "+s.actualFrom+" ～ "+s.actualTo+"　｜　"+s.events.toLocaleString("zh-TW")+" 場　｜　"+s.total.toLocaleString("zh-TW")+" 副完整牌組"+(s.mode==="csp"?"　｜　"+s.points.toLocaleString("zh-TW")+" CSP":""),margin,131,width-2*margin,22,15,500,"#d4e2f5");
+ tierExportFitText(ctx,s.environment+" ｜ "+s.division+" ｜ "+(s.mode==="weighted"?"加權積分排行 ｜ "+s.weights:s.mode==="csp"?"CSP 積分排行":"入賞占比排行"),margin,94,width-2*margin,28,18,650,"#e6edf7");
+ tierExportFitText(ctx,"實際資料 "+s.actualFrom+" ～ "+s.actualTo+"　｜　"+s.events.toLocaleString("zh-TW")+" 場　｜　"+s.total.toLocaleString("zh-TW")+" 副完整牌組"+(s.mode==="weighted"?"　｜　"+s.weighted.toLocaleString("zh-TW")+" 加權分":s.mode==="csp"?"　｜　"+s.points.toLocaleString("zh-TW")+" CSP":""),margin,131,width-2*margin,22,15,500,"#d4e2f5");
  const colors=["#b5443b","#b36a26","#947818","#4c7950"],pales=["#fae8e6","#f9ecdc","#f8f3d9","#e8f2e7"];
  for(const band of bands){const {level,items,y,height:bh}=band;ctx.fillStyle=pales[level-1];ctx.fillRect(margin,y,width-2*margin,bh);ctx.fillStyle=colors[level-1];ctx.fillRect(margin,y,labelW,bh);
  tierExportFitText(ctx,"Tier "+level,margin+labelW/2,y+bh/2,labelW-12,35,23,750,"#fff","center");
  items.forEach((g,i)=>{const x=margin+labelW+gap+(i%cols)*(cellW+gap),top=y+12+Math.floor(i/cols)*(cellH+gap),name=deckTypeDisplayLabel(g.label);ctx.fillStyle="#fff";ctx.fillRect(x,top,cellW,cellH);
  const main=art.get(g.image),secondary=art.get(g.secondary_image),ih=190;
  if(main||secondary){tierExportCardStack(ctx,main,secondary,x,top,cellW,g.image!==g.secondary_image);}else{ctx.fillStyle="#e8edf4";ctx.fillRect(x+8,top+10,cellW-16,ih);tierExportFitText(ctx,"卡圖暫無",x+cellW/2,top+100,cellW-20,17,13,500,"#657489","center");}
- tierExportFitText(ctx,name,x+cellW/2,top+213,cellW-10,20,14,650,"#14243a","center");tierExportFitText(ctx,g.percent.toFixed(2)+"%",x+cellW/2,top+248,cellW-10,33,22,750,colors[level-1],"center");});}
+ tierExportFitText(ctx,name,x+cellW/2,top+213,cellW-10,20,14,650,"#14243a","center");tierExportFitText(ctx,g.percent.toFixed(2)+"%",x+cellW/2,top+(s.mode==="weighted"?243:248),cellW-10,33,22,750,colors[level-1],"center");if(s.mode==="weighted")tierExportFitText(ctx,g.weighted+" 分",x+cellW/2,top+269,cellW-10,17,13,600,"#52637a","center");});}
  tierExportFitText(ctx,"僅呈現 Tier 1–4；其他與待確認仍納入占比分母。統計為已收錄入賞牌組，非全場使用率。",margin,height-40,width-2*margin,20,14,500,"#52637a");
 }
 async function tierExportMake(){
  if(tierExportBusy||!tierData||!tierFilterSnapshot||role!=="admin")return;const s=tierExportSnapshot();if(!s.groups.length)return;
- const run=++tierExportRun,valid=()=>run===tierExportRun&&s.epoch===sessionEpoch&&s.ticket===tierTicket&&s.mode===tierMode&&role==="admin";
+ const run=++tierExportRun,valid=()=>run===tierExportRun&&s.epoch===sessionEpoch&&s.ticket===tierTicket&&s.mode===tierMode&&s.weightRevision===weightRevision&&role==="admin";
  tierExportBusy=true;tierExportSync();tierExportRelease();$("tierExportNote").textContent="正在準備官方卡圖…";$("tierExportDialog").showModal();const images=new Map();
  try{const urls=[...new Set(s.groups.flatMap(g=>[g.image,g.secondary_image]).filter(safeCardImage))];let next=0,done=0;
  async function worker(){while(valid()&&next<urls.length){const url=urls[next++],img=await tierExportFetch(url);if(!valid()){img?.close?.();return;}images.set(url,img);$("tierExportNote").textContent="讀取卡圖 "+(++done)+" / "+urls.length+"…";}}
