@@ -140,3 +140,6 @@ body:has(#siteBack:not([hidden])) .page-content{padding-bottom:90px}
 
 /* Keep optional legacy effect backfill compact by default. */
 .effect-backfill>summary{cursor:pointer;font-weight:700;color:var(--ink, #142b48);line-height:1.5}.effect-backfill:not([open]){padding-top:12px;padding-bottom:12px}.effect-backfill[open]>summary{margin-bottom:12px}
+
+/* International analysis isolated page */
+.intl-filters{display:grid;grid-template-columns:1fr 2fr 1fr;gap:10px;margin:12px 0}.intl-filters select{width:100%;min-width:0}.intl-filters label{min-width:0}#intResult .scroll{margin:8px 0}#intResult td{white-space:nowrap}#intResult td:first-child{white-space:normal;min-width:100px}#intLinks a{color:#19579b}#intTabs{margin:12px 0}.intl-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.intl-card-line{border:1px solid #dce3eb;padding:9px;border-radius:8px;background:#f7f9fc;overflow-wrap:anywhere}@media(max-width:700px){.intl-filters{grid-template-columns:1fr 1fr}.intl-filters label:nth-child(2){grid-row:2;grid-column:1/-1}#intMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}#intResult td,#intResult th{font-size:12px;padding:7px}}

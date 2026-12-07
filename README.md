@@ -184,3 +184,6 @@ TW compares complete official deck-builder standard IDs against stored cards, cr
 v2.14.0 follow-up: unavailable JP product links no longer prevent recording a full-sweep baseline. Compare sample page IDs as unordered sets, disclose unavailable product checks, and log full-sweep fallback reasons. Quick checks are still sampling, not full ID verification.
 
 v2.14.0 follow-up: exclude legacy JP X30/Y30 starter series from automatic new-environment discovery only; retain their card data. Card effect backfill panel uses a closed-by-default details element with existing controls and status preserved.
+
+## v3.0.0 International foundation
+Separate admin-only International page and Edge Function, private RLS cache. Limitless Labs public browser endpoints, explicit refresh, cached source timestamps, RK9 links for verification. Age divisions isolated; source archetype usage, conversion and match win rates, ranks and public individual 60-card lists, per-round accumulating matchup summaries. English card names, no official CP/DP or scheduled import yet. JP/TW modules unchanged except verified Steven Beldum/Metang print/name mapping. Source interface undocumented; review terms and rate limits before recurring automated imports.
