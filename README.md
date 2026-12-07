@@ -192,3 +192,7 @@ v3.0.0 localization follow-up: Traditional Chinese display names for cached inte
 
 
 v3.0.0 international browsing follow-up: click an archetype to view its ranked individual builds, four per page, sequentially load published 60-card deck previews and reuse cache. Card grid uses original English set/collector-number images with missing-image fallback and Chinese labels. No bulk imports or backend changes; no claim of equivalent TW print matching.
+
+## v3.1.0 International UI optimization
+
+Separate international event card list and detail route, source archetype browsing, and international region under Environment Analysis. Existing Japan analysis and Taiwan entry remain intact. International source identifiers/names are authoritative; Traditional Chinese is display-only, unmapped names remain original. Single-event Tier uses source participation count relative to the most-used identified archetype, not Japan CSP. Match analysis remains explicit per round. Cross-event aggregate analysis, average construction and trend analysis are not yet implemented. No backend or local recognition-rule changes.
