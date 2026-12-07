@@ -49,14 +49,14 @@ function ctReset(){ctClear(true);ctSelected="";ctResetDates();$("ctSort").value=
 function ctCapture(){return {data:ctData,filter:ctFilter,selected:ctSelected,dates:ctInputs.map(id=>$(id).value),sort:$("ctSort").value,limit:ctLimit};}
 async function ctRestore(s){ctClear();if(s){ctInputs.forEach((id,i)=>$(id).value=s.dates?.[i]||"");ctData=s.data;ctFilter=s.filter;ctSelected=s.selected||"";ctLimit=s.limit||60;$("ctSort").value=s.sort||"rise";}if(ctData)ctRender();else await ctLoad();}
 async function ctLoad(){
- if(role!=="admin"||crossView!=="trend")return;
+ if(role!=="admin"||crossView!=="trend"||ctBusy)return;
  ctClear();const ticket=++ctTicket,epoch=sessionEpoch,valid=()=>ticket===ctTicket&&epoch===sessionEpoch&&role==="admin";ctBusy=true;$("ctRun").disabled=true;$("ctStatus").textContent="正在分析單卡採用與名次差異…";
  try{
  if(!$(ctInputs[0]).value)ctResetDates();const [a,b,c,d]=ctInputs.map(id=>$(id).value),today=scanJapanToday();
  for(const [s,e] of [[a,b],[c,d]])if(!scanValidDate(s)||!scanValidDate(e)||s>e||e>today||(Date.parse(e)-Date.parse(s))/86400000>90)throw Error("請確認日期，單期最多91天，且不得晚於今日。");
  const periods=[{start:a,end:b},{start:c,end:d},...Array.from({length:4},(_,i)=>{const end=scanShiftDate(d,-7*(3-i));return {start:scanShiftDate(end,-6),end};})];
  const f={environment:$("crossEnv").value,division:$("crossDivision").value,type:Number($("crossType").value),deck:$("crossDeck").value,print:$("crossPrint").value==="print",periods};
- const v=await researchCall("card_trend",f);if(!valid())return;if(!Array.isArray(v.rows)||!Array.isArray(v.periods)||v.periods.length!==8)throw Error("單卡趨勢資料格式錯誤");
+ const v=await researchConstructionCall("card_trend",f,valid);if(!valid())return;if(!Array.isArray(v.rows)||!Array.isArray(v.periods)||v.periods.length!==8)throw Error("單卡趨勢資料格式錯誤");
  ctData=v;ctFilter={...f,label:$("crossDeck").selectedOptions[0]?.textContent||"全部牌組",env:$("crossEnv").selectedOptions[0]?.textContent||"全部環境",divisionLabel:$("crossDivision").selectedOptions[0]?.textContent||"全部組別",typeLabel:$("crossType").selectedOptions[0]?.textContent||"全部賽事"};ctRender();
  }catch(e){if(valid())$("ctStatus").textContent="單卡趨勢分析失敗："+e.message;}finally{if(valid()){ctBusy=false;$("ctRun").disabled=false;}}
 }
@@ -102,6 +102,6 @@ async function ctExport(){
  const blob=await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error("PNG 產生失敗")),"image/png"));if(!valid())return;ctExportUrl=URL.createObjectURL(blob);$("ctExportImage").src=ctExportUrl;$("ctExportImage").hidden=false;$("ctDownload").href=ctExportUrl;$("ctDownload").download="ptcg-card-trend-"+m.b.end+".png";$("ctDownload").hidden=false;$("ctExportNote").textContent="PNG 已產生"+(!art?"（無卡圖，統計仍完整）":"");
  }catch(e){if(valid())$("ctExportNote").textContent="匯出失敗："+e.message;}finally{art?.close?.();}
 }
-$("crossTrendMode").onclick=()=>{crossSetView("trend");if(!ctData&&!ctBusy)ctLoad();};
+$("crossTrendMode").onclick=()=>{crossSetView("trend");if(!ctData&&!ctBusy&&!$("crossRun").disabled)ctLoad();};
 $("ctRun").onclick=ctLoad;$("ctWeekend").onclick=()=>{ctResetDates();ctLoad();};$("ctWeek").onclick=()=>{ctResetDates("week");ctLoad();};$("ctDay").onclick=()=>{ctResetDates("day");ctLoad();};for(const id of ctInputs)$(id).onchange=()=>{ctClear();$("ctStatus").textContent="日期已變更，請分析單卡趨勢。";};
 $("ctCard").onchange=()=>{ctSelected=$("ctCard").value;ctRender();};$("ctSort").onchange=()=>{ctLimit=60;ctRender();};$("ctMore").onclick=()=>{ctLimit+=60;ctRender();};$("ctExport").onclick=ctExport;$("ctExportClose").onclick=()=>$("ctExportDialog").close();$("ctExportDialog").addEventListener("close",()=>{if(!$("ctExportDialog").open)ctCloseExport();});ctResetDates();

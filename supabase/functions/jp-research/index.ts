@@ -7,7 +7,7 @@ const envOK=(x:unknown)=>typeof x==="string"&&(x===""||x==="unassigned"||/^[a-f0
 const str=(x:unknown,max:number)=>typeof x==="string"&&x.length<=max?x:null;
 async function db(path:string,body?:unknown,prefer?:string){
  const r=await fetch(BASE+"/rest/v1/"+path,{method:body===undefined?"GET":"POST",headers:{apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json",...(prefer?{Prefer:prefer}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(25000)});
- if(!r.ok){await r.body?.cancel();throw Error("資料庫 HTTP "+r.status);}
+ if(!r.ok){const detail=await r.json().catch(()=>null);if(detail?.code==="57014")throw Error("資料庫查詢逾時，請稍後重新分析或縮小統計範圍。");throw Error("資料庫 HTTP "+r.status);}
  const s=await r.text();return s?JSON.parse(s):null;
 }
 async function admin(req:Request){
