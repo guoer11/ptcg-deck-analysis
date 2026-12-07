@@ -4,7 +4,7 @@
 let intListMode="event",intDetailMode="all",intListPage=0,intQueuedMode="all";
 const INT_EVENT_PAGE_SIZE=24;
 const intPages=new Set(["international","internationalDetail","internationalAnalysis"]);
-const intBaseList=intList,intBaseLock=intLock,intBaseRender=intRender,intBaseClear=intClear,intBaseReset=intReset,intBaseBrowseOpen=intBrowseOpen,intBaseBrowseClose=intBrowseClose;
+const intBaseList=intList,intBaseLock=intLock,intBaseRender=intRender,intBaseReset=intReset;
 function intRoute(page,restore=false){
  if(!intPages.has(page)||role!=="admin")return;
  const list=page==="international",detail=page==="internationalDetail",analysis=page==="internationalAnalysis";
@@ -68,15 +68,15 @@ function intGroupCards(){const root=$("intGroupGrid");root.replaceChildren();for
 function intOpenGroup(x,main){if(intBusy||!intData)return;intBrowse={id:x.id,name:x.name,main};intBrowsePage=0;intDetailMode="sub";if(activePage!=="internationalDetail")showPage("internationalDetail");intShowDetail("sub");}
 intBrowseOpen=function(x,main){intOpenGroup(x,main);};
 intBrowseClose=function(){if(!intBusy)intShowDetail("groups",false);};
-intRender=function(){intBaseRender();if(activePage==="internationalDetail"){intShowDetail(intQueuedMode,false);}else if(activePage==="internationalAnalysis"){intSetTab("Meta");intMeta();}else if(activePage==="international")$("intResult").hidden=true;};
+intRender=function(){intBaseRender();if(activePage==="internationalDetail"){intShowDetail(intQueuedMode==="sub"?"groups":intQueuedMode,false);}else if(activePage==="internationalAnalysis"){intSetTab("Meta");intMeta();}else if(activePage==="international")$("intResult").hidden=true;};
 const intOldLoad=intLoad;
-intLoad=async function(refresh=false){await intOldLoad(refresh);if(activePage==="internationalDetail"&&intData&&!intBusy)intShowDetail(intDetailMode);};
+intLoad=async function(refresh=false){if(intBusy)return;if(activePage==="internationalDetail")intQueuedMode=intDetailMode==="sub"?"groups":intDetailMode;await intOldLoad(refresh);if(activePage==="internationalDetail"&&intData&&!intBusy)intShowDetail(intDetailMode);};
 const intOldMeta=intMeta;
 intMeta=function(){intOldMeta();if(!intData)return;const main=$("intGroup").value==="main",rows=igroups(intData.decks,main),sort=$("intSort").value,k=x=>sort==="win"?(iwin(x)??-1):sort==="day2"?(x.players?x.day2s/x.players:-1):x.players;rows.sort((a,b)=>k(b)-k(a)||b.players-a.players);
  const known=x=>x.id&&String(x.id)!=="other"&&x.name&&!/^other$|^unknown$/i.test(x.name),max=Math.max(0,...rows.filter(known).map(x=>x.players));
  [...$("intMetaRows").rows].forEach((tr,j)=>{const x=rows[j],ratio=max&&known(x)?x.players/max:0,level=ratio>=.75?"Tier 1":ratio>=.5?"Tier 2":ratio>=.25?"Tier 3":ratio>=.1?"Tier 4":"其他",td=elem("td",level);tr.prepend(td);const b=tr.querySelector("button");if(b)b.title=x.name||"尚未辨識";});
 };
-intReset=function(){intBaseReset();intListMode="event";intDetailMode="all";intQueuedMode="all";intListPage=0;$("intEventGrid").replaceChildren();$("intGroupGrid").replaceChildren();$("intQuery").value="";$("intType").replaceChildren(new Option("全部賽事",""));$("intWorkspace").hidden=true;};
+intReset=function(){intBaseReset();intListMode="event";intDetailMode="all";intQueuedMode="all";intListPage=0;$("intListByEvent").classList.add("active");$("intListByDeck").classList.remove("active");$("intEventGrid").replaceChildren();$("intGroupGrid").replaceChildren();$("intQuery").value="";$("intType").replaceChildren(new Option("全部賽事",""));$("intWorkspace").hidden=true;};
 $("intSeason").onchange=()=>{intOptions();intClear();intListPage=0;intListCards();};
 $("intDivision").onchange=()=>{intClear();intListPage=0;intListCards();};
 $("intType").onchange=$("intQuery").oninput=()=>{intListPage=0;intListCards();};
