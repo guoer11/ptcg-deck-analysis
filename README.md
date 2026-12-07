@@ -173,3 +173,5 @@ v2.12.0 UI follow-up: plain-text DP（平均 CSP） in the overall Tier metrics 
 
 ## v2.13.0 Card adoption trends
 Third construction-analysis view compares two independent dates (last two complete weekends by default), four consecutive seven-day bins, and current TOP4 versus ranks 5–16. Same main/leaf, environment, division, event and print/name settings as existing usage. Batch read-only RPC counts each card per placing deck; missing samples are unavailable, not zero. Automatic rule-based highlights, research advice, recognized ACE SPEC shifts, copy counts, sample thresholds and PNG preview. No official scraping, API charges or changes to existing recognition.
+
+Follow-up: a two-complete-day shortcut is available when the previous weekend has no stored data. Current TOP4 vs 5–16 advice remains independent of the two-period sample warning.

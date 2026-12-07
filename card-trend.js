@@ -24,21 +24,23 @@ function ctModel(d){
  })};
 }
 function ctAdvice(m,z){
- if(!m.comparable)return "兩期樣本不足20副、天數不同或日期重疊／順序異常，目前只能比較已收錄數字，先補齊樣本再判斷。";
  let s=[];
+ if(!m.comparable)s.push("兩期樣本不足20副、天數不同或日期重疊／順序異常，目前只能比較已收錄數字，先補齊樣本再判斷。");
+ if(m.comparable){
  if(z.x.used===0&&z.y.used>=3)s.push("前期未收錄採用，本期已有 "+z.y.used+" 副投入，值得查看近期入賞卡表。");
  else if(z.x.used>=3&&z.y.used===0)s.push("本期未收錄採用，不代表所有玩家已棄用。");
  else if(z.delta>=ctThreshold)s.push("入賞構築採用率上升 "+ctSigned(z.delta)+" 個百分點，值得比較前後期構築差異。");
  else if(z.delta<=-ctThreshold)s.push("入賞構築採用率下降 "+Math.abs(z.delta).toFixed(1)+" 個百分點，建議查看近期少放或不放此卡的卡表。");
  if(z.x.used>=10&&z.y.used>=10&&Math.abs(z.conditional??0)>=ctCopyThreshold)s.push("有投入此卡的構築平均張數由 "+ctAvg(z.x.conditional)+" 變為 "+ctAvg(z.y.conditional)+"，不只是採用比例變化。");
  else if(Math.abs(z.copies??0)>=ctCopyThreshold)s.push("整體平均投入由 "+ctAvg(z.x.mean)+" 變為 "+ctAvg(z.y.mean)+" 張，包含未採用的牌組。");
+ }
  if(m.rankOK&&Math.abs(z.rank??0)>=ctThreshold)s.push("本期 TOP4 採用率 "+ctPct(z.h.share)+"，第5–16名 "+ctPct(z.l.share)+"；可比較兩組卡表，但不能推論此卡造成高名次。");
  if(!s.length)s.push("目前未達明顯變動的提示門檻，可持續觀察。");
  return s.join(" ");
 }
 function ctResetDates(mode="weekend"){
  const end0=scanShiftDate(scanJapanToday(),-1),day=new Date(end0+"T00:00:00Z").getUTCDay(),end=mode==="weekend"?scanShiftDate(end0,-day):end0;
- const v=mode==="weekend"?[scanShiftDate(end,-8),scanShiftDate(end,-7),scanShiftDate(end,-1),end]:[scanShiftDate(end,-13),scanShiftDate(end,-7),scanShiftDate(end,-6),end];
+ const v=mode==="day"?[scanShiftDate(end,-1),scanShiftDate(end,-1),end,end]:mode==="weekend"?[scanShiftDate(end,-8),scanShiftDate(end,-7),scanShiftDate(end,-1),end]:[scanShiftDate(end,-13),scanShiftDate(end,-7),scanShiftDate(end,-6),end];
  ctInputs.forEach((id,i)=>{$(id).value=v[i];$(id).max=scanJapanToday();});
 }
 function ctCloseExport(){if(ctExportUrl)URL.revokeObjectURL(ctExportUrl);ctExportUrl=null;$("ctExportImage").hidden=true;$("ctExportImage").removeAttribute("src");$("ctDownload").hidden=true;$("ctDownload").removeAttribute("href");if($("ctExportDialog").open)$("ctExportDialog").close();}
@@ -101,5 +103,5 @@ async function ctExport(){
  }catch(e){if(valid())$("ctExportNote").textContent="匯出失敗："+e.message;}finally{art?.close?.();}
 }
 $("crossTrendMode").onclick=()=>{crossSetView("trend");if(!ctData&&!ctBusy)ctLoad();};
-$("ctRun").onclick=ctLoad;$("ctWeekend").onclick=()=>{ctResetDates();ctLoad();};$("ctWeek").onclick=()=>{ctResetDates("week");ctLoad();};for(const id of ctInputs)$(id).onchange=()=>{ctClear();$("ctStatus").textContent="日期已變更，請分析單卡趨勢。";};
+$("ctRun").onclick=ctLoad;$("ctWeekend").onclick=()=>{ctResetDates();ctLoad();};$("ctWeek").onclick=()=>{ctResetDates("week");ctLoad();};$("ctDay").onclick=()=>{ctResetDates("day");ctLoad();};for(const id of ctInputs)$(id).onchange=()=>{ctClear();$("ctStatus").textContent="日期已變更，請分析單卡趨勢。";};
 $("ctCard").onchange=()=>{ctSelected=$("ctCard").value;ctRender();};$("ctSort").onchange=()=>{ctLimit=60;ctRender();};$("ctMore").onclick=()=>{ctLimit+=60;ctRender();};$("ctExport").onclick=ctExport;$("ctExportClose").onclick=()=>$("ctExportDialog").close();$("ctExportDialog").addEventListener("close",()=>{if(!$("ctExportDialog").open)ctCloseExport();});ctResetDates();
