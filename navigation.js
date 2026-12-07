@@ -19,7 +19,7 @@ const navTierTexts=["tierEvents","tierDecks","tierPoints","tierDP","tierStatus",
 const navCrossTexts=["crossEvents","crossDecks","crossAverage","crossNote"];
 const navCardInputs=["researchMarket","researchSeries","researchQuery","researchCategory"];
 function navCapture(){
- const s={page:activePage,scroll:window.scrollY,dialogs:navDialogs.filter(x=>$(x.id).open).map(x=>({...x,scroll:$(x.id).scrollTop}))};
+ const s={page:activePage,scroll:window.scrollY,international:typeof intNavCapture==="function"?intNavCapture():null,dialogs:navDialogs.filter(x=>$(x.id).open).map(x=>({...x,scroll:$(x.id).scrollTop}))};
  if(s.page==="jp")s.browser={mode:browserMode,group:browserGroup,sub:browserSubgroup,offset:browserOffset,data:browserData,key:browserKey,inputs:navInputs(navBrowserInputs)};
  if(s.page==="eventDetail")s.event={target:eventDetailTarget,current:current&&Number(current.event.event_id)===Number(eventDetailTarget?.event_id)?current:null,search:$("deckSearch").value,byId:new Map(catalogById),byName:new Map(catalogByName),manual:new Map(manualNames)};
  if(s.page==="analysis"&&role==="admin"){
@@ -30,7 +30,7 @@ function navCapture(){
  if(s.page==="cards")s.cards={inputs:navInputs(navCardInputs),mode:researchMode,family:researchFamily,offset:researchOffset,total:researchTotal,rows:navNodes("researchGrid"),products:navNodes("researchProducts"),texts:navTexts(["researchStatus","researchPageText"]),series:navOptions("researchSeries"),prev:$("researchPrev").disabled,next:$("researchNext").disabled,raw:$("researchQuery").dataset.rawName};
  return s;
 }
-function navRouteKey(s){return JSON.stringify([s.page,s.event?.target?.event_id,s.browser?.mode,s.browser?.group,s.analysis?.tab,s.analysis?.tab==="tier"?s.analysis.group:"",s.cards?.mode]);}
+function navRouteKey(s){return JSON.stringify([s.page,s.event?.target?.event_id,s.browser?.mode,s.browser?.group,s.analysis?.tab,s.analysis?.tab==="tier"?s.analysis.group:"",s.cards?.mode,s.international?.event,s.international?.division,s.international?.mode]);}
 function navKey(s){return JSON.stringify([navRouteKey(s),s.dialogs.map(x=>x.id)]);}
 function navHistoryState(entry){return {ptcgNav:navToken,id:entry.id,depth:entry.depth};}
 function navSyncBack(){const e=navEntries.get(navCurrent);$("siteBack").hidden=!role||!e||!navEntries.has(e.parent)||navDialogs.some(x=>$(x.id).open);}
@@ -103,7 +103,7 @@ async function navRestorePage(s){
   else{await navBaseEvent(e.target);$("deckSearch").value=e.search;renderDecks();}
   return;
  }
- navBaseShow(s.page,{restore:visited});
+ navBaseShow(s.page,{restore:visited});if(s.international&&typeof intNavRestore==="function")await intNavRestore(s.international);
  if(s.page==="jp"&&s.browser){const b=s.browser;browserTicket++;browserPending=false;browserMode=b.mode;browserGroup=b.group;browserSubgroup=b.sub;browserOffset=b.offset;browserData=b.data;browserKey=b.key;navInputsRestore(b.inputs);await renderEventBrowser();}
  if(s.page==="analysis"&&s.analysis&&role==="admin"){
   const a=s.analysis;tierTicket++;tierDetailTicket++;tierData=a.data;tierFilterSnapshot=a.filter;tierMode=a.mode;tierGroup=a.group;tierLeaf=a.leaf||"";navRestoreOptions("tierLeaf",a.leafOptions||[["","全部構築"]]);$("tierLeaf").value=tierLeaf;$("tierLeaf").hidden=a.leafHidden??true;tierOffset=a.offset;tierCount=a.count;
