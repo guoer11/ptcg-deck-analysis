@@ -1,6 +1,6 @@
 "use strict";
 // Current recognition rules are applied consistently to all periods.
-const trendInputs=["trendEnv","trendDivision","trendLevel","trendMetric","trendAStart","trendAEnd","trendBStart","trendBEnd","trendWeeks","trendChartDeck","trendQuery","trendSort"];
+const trendInputs=["trendEnv","trendDivision","trendLevel","trendMetric","trendAStart","trendAEnd","trendBStart","trendBEnd","trendWeeks","trendChartDeck","trendQuery","trendSort","insightDeck","insightPeriod"];
 const trendColors=["#245c9b","#24836c","#ad6d24","#8c5da5","#b84d65"];
 let trendData=null,trendFilter=null,trendTicket=0,trendExportTicket=0,trendExportUrl=null,trendExportBusy=false;
 const trendNum=n=>Number.isFinite(Number(n))?Number(n):0;
@@ -43,10 +43,10 @@ function trendGetFilter(){
 function trendInvalidate(clearHistory=false){
  trendTicket++;trendData=null;trendFilter=null;$("trendRun").disabled=false;$("trendExport").disabled=true;$("trendResults").hidden=true;
  for(const id of ["trendCoverage","trendUp","trendDown","trendRows","trendLegend","trendWeekHead","trendWeekRows"])$(id).replaceChildren();
- $("trendStatus").textContent="";trendExportReset();
+ $("trendStatus").textContent="";trendExportReset();if(typeof insightInvalidate==="function")insightInvalidate();
  if(clearHistory&&typeof navEntries!=="undefined")for(const e of navEntries.values())if(e.s?.analysis?.trend)e.s.analysis.trend.data=null;
 }
-function trendReset(){trendInvalidate();for(const id of ["trendAStart","trendAEnd","trendBStart","trendBEnd","trendQuery"])$(id).value="";$("trendDivision").value="";$("trendLevel").value="group";$("trendMetric").value="share";$("trendWeightSettings").hidden=true;$("trendWeeks").value="4";$("trendSort").value="second";$("trendChartDeck").replaceChildren(researchOption("","第二期前 5 名"));}
+function trendReset(){trendInvalidate();for(const id of ["trendAStart","trendAEnd","trendBStart","trendBEnd","trendQuery"])$(id).value="";$("insightDeck").replaceChildren();$("insightPeriod").value="b";$("trendDivision").value="";$("trendLevel").value="group";$("trendMetric").value="share";$("trendWeightSettings").hidden=true;$("trendWeeks").value="4";$("trendSort").value="second";$("trendChartDeck").replaceChildren(researchOption("","第二期前 5 名"));}
 function trendChanged(){trendInvalidate();$("trendStatus").textContent="條件已變更，請按重新分析。";}
 async function trendLoad(){
  if(role!=="admin")return;const chosen=$("trendChartDeck").value;
@@ -84,7 +84,7 @@ function trendCoverage(){
 function trendDirection(r){return r.delta==null||Math.abs(r.delta)<0.000001?"trend-neutral":r.delta>0?"trend-rise":"trend-fall";}
 function trendTier(t){return t==null?"—":t?"T"+t:"其他";}
 function trendBar(label,value,scale){const row=elem("div",undefined,"trend-bar-row"),track=elem("div",undefined,"trend-bar-track"),bar=elem("div");bar.style.width=value==null?"0%":Math.min(100,100*value/scale)+"%";track.append(bar);row.append(elem("span",label),track,elem("span",trendFmt(value)));return row;}
-function trendSelect(key){$("trendChartDeck").value=key;trendRender();$("trendChartWrap").scrollIntoView({block:"nearest",behavior:"smooth"});}
+function trendSelect(key){$("trendChartDeck").value=key;if([...$("insightDeck").options].some(o=>o.value===key))$("insightDeck").value=key;trendRender();$("trendChartWrap").scrollIntoView({block:"nearest",behavior:"smooth"});}
 function trendCard(r){
  const box=elem("button",undefined,"trend-card");box.type="button";const info=elem("div");
  info.append(elem("strong",trendLabel(r)),elem("div",trendDelta(r.delta)+" 百分點","trend-delta "+trendDirection(r)));
@@ -100,7 +100,7 @@ function trendRender(){
   const root=$(id);root.replaceChildren();const list=trendSortRows(rows.filter(r=>r.delta!==null&&(positive?r.delta>0.000001:r.delta< -0.000001)),positive?"up":"down").slice(0,3);
   for(const r of list)root.append(trendCard(r));if(!list.length)root.append(elem("p","沒有可比較的"+(positive?"上升":"下降")+"牌組。","muted"));
  }
- trendRenderRows(rows);trendRenderChart();$("trendExport").disabled=trendExportBusy||!rows.length;
+ trendRenderRows(rows);trendRenderChart();$("trendExport").disabled=trendExportBusy||!rows.length;if(typeof insightRender==="function"){try{insightRender();}catch(e){console.error("Insight rendering:",e);$("insightSection").hidden=true;}}
 }
 function trendRenderRows(rows){
  const [a,b]=trendData.periods,mode=$("trendMetric").value,q=$("trendQuery").value.trim().toLowerCase(),root=$("trendRows");root.replaceChildren();const selected=$("trendChartDeck").value;
@@ -138,8 +138,8 @@ function trendRenderChart(){
 function trendCapture(){return {data:trendData,filter:trendFilter,inputs:Object.fromEntries(trendInputs.map(id=>[id,$(id).value])),status:$("trendStatus").textContent};}
 async function trendRestore(s){
  trendInvalidate();if(!s){await trendLoad();return;}
- trendData=s.data;trendFilter=s.filter;for(const [id,v] of Object.entries(s.inputs||{}))if(id!=="trendChartDeck")$(id).value=v;
- if(trendData&&trendFilter){trendPopulateDecks(s.inputs?.trendChartDeck||"");trendRender();}else if(s.status&&s.status.includes("條件已變更")){$("trendStatus").textContent=s.status;}else await trendLoad();
+ trendData=s.data;trendFilter=s.filter;for(const [id,v] of Object.entries(s.inputs||{}))if(id!=="trendChartDeck"&&id!=="insightDeck")$(id).value=v;
+ if(trendData&&trendFilter){trendPopulateDecks(s.inputs?.trendChartDeck||"");trendRender();if(s.inputs?.insightDeck&&[...$("insightDeck").options].some(o=>o.value===s.inputs.insightDeck)){$("insightDeck").value=s.inputs.insightDeck;insightRender();}}else if(s.status&&s.status.includes("條件已變更")){$("trendStatus").textContent=s.status;}else await trendLoad();
 }
 function trendExportReset(){
  trendExportTicket++;trendExportBusy=false;if(trendExportUrl)URL.revokeObjectURL(trendExportUrl);trendExportUrl=null;
