@@ -49,7 +49,7 @@ function insightProfile(p,g,w){
  const parts=g?weightParts(g,w):null,partTotal=parts?.reduce((a,b)=>a+b,0)??0;
  let breakdown="沒有可拆解的加權積分。";
  if(partTotal>0){const max=Math.max(...parts),ids=parts.map((v,i)=>v===max?i:-1).filter(i=>i>=0);breakdown=ids.map(i=>weightLabels[i]).join("、")+"貢獻最高："+max+" 分（"+(100*max/partTotal).toFixed(1)+"%"+(ids.length>1?"，各項並列":"")+"）。";}
- if(s.n>=insightMinDeck&&s.dp!==null&&envDP!==null&&envDP>0){body+=" DP（平均 CSP） "+s.dp.toFixed(1)+"，環境平均 "+envDP.toFixed(1)+"；"+(s.dp>envDP*1.1?"高於環境平均。":s.dp<envDP*.9?"低於環境平均。":"接近環境平均。");}return {s,rank,envDP,peer:peer?{label:peer.g.label,score:peer.score,gap:s.score===null?null:s.score-peer.score}:null,envMean,title,body,parts,breakdown};
+ if(s.n>=insightMinDeck&&s.dp!==null&&envDP!==null&&envDP>0){body+=" 🔥 DP（平均 CSP） "+s.dp.toFixed(1)+"，環境平均 "+envDP.toFixed(1)+"；"+(s.dp>envDP*1.1?"高於環境平均。":s.dp<envDP*.9?"低於環境平均。":"接近環境平均。");}return {s,rank,envDP,peer:peer?{label:peer.g.label,score:peer.score,gap:s.score===null?null:s.score-peer.score}:null,envMean,title,body,parts,breakdown};
 }
 function insightHighlights(rows,a,b,w){
  const available=rows.filter(r=>r.x.n+r.y.n>=insightMinDeck&&r.delta!==null),out=[];
@@ -105,9 +105,9 @@ function insightRender(){
  if(!m)return;
  const {r,comparison,profile}=m,x=r.x,y=r.y,s=profile.s;
  $("insightCompareTitle").textContent=comparison.title;$("insightCompareText").textContent=comparison.body;
- $("insightCompareMetrics").replaceChildren(...[["城市賽場次",insightPair(x.events,y.events)],["16強入賞副數",insightPair(x.n,y.n)],["冠軍數",insightPair(x.champ,y.champ)],["入賞占比",insightPair(x.share,y.share,insightPct)],["加權總分",insightPair(x.score,y.score)],["加權占比",insightPair(x.weighted,y.weighted,insightPct)],["平均加權分／副",insightPair(x.mean,y.mean,insightMean)],["TOP4",insightPair(x.top4,y.top4)],["DP（平均 CSP）",insightPair(x.dp,y.dp,insightDP)]].map(v=>insightMetric(...v)));
+ $("insightCompareMetrics").replaceChildren(...[["城市賽場次",insightPair(x.events,y.events)],["16強入賞副數",insightPair(x.n,y.n)],["冠軍數",insightPair(x.champ,y.champ)],["入賞占比",insightPair(x.share,y.share,insightPct)],["加權總分",insightPair(x.score,y.score)],["加權占比",insightPair(x.weighted,y.weighted,insightPct)],["平均加權分／副",insightPair(x.mean,y.mean,insightMean)],["TOP4",insightPair(x.top4,y.top4)],["🔥 DP（平均 CSP）",insightPair(x.dp,y.dp,insightDP)]].map(v=>insightMetric(...v)));
  $("insightProfileTitle").textContent=profile.title;$("insightProfileText").textContent=profile.body;$("insightAdvice").textContent=m.advice;$("insightProfileDate").textContent=trendPeriodLabel(m.p);
- $("insightProfileMetrics").replaceChildren(...[["加權總分",insightNumber(s.score)],["平均加權分／副",insightMean(s.mean)],["環境平均加權分",insightMean(profile.envMean)],["DP（平均 CSP）",insightDP(s.dp)],["環境 DP（平均 CSP）",insightDP(profile.envDP)],["加權排名",profile.rank==null?"—":"第 "+profile.rank+" 名"],["入賞副數",insightNumber(s.n)],["冠軍／亞軍",s.counts? s.counts[0]+" / "+s.counts[1]:"—"],["TOP4／TOP8",insightNumber(s.top4)+" / "+insightNumber(s.top8)],["CSP",insightNumber(s.csp)]].map(v=>insightMetric(...v)));
+ $("insightProfileMetrics").replaceChildren(...[["加權總分",insightNumber(s.score)],["平均加權分／副",insightMean(s.mean)],["環境平均加權分",insightMean(profile.envMean)],["🔥 DP（平均 CSP）",insightDP(s.dp)],["環境 🔥 DP（平均 CSP）",insightDP(profile.envDP)],["加權排名",profile.rank==null?"—":"第 "+profile.rank+" 名"],["入賞副數",insightNumber(s.n)],["冠軍／亞軍",s.counts? s.counts[0]+" / "+s.counts[1]:"—"],["TOP4／TOP8",insightNumber(s.top4)+" / "+insightNumber(s.top8)],["CSP",insightNumber(s.csp)]].map(v=>insightMetric(...v)));
  $("insightPeer").textContent=profile.peer&&profile.rank!==null?"與 "+deckTypeDisplayLabel(profile.peer.label)+" 比較："+insightNumber(s.score)+" vs "+profile.peer.score+" 分（差 "+Math.abs(profile.peer.gap)+" 分）":"";
  const art=$("insightArt");art.replaceChildren();const g=m.p.groups.find(g=>g.group_key===r.key),im=g&&browserGroupArt(g.image,g.secondary_image,deckTypeDisplayLabel(r.label));if(im)art.append(im);
  $("insightBreakText").textContent=profile.breakdown;$("insightBreakRows").replaceChildren();
@@ -122,7 +122,7 @@ function insightExportDraw(ctx,m,filter,art){
  text("PTCG 牌組分析 ｜ 重點分析",40,38,1500,26,"#b9cee6");text(deckTypeDisplayLabel(r.label),40,100,1500,44);
  text(comparison.title,40,160,1500,33,"#8fe3cb",700);text(comparison.body,40,207,1500,25);
  text(trendPeriodLabel(a)+"  →  "+trendPeriodLabel(b)+" ｜ "+filter.divisionLabel,40,251,1500,22,"#b9cee6");
- const items=[["城市賽場次",insightPair(r.x.events,r.y.events)],["16強入賞",insightPair(r.x.n,r.y.n)],["冠軍",insightPair(r.x.champ,r.y.champ)],["入賞占比",insightPair(r.x.share,r.y.share,insightPct)],["加權總分",insightPair(r.x.score,r.y.score)],["平均加權分／副",insightPair(r.x.mean,r.y.mean,insightMean)],["DP（平均 CSP）",insightPair(r.x.dp,r.y.dp,insightDP)],["單期 DP（平均 CSP）",insightDP(s.dp)],["單期環境 DP（平均 CSP）",insightDP(profile.envDP)]];
+ const items=[["城市賽場次",insightPair(r.x.events,r.y.events)],["16強入賞",insightPair(r.x.n,r.y.n)],["冠軍",insightPair(r.x.champ,r.y.champ)],["入賞占比",insightPair(r.x.share,r.y.share,insightPct)],["加權總分",insightPair(r.x.score,r.y.score)],["平均加權分／副",insightPair(r.x.mean,r.y.mean,insightMean)],["🔥 DP（平均 CSP）",insightPair(r.x.dp,r.y.dp,insightDP)],["單期 🔥 DP（平均 CSP）",insightDP(s.dp)],["單期環境 🔥 DP（平均 CSP）",insightDP(profile.envDP)]];
  items.forEach(([l,v],i)=>{const x=40+(i%3)*510,y=283+Math.floor(i/3)*105;panel(x,y,500,96);text(l,x+15,y+24,470,21,"#b9cee6");text(v,x+15,y+64,470,34,"#fff");});
  panel(40,610,1010,350);panel(1065,610,495,350);
  text("單期名次拆解 ｜ "+trendPeriodLabel(m.p),58,636,975,25);

@@ -90,7 +90,7 @@ function trendCard(r){
  info.append(elem("strong",trendLabel(r)),elem("div",trendDelta(r.delta)+" 百分點","trend-delta "+trendDirection(r)));
  const scale=Math.max(r.pa||0,r.pb||0,0.01);
  info.append(trendBar("前期",r.pa,scale),trendBar("後期",r.pb,scale),elem("small","入賞 "+trendInteger(r.a?.n??0)+" → "+trendInteger(r.b?.n??0)+" 副 · "+trendTier(r.ta)+" → "+trendTier(r.tb)));
- if($("trendMetric").value==="weighted"&&r.delta!==null)info.append(elem("small","加權 "+weightScore(r.a)+" → "+weightScore(r.b)+" 分"));info.append(elem("small","DP（平均 CSP） "+deckPowerText(r.a)+" → "+deckPowerText(r.b)));box.append(info);const art=browserGroupArt(r.image,r.secondary_image,trendLabel(r));if(art)box.append(art);box.onclick=()=>trendSelect(r.key);return box;
+ if($("trendMetric").value==="weighted"&&r.delta!==null)info.append(elem("small","加權 "+weightScore(r.a)+" → "+weightScore(r.b)+" 分"));info.append(elem("small","🔥 DP（平均 CSP） "+deckPowerText(r.a)+" → "+deckPowerText(r.b)));box.append(info);const art=browserGroupArt(r.image,r.secondary_image,trendLabel(r));if(art)box.append(art);box.onclick=()=>trendSelect(r.key);return box;
 }
 function trendRender(){
  if(!trendData||!trendFilter)return;const [a,b]=trendData.periods,mode=$("trendMetric").value,rows=trendComparison(a,b,mode);
@@ -166,10 +166,10 @@ async function trendExportMake(){
    text("入賞 "+trendInteger(a.total?selected.a?.n??0:null)+" → "+trendInteger(b.total?selected.b?.n??0:null)+" 副 · "+trendTier(selected.ta)+" → "+trendTier(selected.tb),56,456,820,26);
    text((mode==="weighted"?"加權 "+trendInteger(a.total?weightScore(selected.a):null)+" → "+trendInteger(b.total?weightScore(selected.b):null):"CSP "+trendInteger(a.total?selected.a?.csp??0:null)+" → "+trendInteger(b.total?selected.b?.csp??0:null))+" · TOP8 "+trendInteger(a.total?selected.a?.top8??0:null)+" → "+trendInteger(b.total?selected.b?.top8??0:null),56,505,820,24);
    text("冠軍 "+trendInteger(a.total?selected.a?.first_places??0:null)+" → "+trendInteger(b.total?selected.b?.first_places??0:null)+" · 亞軍 "+trendInteger(a.total?selected.a?.second_places??0:null)+" → "+trendInteger(b.total?selected.b?.second_places??0:null),56,550,820,24);
-   text("DP（平均 CSP） "+deckPowerText(selected.a)+" → "+deckPowerText(selected.b),56,590,820,24);if(image)tierExportArt(ctx,image,890,282,250,310);
+   text("🔥 DP（平均 CSP） "+deckPowerText(selected.a)+" → "+deckPowerText(selected.b),56,590,820,24);if(image)tierExportArt(ctx,image,890,282,250,310);
    else text("卡圖未設定／無法載入",900,420,240,18,"#63758b");
   }else{
-   ctx.fillStyle="#fff";ctx.fillRect(36,262,1128,465);text((b.groups.length?"第二期前 8 名":"第一期前 8 名")+"｜牌組／前期／後期／變化／DP（平均 CSP）",56,292,1088,26);
+   ctx.fillStyle="#fff";ctx.fillRect(36,262,1128,465);text((b.groups.length?"第二期前 8 名":"第一期前 8 名")+"｜牌組／前期／後期／變化／🔥 DP（平均 CSP）",56,292,1088,26);
    rows.slice(0,8).forEach((r,i)=>{const y=338+i*47;ctx.fillStyle=i%2?"#f1f5f9":"#fff";ctx.fillRect(48,y-21,1104,42);text(trendLabel(r),62,y,310,25);text(trendFmt(r.pa),390,y,125,22);text(trendFmt(r.pb),525,y,125,22);text(deckPowerText(r.a)+" → "+deckPowerText(r.b),845,y,290,22);text(trendDelta(r.delta),665,y,165,24,r.delta==null?"#63758b":r.delta>0?"#19764f":r.delta<0?"#aa4051":"#63758b");});
   }
   const chartY=selected?648:755;text("多週走勢｜每 7 天",36,chartY,1128,24);trendChartDraw(ctx,36,chartY+25,1128,220,weeks,series);let lx=50,ly=chartY+265;

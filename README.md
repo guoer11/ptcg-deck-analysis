@@ -166,3 +166,5 @@ Adds a top-of-trend overview of weighted leaders, share movers and highest mean 
 v2.12.0 follow-up: adds actionable research suggestions based on peer comparisons and sample-aware average weighted points (20 placing decks minimum for stronger suggestions). Different-length or reverse-ordered periods do not receive trend direction judgments. PNG includes the research suggestion (1600×1110).
 
 v2.12.0 follow-up: DP（平均 CSP） = recorded CSP / complete placing decks, shown in all Tier modes, trend comparisons, insight summaries and all three PNG exports. Missing/zero deck samples display a dash; missing positive CSP can depress the recorded average. No new ranking mode, backend calls or change to existing Tier thresholds.
+
+v2.12.0 UI follow-up: prefix DP（平均 CSP） display labels with 🔥 in Tier, trend and insight views and PNG exports; formulas unchanged.
