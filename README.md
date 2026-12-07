@@ -170,3 +170,6 @@ v2.12.0 follow-up: DP（平均 CSP） = recorded CSP / complete placing decks, s
 v2.12.0 UI follow-up: prefix DP（平均 CSP） display labels with 🔥 in Tier, trend and insight views and PNG exports; formulas unchanged.
 
 v2.12.0 UI follow-up: plain-text DP（平均 CSP） in the overall Tier metrics and selected deck detail summary. Detail CSP sums all matching placements including selected leaf, not paginated rows. Flame icon remains on ranking cards. No ranking formula changes.
+
+## v2.13.0 Card adoption trends
+Third construction-analysis view compares two independent dates (last two complete weekends by default), four consecutive seven-day bins, and current TOP4 versus ranks 5–16. Same main/leaf, environment, division, event and print/name settings as existing usage. Batch read-only RPC counts each card per placing deck; missing samples are unavailable, not zero. Automatic rule-based highlights, research advice, recognized ACE SPEC shifts, copy counts, sample thresholds and PNG preview. No official scraping, API charges or changes to existing recognition.

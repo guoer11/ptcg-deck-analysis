@@ -25,7 +25,7 @@ function navCapture(){
  if(s.page==="analysis"&&role==="admin"){
   s.analysis={tab:analysisTab,group:tierGroup,leaf:tierLeaf,leafOptions:navOptions("tierLeaf"),leafHidden:$("tierLeaf").hidden,mode:tierMode,offset:tierOffset,count:tierCount,data:tierData,filter:tierFilterSnapshot,inputs:navInputs(navTierInputs),texts:navTexts(navTierTexts),detail:navNodes("tierDetailRows"),detailReady:!!$("tierDetailRows").childNodes.length,prev:$("tierPrev").disabled,next:$("tierNext").disabled};
   if(analysisTab==="trend"&&typeof trendCapture==="function")s.analysis.trend=trendCapture();
-  if(analysisTab==="cross")s.analysis.cross={data:crossData,filter:crossFilterSnapshot,view:crossView,inputs:navInputs(navCrossInputs),options:navOptions("crossDeck"),rows:navNodes("crossRows"),texts:navTexts(navCrossTexts)};
+  if(analysisTab==="cross")s.analysis.cross={data:crossData,filter:crossFilterSnapshot,view:crossView,inputs:navInputs(navCrossInputs),options:navOptions("crossDeck"),rows:navNodes("crossRows"),texts:navTexts(navCrossTexts),cardTrend:typeof ctCapture==="function"?ctCapture():null};
  }
  if(s.page==="cards")s.cards={inputs:navInputs(navCardInputs),mode:researchMode,family:researchFamily,offset:researchOffset,total:researchTotal,rows:navNodes("researchGrid"),products:navNodes("researchProducts"),texts:navTexts(["researchStatus","researchPageText"]),series:navOptions("researchSeries"),prev:$("researchPrev").disabled,next:$("researchNext").disabled,raw:$("researchQuery").dataset.rawName};
  return s;
@@ -114,7 +114,7 @@ async function navRestorePage(s){
   if(tierData)tierRender();else{$("tierRows").replaceChildren();tierExportSync();}
   if(a.tab==="tier"){if(!tierData){await tierLoad();}else if(a.group&&(!a.detailReady||tierMode==="weighted"))await tierLoadDetail();}
   else if(a.tab==="trend"){await trendRestore(a.trend);}
-  else if(a.cross){const c=a.cross;researchCrossLoading++;crossData=c.data;crossFilterSnapshot=c.filter;crossView=c.view;navRestoreOptions("crossDeck",c.options);navInputsRestore(c.inputs);crossDateUI();crossSetView(c.view);navTextsRestore(c.texts);$("crossRows").replaceChildren(...c.rows);$("crossRun").disabled=false;$("crossApply").disabled=false;if(!crossData)await loadResearchCross();}
+  else if(a.cross){const c=a.cross;researchCrossLoading++;crossData=c.data;crossFilterSnapshot=c.filter;crossView=c.view;navRestoreOptions("crossDeck",c.options);navInputsRestore(c.inputs);crossDateUI();crossSetView(c.view);navTextsRestore(c.texts);$("crossRows").replaceChildren(...c.rows);$("crossRun").disabled=false;$("crossApply").disabled=false;if(!crossData)await loadResearchCross();else if(c.view==="trend")await ctRestore(c.cardTrend);else ctClear();}
  }
  if(s.page==="cards"&&s.cards&&!researchCardsDirty){const c=s.cards;researchLoading++;researchFamily=c.family;researchOffset=c.offset;researchTotal=c.total;navRestoreOptions("researchSeries",c.series);navInputsRestore(c.inputs);if(c.raw)$("researchQuery").dataset.rawName=c.raw;else delete $("researchQuery").dataset.rawName;updateFamilyUI();researchSetMode(c.mode);$("researchGrid").replaceChildren(...c.rows);$("researchProducts").replaceChildren(...c.products);navTextsRestore(c.texts);$("researchPrev").disabled=c.prev;$("researchNext").disabled=c.next;$("researchGo").disabled=false;if(c.mode==="cards"&&!c.rows.length)await searchResearchCards();}
 }

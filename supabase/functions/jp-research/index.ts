@@ -354,6 +354,13 @@ Deno.serve(async(req)=>{
    }
    return reply(await db("rpc/research_tier_v290",{p_environment:p.environment,p_division:division,p_days:days,p_group:group,p_offset:offset,p_start:null,p_end:null,p_leaf:leaf}));
   }
+  if(p.action==="card_trend"){
+   const division=p.division??"",type=p.type??0,deck=p.deck??"",print=p.print??false,periods=p.periods;
+   const dateOK=(x:unknown):x is string=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+"T00:00:00Z"))&&new Date(x+"T00:00:00Z").toISOString().slice(0,10)===x;
+   const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+   if(!envOK(p.environment)||!["","ジュニア","シニア","オープン","マスター"].includes(division)||![0,1,2].includes(type)||typeof deck!=="string"||! /^(?:[gl]:[a-z0-9-]{1,40})?$/.test(deck)||typeof print!=="boolean"||!Array.isArray(periods)||periods.length!==6||!periods.every((q:any)=>q&&dateOK(q.start)&&dateOK(q.end)&&q.start<=q.end&&q.end<=today&&q.start>="2000-01-01"&&(Date.parse(q.end)-Date.parse(q.start))/86400000<=90))return reply({error:"單卡趨勢條件錯誤（每期最多91天）"},400);
+   return reply(await db("rpc/research_card_trend_v2130",{p_environment:p.environment,p_division:division,p_event_type:type,p_deck:deck,p_print:print,p_periods:periods.map((q:any)=>({start:q.start,end:q.end}))}));
+  }
   if(p.action==="deck_usage"||p.action==="deck_usage_details"){
    const division=p.division??"",days=p.days??0,type=p.type??0,deck=p.deck??"",print=p.print??false,start=p.start_date??null,end=p.end_date??null;
    const validDate=(x:unknown):x is string=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+"T00:00:00Z"))&&new Date(x+"T00:00:00Z").toISOString().slice(0,10)===x;
