@@ -51,7 +51,7 @@ async function edge(action,payload={}){
  const r=await fetch(EDGE,{method:"POST",headers,body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(45000)});
  const v=await r.json();if(!r.ok){if((r.status===401||(r.status===403&&action==="events"))&&credential?.Authorization&&credential.Authorization===headers.Authorization)resetLocalLogin();throw Object.assign(Error("HTTP "+r.status+"："+(v.error||v.message||"操作失敗")),{status:r.status});}return v;
 }
-async function guarded(fn){if(busy)return;busy=true;const ids=["reload","logout","resume","verify","scan","scanMode","scanType","scanStart","scanEnd","scanEnv","scan7","scan14","scan30","import","importAll","candidates","more","updateJp","updateTw","updateBoth","catalogRefresh","catalogRepair","catalogEffectBackfill","catalogEffectMarket","catalogEffectRetry","envSync","envSave","manualSave","manualDelete"];ids.forEach(i=>$(i).disabled=true);try{await fn();}catch(e){log("停止："+e.message+"；不自動重試。");}finally{busy=false;ids.forEach(i=>$(i).disabled=false);if(typeof updateBatchControls==="function")updateBatchControls();}}
+async function guarded(fn){if(busy)return;busy=true;const ids=["reload","logout","resume","verify","scan","scanMode","scanType","scanStart","scanEnd","scanEnv","scan7","scan14","scan30","import","importAll","candidates","more","updateJp","updateTw","updateBoth","catalogUpdateMode","catalogRefresh","catalogRepair","catalogEffectBackfill","catalogEffectMarket","catalogEffectRetry","envSync","envSave","manualSave","manualDelete"];ids.forEach(i=>$(i).disabled=true);try{await fn();}catch(e){log("停止："+e.message+"；不自動重試。");}finally{busy=false;ids.forEach(i=>$(i).disabled=false);if(typeof updateBatchControls==="function")updateBatchControls();}}
 async function login(auth){$("loginmsg").textContent="驗證中…";credential=auth;try{const d=await edge("events");role=d.role;saveSession();events=d.events;hasMore=events.length===100;$("login").hidden=true;$("app").hidden=false;$("role").textContent=role==="admin"?"管理者":"樣本測試模式（限既有賽事）";$("adminPanel").hidden=role!=="admin";$("catalogPanel").hidden=role!=="admin";$("token").value="";$("password").value="";$("navToggle").hidden=false;document.querySelectorAll("[data-admin]").forEach(el=>el.hidden=role!=="admin");$("accountRole").textContent=role==="admin"?"管理者":"樣本模式";renderEvents();showPage("jp");$("loginmsg").textContent="";loadAccount().catch(()=>{});if(role==="admin")readCatalogStatus().catch(e=>clog(e.message));}catch(e){if([400,401,403].includes(e.status))clearSession();credential=null;role="";$("navToggle").hidden=true;$("app").hidden=true;$("login").hidden=false;$("loginmsg").textContent=e.message;}}
 $("preview").onclick=()=>login({"x-test-token":$("token").value.trim()});
 async function signIn(){if(authInteractive||restoreInFlight)return;authInteractive=true;try{$("loginmsg").textContent="登入中…";const r=await fetch(BASE+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});const d=await r.json();if(!r.ok||!d.access_token)throw Error("登入失敗，請確認帳密及管理者授權");refreshToken=d.refresh_token||null;expiresAt=Date.now()+Number(d.expires_in||3600)*1000;await login({Authorization:"Bearer "+d.access_token});}catch(e){$("loginmsg").textContent=e.message;}finally{authInteractive=false;}}
@@ -460,13 +460,59 @@ async function readCatalogStatus(retry=false){
  $("catalogSync").textContent=catalogStatus.sync.some(x=>x.scope==="standard")?catalogStatus.sync.filter(x=>x.scope==="standard").map(x=>(x.region==="jp"?"日本":"台灣")+(x.scope==="standard"?"":" "+x.scope)+"："+(x.state==="complete"?"清單檢查完成":"初次匯入／更新未完成")+"；最後進度 "+time(x.last_sync_at)).join(" ｜ "):"尚未開始匯入";
 }
 
-async function catalogUpdate(region){
+function catalogSamplePages(last){return [...new Set([1,Math.ceil(last/4),Math.ceil(last/2),Math.ceil(last*3/4),last])];}
+function catalogMonth(value){const n=Date.parse(value||"");return Number.isFinite(n)?new Date(n+8*3600000).toISOString().slice(0,7):"";}
+function catalogSameIds(a,b){return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>x===b[i]);}
+function catalogQuickEligible(old,first,products,now=new Date().toISOString()){
+ const b=old?.quick_baseline;
+ return !!(old?.state==="complete"&&b&&old.last_page===first.last&&b.last===first.last&&Number.isInteger(first.total)&&first.total>0&&b.total===first.total&&catalogMonth(old.last_sync_at)===catalogMonth(now)&&products.length&&catalogSameIds(b.products,products)&&catalogSamplePages(first.last).every(p=>Array.isArray(b.samples?.[p]))&&catalogSameIds(b.samples[1],first.ids)&&first.missing.length===0);
+}
+async function catalogQuickTaiwan(){
+ $("catalogRunLabel").textContent="台灣快速更新：比對完整官方卡牌 ID";
+ let v=await catalogWithRetry("quick_tw");
+ if(!v.supported){clog("台灣快速清單未通過交叉核對："+v.reason+"；改用完整比對。");return null;}
+ const initial=v.missing.length,total=v.total;let added=0,cached=0;
+ $("catalogProgress").max=Math.max(1,initial);$("catalogProgress").value=0;
+ const describe=()=>{$("catalogRunDetail").textContent="官方完整清單 "+total+" 張；待補 "+initial+" 張；本次新增 "+added+" 張；既有 "+(total-initial)+" 張";};
+ describe();
+ for(const id of v.missing){
+  if(catalogStop)break;await pause();if(catalogStop)break;
+  const d=await catalogWithRetry("card",{region:"tw",scope:"standard",id});
+  if(d.cached)cached++;else{added++;clog(id+" "+d.name);$("catalogTw").textContent=Number($("catalogTw").textContent)+1;}
+  $("catalogProgress").value=added+cached;$("catalogPercent").textContent=Math.floor((added+cached)/Math.max(1,initial)*100)+"%";describe();
+ }
+ if(catalogStop)return;
+ if(initial){v=await catalogWithRetry("quick_tw");if(!v.supported||v.missing.length){clog("完整清單已變動或仍有缺漏，改用完整比對。");return null;}}
+ if(catalogStop)return;
+ $("catalogProgress").value=Math.max(1,initial);$("catalogPercent").textContent="100%";
+ const summary="完整 ID 比對 "+v.total+" 張；僅交叉核對首頁，略過 "+Math.max(0,v.last-1)+" 頁";
+ clog("台灣 "+summary+"；新增 "+added+" 張。");$("catalogRunLabel").textContent="台灣快速更新完成";$("catalogRunDetail").textContent=summary;
+ return {region:"tw",added,cached:Math.max(0,v.total-added),summary};
+}
+async function catalogUpdate(region,mode="quick"){
  const scope="standard",label=region==="jp"?"日本":"台灣";
  await readCatalogStatus(true);
  const old=catalogStatus.sync.find(x=>x.region===region&&x.scope===scope);
+ if(mode==="quick"&&region==="tw"){const q=await catalogQuickTaiwan();if(q||catalogStop)return q;}
+ let products=[];if(region==="jp"){try{products=(await catalogWithRetry("quick_jp_products")).products;}catch(e){if(catalogStop||!catalogRetryable(e)&&/403|429/.test(e.message))throw e;clog("日本商品清單無法確認，改用完整比對："+e.message);}}
  const first=await catalogWithRetry("list",{region,scope,page:1});
  if(!Array.isArray(first.missing)||!Number.isInteger(first.last)||first.last<1||first.last>1500)throw Error("新版卡牌庫 API 尚未就緒或官方頁數異常");
  const last=first.last;
+ if(region==="jp"&&mode==="quick"&&catalogQuickEligible(old,first,products)){
+  const samplePages=catalogSamplePages(last);let ok=true;
+  for(const page of samplePages.slice(1)){
+   await pause();if(catalogStop)return;
+   const v=await catalogWithRetry("list",{region,scope,page});
+   if(v.last!==last||v.total!==first.total||v.missing.length||!catalogSameIds(v.ids,old.quick_baseline.samples[page])){ok=false;clog("日本第 "+page+" 頁與完整基準不同，改用完整比對。");break;}
+  }
+  if(ok&&!catalogStop){
+   const summary="抽查 "+samplePages.length+" / "+last+" 頁及官方商品清單，未發現變動；略過 "+(last-samplePages.length)+" 頁";
+   clog("日本 "+summary);$("catalogProgress").max=last;$("catalogProgress").value=last;$("catalogPercent").textContent="100%";$("catalogRunLabel").textContent="日本快速檢查完成";$("catalogRunDetail").textContent=summary+"（非完整比對）";
+   return {region,added:0,cached:0,summary};
+  }
+ }
+ if(mode==="quick")clog(label+" 完整基準不足、跨月、待續傳或清單有變動，執行完整比對。");
+ const samplePages=new Set(catalogSamplePages(last)),samples={},allIds=new Set();let baselineOK=Number.isInteger(first.total)&&first.total>0;
  // If the official page count changed, start a fresh sweep.
  const resume=old?.state==="pending"&&old.last_page===last&&Number.isInteger(old.next_page)&&old.next_page>1&&old.next_page<=last?old.next_page:1;
  let added=0,cached=0,checked=0,finalIds=null;
@@ -478,6 +524,7 @@ async function catalogUpdate(region){
   // Page 1 is freshly fetched during the prefix sweep, not reused after a long import.
   const v=page===1&&resume===1?first:await catalogWithRetry("list",{region,scope,page});
   if(!Array.isArray(v.missing)||v.last!==last)throw Error("官方清單頁數已變更，請重新開始更新");
+  if(region==="jp"){if(v.total!==first.total)baselineOK=false;for(const id of v.ids)allIds.add(id);if(samplePages.has(page))samples[page]=v.ids.slice();}
   clog(label+(verify?" 回查":"")+" 第 "+page+" / "+last+" 頁：新增候選 "+v.missing.length+"、已有 "+(v.ids.length-v.missing.length));
   cached+=v.ids.length-v.missing.length;
   $("catalogProgress").max=last;$("catalogProgress").value=checked;
@@ -502,13 +549,14 @@ async function catalogUpdate(region){
  if(catalogStop){clog("已暫停；下次從已儲存的未完成頁接續，已存在卡片不重抓。");$("catalogRunLabel").textContent="已暫停，可再次按更新繼續";return;}
  if(checked!==last||!finalIds)throw Error("清單檢查未完成");
  // Final checkpoint is idempotent, including a lost HTTP response.
- const done=await catalogWithRetry("finish",{region,scope,page:last,last,ids:finalIds});
+ const baseline=region==="jp"&&baselineOK&&allIds.size===first.total&&products.length?{last,total:first.total,samples,products}:null;
+ const done=await catalogWithRetry("finish",{region,scope,page:last,last,ids:finalIds,baseline});
  if(!done.complete)throw Error("清單完成狀態異常");
  $("catalogProgress").value=last;$("catalogPercent").textContent="100%";
  clog(label+" 全部清單檢查完成；新增 "+added+" 張，已有 "+cached+" 張。");
  $("catalogRunLabel").textContent=label+" 更新完成："+(added?"新增 "+added+" 張":"無新卡牌");
  $("catalogRunDetail").textContent="已檢查全部清單；新增 "+added+" 張，略過 "+cached+" 張既有卡牌。";
- return {region,added,cached};
+ return {region,added,cached,summary:"完整比對 "+last+" 頁"};
 }
 async function refreshCatalogConsumers(){
  if(role!=="admin")return;
@@ -524,9 +572,10 @@ async function refreshCatalogConsumers(){
 function runCatalog(regions){guarded(async()=>{
  if(role!=="admin"){$("catalogRunLabel").textContent="僅管理者可更新卡牌庫";return;}
  if(!$("catalogConsent").checked){if(!confirm("首次使用確認：請確認你有權依官方資料使用規範收錄卡牌資料。確認後此瀏覽器將記住設定。是否確認並開始更新？")){$("catalogRunLabel").textContent="已取消更新";return;}$("catalogConsent").checked=true;$("catalogConsent").onchange();}
+ const mode=$("catalogUpdateMode").value==="full"?"full":"quick";
  catalogStop=false;$("catalogStop").disabled=false;$("catalogLog").textContent="開始："+time(new Date());$("catalogProgress").value=0;$("catalogPercent").textContent="0%";$("catalogRunLabel").textContent="正在檢查官方清單";$("catalogRunDetail").textContent="";
- try{const finished=[];for(const region of regions){if(catalogStop)break;const result=await catalogUpdate(region);if(result){finished.push(result);if(!catalogStop){$("catalogRunLabel").textContent="正在同步"+(region==="jp"?"日本":"台灣")+"官方環境…";try{const v=await syncResearchEnvironment(region.toUpperCase());result.environmentSummary=v.summary;result.environmentWarning=v.warnings.length>0;clog(v.summary);for(const w of v.warnings)clog(w);}catch(e){result.environmentSummary="環境同步失敗："+e.message;result.environmentWarning=true;clog(result.environmentSummary);}}}}if(!catalogStop&&regions.length===1&&regions[0]==="jp"&&finished.length===1){$("catalogRunLabel").textContent="正在檢查台灣官方商品名稱（不下載台灣卡牌）…";try{const v=await syncResearchEnvironment("TW");finished[0].environmentSummary+="；"+v.summary;finished[0].environmentWarning=finished[0].environmentWarning||v.warnings.length>0;clog(v.summary);for(const w of v.warnings)clog(w);}catch(e){finished[0].environmentWarning=true;finished[0].environmentSummary+="；台灣商品名稱待確認："+e.message;clog("台灣商品名稱待確認："+e.message);}}
- if(!catalogStop&&finished.length===regions.length){$("catalogRunLabel").textContent=(regions.length===2?"兩地卡牌庫":"卡牌庫")+"更新完成"+(finished.some(x=>x.environmentWarning)?"（環境同步有提醒）":"");$("catalogRunDetail").textContent=finished.map(x=>(x.region==="jp"?"日本":"台灣")+"：新增 "+x.added+" 張、略過 "+x.cached+" 張"+(x.environmentSummary?"；"+x.environmentSummary:"")).join(" ｜ ");}else if(catalogStop){$("catalogRunLabel").textContent="已暫停，已保存資料保留";}}
+ try{const finished=[];for(const region of regions){if(catalogStop)break;const result=await catalogUpdate(region,mode);if(result){finished.push(result);if(!catalogStop){$("catalogRunLabel").textContent="正在同步"+(region==="jp"?"日本":"台灣")+"官方環境…";try{const v=await syncResearchEnvironment(region.toUpperCase());result.environmentSummary=v.summary;result.environmentWarning=v.warnings.length>0;clog(v.summary);for(const w of v.warnings)clog(w);}catch(e){result.environmentSummary="環境同步失敗："+e.message;result.environmentWarning=true;clog(result.environmentSummary);}}}}if(!catalogStop&&regions.length===1&&regions[0]==="jp"&&finished.length===1){$("catalogRunLabel").textContent="正在檢查台灣官方商品名稱（不下載台灣卡牌）…";try{const v=await syncResearchEnvironment("TW");finished[0].environmentSummary+="；"+v.summary;finished[0].environmentWarning=finished[0].environmentWarning||v.warnings.length>0;clog(v.summary);for(const w of v.warnings)clog(w);}catch(e){finished[0].environmentWarning=true;finished[0].environmentSummary+="；台灣商品名稱待確認："+e.message;clog("台灣商品名稱待確認："+e.message);}}
+ if(!catalogStop&&finished.length===regions.length){$("catalogRunLabel").textContent=(regions.length===2?"兩地卡牌庫":"卡牌庫")+"更新完成"+(finished.some(x=>x.environmentWarning)?"（環境同步有提醒）":"");$("catalogRunDetail").textContent=finished.map(x=>(x.region==="jp"?"日本":"台灣")+"：新增 "+x.added+" 張"+(x.summary?"；"+x.summary:"；略過 "+x.cached+" 張")+(x.environmentSummary?"；"+x.environmentSummary:"")).join(" ｜ ");}else if(catalogStop){$("catalogRunLabel").textContent="已暫停，已保存資料保留";}}
  catch(e){if(catalogStop){clog("已暫停；已保存資料保留。");$("catalogRunLabel").textContent="已暫停，可再次按更新繼續";}else{clog("停止："+e.message+"；已保存資料保留。");$("catalogRunLabel").textContent="更新中斷："+e.message;$("catalogRunDetail").textContent="請再次按更新，從已保存進度繼續。";}}
  finally{$("catalogStop").disabled=true;try{await refreshCatalogConsumers();}catch(e){clog("對照刷新提醒："+e.message);}try{await readCatalogStatus();}catch(e){clog(e.message);}}
 });}
@@ -587,7 +636,7 @@ async function loadAccount(){
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
 
-const SITE_RELEASE="2.13.0",SITE_BUILD="20261207-card-trend-timeout-fix";
+const SITE_RELEASE="2.14.0",SITE_BUILD="20261207-quick-catalog";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);

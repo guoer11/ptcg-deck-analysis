@@ -177,3 +177,6 @@ Third construction-analysis view compares two independent dates (last two comple
 Follow-up: a two-complete-day shortcut is available when the previous weekend has no stored data. Current TOP4 vs 5–16 advice remains independent of the two-period sample warning.
 
 v2.13.0 timeout follow-up: preaggregate card period statistics once, materialize name/print mappings within the RPC, serialize construction reads per browser and discard obsolete queued work. Database API timeouts display a specific message. No global timeout or access changes.
+
+## v2.14.0 Quick catalog update
+TW compares complete official deck-builder standard IDs against stored cards, cross-checks search count and first page, imports missing only. JP samples five pages and official product codes against a full same-month baseline; changes, missing baseline or pending sweep trigger full scan. Sampling cannot prove all pages unchanged. Existing editor legality validation and pause/resume retained.

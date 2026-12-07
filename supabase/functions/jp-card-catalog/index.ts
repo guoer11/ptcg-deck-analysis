@@ -33,6 +33,33 @@ async function official(u:string){
  if(!r.ok){await r.body?.cancel();throw Error("官方 HTTP "+r.status+"；停止，不重試");}
  const s=await r.text();if(s.length>3000000)throw Error("官方回應太大");return s;
 }
+function officialUnescape(s:string){return s.replace(/&quot;|&#34;|&#39;|&apos;|&lt;|&gt;|&amp;|&#x[0-9a-f]+;|&#\d+;/gi,m=>{const a:Record<string,string>={"&quot;":'"',"&#34;":'"',"&#39;":"'","&apos;":"'","&lt;":"<","&gt;":">","&amp;":"&"};if(a[m.toLowerCase()]!==undefined)return a[m.toLowerCase()];const n=m.startsWith("&#x")?parseInt(m.slice(3,-1),16):parseInt(m.slice(2,-1),10);return Number.isInteger(n)&&n>=0&&n<=0x10ffff?String.fromCodePoint(n):m;});}
+function officialJsName(s:string){return officialUnescape(s.replace(/\\(?:u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|['"\\])/g,m=>m[1]==="u"?String.fromCharCode(parseInt(m.slice(2),16)):m[1]==="x"?String.fromCharCode(parseInt(m.slice(2),16)):m.slice(1)));}
+function officialStandardList(html:string){
+ if(!/<input\b[^>]*\bid=["']regulation1["'][^>]*\bchecked(?:\s|=|>)/i.test(html)||!/\bvar\s+cardList\s*=\s*\[\s*\]/.test(html))throw Error("官網未提供可確認的標準賽制清單");
+ const rows=new Map<string,string>();
+ const re=/cardList\.push\(\{\s*imgFileSrc:\s*'((?:\\.|[^'\\])*)',\s*cardId:\s*'(\d{1,10})',\s*cardName:\s*'((?:\\.|[^'\\])*)',\s*legendaryFlg:\s*'[^']*'/g;
+ for(const m of html.matchAll(re)){const name=officialJsName(m[3]);if(!name||name.length>200||rows.has(m[2]))throw Error("官方卡牌清單有重複或異常");rows.set(m[2],name);}
+ if(rows.size<100||rows.size>30000||rows.size!==[...html.matchAll(/cardList\.push\(/g)].length)throw Error("官方標準清單格式或筆數異常");
+ return rows;
+}
+
+async function quickTaiwan(){
+ const r=await fetch(TW+"/tw/deck-build/",{redirect:"error",signal:AbortSignal.timeout(12000),headers:{Accept:"text/html"}});
+ if(!r.ok){await r.body?.cancel();throw Error("官方 HTTP "+r.status+"；停止，不重試");}
+ const html=await r.text();if(html.length>6000000)throw Error("官方組牌回應異常");
+ let names;try{names=officialStandardList(html);}catch(e){return {supported:false,reason:e instanceof Error?e.message:"完整清單格式異常"};}
+ const first=await list("tw","standard",1);
+ if(first.total!==names.size||!Number.isInteger(first.last)||first.last<1||first.last>1500||!first.ids.length||!first.ids.every(id=>names.has(id)))return {supported:false,reason:"官方組牌清單與卡牌搜尋總數或首頁不一致"};
+ const v=await db("rpc/catalog_tw_compare_v2140",{p_ids:[...names.keys()]});
+ if(v?.total!==names.size||!Array.isArray(v.missing)||!v.missing.every(idOK))throw Error("卡牌差集比對結果異常");
+ if(!v.missing.length)await db("card_catalog_sync",{region:"tw",scope:"standard",next_page:first.last+1,last_page:first.last,last_sync_at:new Date().toISOString(),state:"complete",quick_checked_at:new Date().toISOString()},"resolution=merge-duplicates,return=minimal");
+ return {supported:true,total:names.size,last:first.last,missing:v.missing};
+}
+function jpSamplePages(last:number){return [...new Set([1,Math.ceil(last/4),Math.ceil(last/2),Math.ceil(last*3/4),last])];}
+function validQuickBaseline(v:any,last:number){
+ return v&&v.last===last&&Number.isInteger(v.total)&&v.total>0&&Array.isArray(v.products)&&v.products.length>0&&v.products.length<=1000&&v.products.every(x=>typeof x==="string"&&/^[A-Z]{1,4}[0-9]{1,3}[A-Z]?$/.test(x))&&v.samples&&jpSamplePages(last).every(p=>Array.isArray(v.samples[p])&&v.samples[p].length>0&&v.samples[p].length<=100&&v.samples[p].every(idOK));
+}
 function twSeries(html:string){
  const section=cap(html,/<section\b[^>]*class=["'][^"']*\bexpansionLinkColumn\b[^"']*["'][^>]*>([\s\S]*?)<\/section>/i);
  const found=new Map<string,string>();
@@ -89,7 +116,7 @@ async function list(region:string,scope:string,page:number){
  const s=await official(u),actual=Number(cap(s,/class=["']resultPageNumber["'][^>]*>\s*第\s*(\d+)\s*頁/i)),last=Number(cap(s,/class=["']resultTotalPages["'][^>]*>[\s\S]*?共\s*(\d+)\s*頁/i));
  const ids=[...new Set([...s.matchAll(/<a[^>]*href=["'](?:https:\/\/asia\.pokemon-card\.com)?\/tw\/card-search\/detail\/(\d+)\/["']/gi)].map(x=>x[1]))];
  if(actual!==page||!last||!ids.length)throw Error("台灣列表無資料或格式異常");
- return {ids,last,total:Number(cap(s,/class=["']resultNumber["'][^>]*>\s*(\d+)/i))};
+ return {ids,last,total:Number(cap(s,/class=["'][^"']*\bresultNumber\b[^"']*["'][^>]*>\s*([\d,]+)/i).replace(/,/g,""))};
 }
 
 // Preserve gameplay text and energy glyphs without storing executable official HTML.
@@ -255,6 +282,11 @@ Deno.serve(async(req)=>{
    const saved=await res.json();if(!Array.isArray(saved))throw Error("修復回傳格式錯誤");
    return reply({cached:!saved.length,id,name:old.name,set_code:card.set_code||old.set_code,verified:!!card.set_code,changed:!!saved.length&&!!card.set_code&&card.set_code!==old.set_code});
   }
+  if(p.action==="quick_tw")return reply(await quickTaiwan());
+  if(p.action==="quick_jp_products"){
+   const html=await official(JP+"/products/index.html?productType=expansion");
+   return reply({products:[...new Set([...html.matchAll(/\/ex\/([a-z]{1,4}\d{1,3}[a-z]?)\/(?=["'#?\s<]|$)/gi)].map(m=>m[1].toUpperCase()))].sort()});
+  }
   if(p.action==="list"){
    const {region,scope}=regionScope(p),page=p.page;
    if(!Number.isInteger(page)||page<1||page>1500)return reply({error:"Invalid page"},400);
@@ -288,7 +320,7 @@ Deno.serve(async(req)=>{
    if(!Number.isInteger(page)||!Number.isInteger(last)||page<1||last<page||!Array.isArray(ids)||!ids.length||ids.length>100||ids.some((x:any)=>!idOK(x)))return reply({error:"Invalid checkpoint"},400);
    const rows=await db(table(region)+"?card_id=in.("+[...new Set(ids)].join(",")+")&select=card_id");
    if(rows.length!==new Set(ids).size)throw Error("本頁有未完成卡片，不推進進度");
-   await db("card_catalog_sync",{region,scope,next_page:page+1,last_page:last,last_sync_at:new Date().toISOString(),state:page===last?"complete":"pending"},"resolution=merge-duplicates,return=minimal");return reply({next_page:page+1,complete:page===last});
+   await db("card_catalog_sync",{region,scope,next_page:page+1,last_page:last,last_sync_at:new Date().toISOString(),state:page===last?"complete":"pending",...(page===last?{quick_baseline:region==="jp"&&scope==="standard"&&validQuickBaseline(p.baseline,last)?p.baseline:null}: {})},"resolution=merge-duplicates,return=minimal");return reply({next_page:page+1,complete:page===last});
   }
   return reply({error:"Unknown action"},400);
  }catch(e){return reply({error:e instanceof Error?e.message:"Unknown error"},500);}
