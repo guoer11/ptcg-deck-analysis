@@ -199,3 +199,7 @@ Separate international event card list and detail route, source archetype browsi
 
 
 v3.1.0 international player browsing follow-up: show source-public player name and country in deck tiles, standings and deck detail; retain source spelling, use Traditional Chinese country labels and explicit missing-value fallbacks. Search names, country, placement and deck; paginate 16 players with top/bottom navigation. Serial thumbnail requests remain paced, reuse cache and cancel stale page work without blocking browsing. No additional player identity enrichment, recognition rules or backend changes.
+
+## v3.1.1 event card readability
+
+Shared date bands, weekday labels, date grouping, stronger division badges, stable environment palette for Japanese event cards and environment controls. International dates use source civil-date ranges, with original text preserved if unparsed; international footer displays source season, not assumed Japanese releases. No data source, ranking logic or backend changes.
