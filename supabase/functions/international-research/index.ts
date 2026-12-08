@@ -30,6 +30,24 @@ async function printPage(market:string,set:string,number:string){
  if(!actual||(market==="JP")!==(actual[1]==="jp")||actual[2].toUpperCase()!==set.toUpperCase()||printNum(actual[3])!==printNum(number))throw Error("來源跳轉至不同印刷版本");
  return {...printParse(html),url:r.url};
 }
+
+// Prefer ordinary, recent international printings for LIVE exports, not the oldest reprint.
+// The order is a compatibility preference, not a tournament-legality assertion.
+// Current known international sets; update this list as new sets are verified.
+const LIVE_PRINT_SETS=["DLR","30C","PBL","CRI","POR","ASC","PFL","MEG","BLK","WHT","DRI","JTG","PRE","SSP","SCR","SFA","TWM","TEF","MEE","MEP","SVP","SVE","PAF","PAR","MEW","OBF","PAL","SVI"];
+const LIVE_REVIEWED_PRINTS=[["MEG","114"],["POR","76"],["MEG","131"]];
+const livePrintSet=(set:unknown)=>LIVE_PRINT_SETS.includes(String(set).toUpperCase());
+function livePrintCandidates(links:{market:string,set:string,number:string}[]){
+ const rows=links.filter(x=>x.market==="EN"&&livePrintSet(x.set));
+ const priority=(x:{set:string,number:string})=>LIVE_REVIEWED_PRINTS.findIndex(([s,n])=>s===x.set.toUpperCase()&&n===x.number);
+ return rows.sort((a,b)=>{
+  const pa=priority(a),pb=priority(b);
+  if(pa>=0||pb>=0)return (pa<0?999:pa)-(pb<0?999:pb);
+  const as=LIVE_PRINT_SETS.indexOf(a.set.toUpperCase()),bs=LIVE_PRINT_SETS.indexOf(b.set.toUpperCase());
+  return as-bs||((/^\d+$/.test(a.number)?Number(a.number):99999)-(/^\d+$/.test(b.number)?Number(b.number):99999));
+ });
+}
+
 async function printResolve(p:any){
  const market=String(p.market),direction=String(p.direction);
  if(!["EN","JP","TW"].includes(market)||!["EN","TW"].includes(direction))throw Error("轉換市場錯誤");
@@ -39,7 +57,14 @@ async function printResolve(p:any){
   const page=await printPage("EN",set,number);
   if(printNorm(name)!==printNorm(page.name)&&!(printEnergy(name)&&printEnergy(name)===printEnergy(page.name)))throw Error("英文名稱與來源印刷不符："+name);
   const english={name:page.name,set,number,kind:page.kind};
-  if(direction==="EN")return {english,source:page.url};
+  if(direction==="EN"){
+   if(livePrintSet(set))return {english,source:page.url};
+   const en=livePrintCandidates(page.links)[0];
+   if(!en)throw Error("沒有已確認的近期英文印刷版本："+name);
+   const target=await printPage("EN",en.set,en.number);
+   if(printNorm(target.name)!==printNorm(page.name)||target.kind!==page.kind||!target.links.some(x=>x.market==="EN"&&x.set.toUpperCase()===set&&x.number===number))throw Error("新版英文印刷未能反向確認");
+   return {english:{name:target.name,set:en.set.toUpperCase(),number:en.number,kind:target.kind},source:target.url,original_source:page.url};
+  }
   const jp=await db("rpc/intl_editor_jp_prints",{p_prints:page.links.filter(x=>x.market==="JP").slice(0,250),p_energy:page.kind==="energy"?printEnergy(page.name):null});
   return {english,jp,source:page.url};
  }
@@ -64,8 +89,8 @@ async function printResolve(p:any){
    const set=String(j.set_code||""),num=printNum(j.collector_number);
    const jp=await printPage("JP",set,num);
    if(printNorm(j.name)!==printNorm(jp.name))throw Error("日本官方與來源卡名不符");
-   const en=jp.links.find(x=>x.market==="EN");
-   if(!en)throw Error("來源未列出英文版本");
+   const en=livePrintCandidates(jp.links)[0];
+   if(!en)throw Error("來源未列出已確認的近期英文印刷版本");
    const page=await printPage("EN",en.set,en.number);
    // Reciprocal link proves both pages identify the same cross-market print group.
    if(!page.links.some(x=>x.market==="JP"&&x.set.toUpperCase()===set.toUpperCase()&&x.number===num))throw Error("英文來源未能反向確認日本印刷");
@@ -83,7 +108,7 @@ async function printResolveCached(p:any){
  if(market==="EN"?(!/^[A-Z0-9]{2,15}$/.test(set)||!/^[A-Za-z0-9]{1,12}$/.test(number)||typeof p.name!=="string"||!p.name.trim()||p.name.length>200):!/^\d{1,10}$/.test(id))throw Error("印刷資料不完整");
  const key="printing:"+market+":print:"+direction+":"+(market==="EN"?set+":"+number:id);
  const old=(await db("intl_labs_cache?cache_key=eq."+encodeURIComponent(key)+"&select=payload,fetched_at&limit=1"))?.[0];
- if(old?.payload?.english&&Date.now()-Date.parse(old.fetched_at)<86400000){
+ if(old?.payload?.english&&(direction!=="EN"||livePrintSet(old.payload.english.set))&&Date.now()-Date.parse(old.fetched_at)<86400000){
   if(market==="EN"&&printNorm(p.name)!==printNorm(old.payload.english.name)&&!(printEnergy(p.name)&&printEnergy(p.name)===printEnergy(old.payload.english.name)))throw Error("英文名稱與來源印刷不符："+p.name);
   return old.payload;
  }
