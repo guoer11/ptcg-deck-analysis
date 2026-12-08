@@ -1,5 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id), BASE="https://gizxguchmaatxaopfnxo.supabase.co", EDGE=BASE+"/functions/v1/jp-analysis", PUB="sb_publishable_BVZrbkLuwSc4Lt75QQ3syA_2fTzqc4K", API="https://players.pokemon-card.com/", pause=()=>new Promise(r=>setTimeout(r,1000));
+let analysisUserId=null;const canResearch=()=>role==="admin"||role==="member";
 let credential=null,role="",events=[],current=null,candidates=[],busy=false,showThumbs=true,hasMore=false,activePage="jp";
 let cardLang="zh";try{const saved=localStorage.getItem("jp-analysis-card-lang");if(["zh","jp","both"].includes(saved))cardLang=saved;}catch{}
 let eventLoadTicket=0,eventMappingTicket=0,eventDetailTarget=null,eventListScroll=0;let activeDeck=null,deckModalTicket=0;const quickDeckCache=new Map();
@@ -52,13 +53,13 @@ async function edge(action,payload={}){
  const v=await r.json();if(!r.ok){if((r.status===401||(r.status===403&&action==="events"))&&credential?.Authorization&&credential.Authorization===headers.Authorization)resetLocalLogin();throw Object.assign(Error("HTTP "+r.status+"："+(v.error||v.message||"操作失敗")),{status:r.status});}return v;
 }
 async function guarded(fn){if(busy)return;busy=true;const ids=["reload","logout","resume","verify","scan","scanMode","scanType","scanStart","scanEnd","scanEnv","scan1","scan2","scan7","scan14","scan30","import","importAll","candidates","more","updateJp","updateTw","updateBoth","catalogUpdateMode","catalogRefresh","catalogRepair","catalogEffectBackfill","catalogEffectMarket","catalogEffectRetry","envSync","envSave","manualSave","manualDelete"];ids.forEach(i=>$(i).disabled=true);try{await fn();}catch(e){log("停止："+e.message+"；不自動重試。");}finally{busy=false;ids.forEach(i=>$(i).disabled=false);if(typeof updateBatchControls==="function")updateBatchControls();}}
-async function login(auth){$("loginmsg").textContent="驗證中…";credential=auth;try{const d=await edge("events");role=d.role;saveSession();events=d.events;hasMore=events.length===100;$("login").hidden=true;$("app").hidden=false;$("role").textContent=role==="admin"?"管理者":"樣本測試模式（限既有賽事）";$("adminPanel").hidden=role!=="admin";$("catalogPanel").hidden=role!=="admin";$("token").value="";$("password").value="";$("navToggle").hidden=false;document.querySelectorAll("[data-admin]").forEach(el=>el.hidden=role!=="admin");$("accountRole").textContent=role==="admin"?"管理者":"樣本模式";renderEvents();showPage("jp");$("loginmsg").textContent="";loadAccount().catch(()=>{});if(role==="admin")readCatalogStatus().catch(e=>clog(e.message));}catch(e){if([400,401,403].includes(e.status))clearSession();credential=null;role="";$("navToggle").hidden=true;$("app").hidden=true;$("login").hidden=false;$("loginmsg").textContent=e.message;}}
+async function login(auth){$("loginmsg").textContent="驗證中…";credential=auth;try{const d=await edge("events");role=d.role;analysisUserId=d.user_id||null;if(typeof weightAccountLoad==="function")weightAccountLoad(analysisUserId,role);saveSession();events=d.events;hasMore=events.length===100;$("login").hidden=true;$("app").hidden=false;$("role").textContent=role==="admin"?"管理者":role==="member"?"授權會員":"樣本測試模式（限既有賽事）";$("adminPanel").hidden=role!=="admin";$("catalogPanel").hidden=role!=="admin";$("token").value="";$("password").value="";$("navToggle").hidden=false;document.querySelectorAll("[data-admin]").forEach(el=>el.hidden=role!=="admin");document.querySelectorAll("[data-research]").forEach(el=>el.hidden=!canResearch());$("accountRole").textContent=role==="admin"?"管理者":role==="member"?"授權會員":"樣本模式";renderEvents();showPage("jp");$("loginmsg").textContent="";loadAccount().catch(()=>{});if(role==="admin")readCatalogStatus().catch(e=>clog(e.message));}catch(e){if([400,401,403].includes(e.status))clearSession();credential=null;role="";$("navToggle").hidden=true;$("app").hidden=true;$("login").hidden=false;$("loginmsg").textContent=e.message;}}
 $("preview").onclick=()=>login({"x-test-token":$("token").value.trim()});
 async function signIn(){if(authInteractive||restoreInFlight)return;authInteractive=true;try{$("loginmsg").textContent="登入中…";const r=await fetch(BASE+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});const d=await r.json();if(!r.ok||!d.access_token)throw Error("登入失敗，請確認帳密及管理者授權");refreshToken=d.refresh_token||null;expiresAt=Date.now()+Number(d.expires_in||3600)*1000;await login({Authorization:"Bearer "+d.access_token});}catch(e){$("loginmsg").textContent=e.message;}finally{authInteractive=false;}}
 $("loginForm").onsubmit=e=>{e.preventDefault();signIn();};
 $("setup").onclick=async()=>{const email=$("email").value.trim(),password=$("password").value,code=$("setupCode").value.trim();if(!$("email").checkValidity()||!email||password.length<12||!code){$("loginmsg").textContent="請填寫有效電子郵件、至少12字元密碼與首次開通碼";return;}if(!confirm("確認以此信箱建立日本站的唯一管理者帳號？"))return;$("setup").disabled=true;$("sign").disabled=true;try{$("loginmsg").textContent="建立管理者帳號中…";const r=await fetch(BASE+"/functions/v1/jp-admin-setup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,code}),signal:AbortSignal.timeout(45000)});const d=await r.json();if(!r.ok||!d.success)throw Error(d.error||"開通失敗");$("setupCode").value="";$("setupPanel").hidden=true;$("loginmsg").textContent="管理者帳號建立成功，正在登入…";await signIn();}catch(e){$("loginmsg").textContent=e.message;}finally{$("setup").disabled=false;$("sign").disabled=false;}};
 
-function resetLocalLogin(removeSaved=true){if(typeof prReset==="function")prReset();if(typeof archiveReset==="function")archiveReset();if(typeof intReset==="function")intReset();if(typeof tfReset==="function")tfReset();eventSizeReset();if(typeof navReset==="function")navReset();if(typeof editorReset==="function")editorReset();sessionEpoch++;eventLoadTicket++;eventMappingTicket++;eventDetailTarget=null;eventListScroll=0;deckModalTicket++;quickDeckCache.clear();activeDeck=null;if(typeof ruleReset==="function")ruleReset();if(typeof browserReset==="function")browserReset();if(typeof resetBatch==="function")resetBatch();if(typeof researchReset==="function")researchReset();if(removeSaved)clearSession();closeNav();$("navToggle").hidden=true;credential=null;refreshToken=null;expiresAt=0;manualNames.clear();role="";events=[];current=null;candidates=[];$("eventRows").replaceChildren();$("decks").replaceChildren();$("statsRows").replaceChildren();$("cardList").replaceChildren();$("textCardRows").replaceChildren();$("deckPicture").replaceChildren();$("candidates").replaceChildren();$("log").textContent="尚未更新";$("detail").hidden=true;$("catalogPanel").hidden=true;catalogById.clear();catalogByName.clear();catalogStatus=null;$("app").hidden=true;$("login").hidden=false;if($("modal").open)$("modal").close();$("accountEmail").textContent="—";$("accountProvider").textContent="—";$("accountRole").textContent="—";}
+function resetLocalLogin(removeSaved=true){analysisUserId=null;if(typeof memberReset==="function")memberReset();if(typeof weightAccountLoad==="function")weightAccountLoad(null,"");if(typeof prReset==="function")prReset();if(typeof archiveReset==="function")archiveReset();if(typeof intReset==="function")intReset();if(typeof tfReset==="function")tfReset();eventSizeReset();if(typeof navReset==="function")navReset();if(typeof editorReset==="function")editorReset();sessionEpoch++;eventLoadTicket++;eventMappingTicket++;eventDetailTarget=null;eventListScroll=0;deckModalTicket++;quickDeckCache.clear();activeDeck=null;if(typeof ruleReset==="function")ruleReset();if(typeof browserReset==="function")browserReset();if(typeof resetBatch==="function")resetBatch();if(typeof researchReset==="function")researchReset();if(removeSaved)clearSession();closeNav();$("navToggle").hidden=true;credential=null;refreshToken=null;expiresAt=0;manualNames.clear();role="";events=[];current=null;candidates=[];$("eventRows").replaceChildren();$("decks").replaceChildren();$("statsRows").replaceChildren();$("cardList").replaceChildren();$("textCardRows").replaceChildren();$("deckPicture").replaceChildren();$("candidates").replaceChildren();$("log").textContent="尚未更新";$("detail").hidden=true;$("catalogPanel").hidden=true;catalogById.clear();catalogByName.clear();catalogStatus=null;$("app").hidden=true;$("login").hidden=false;if($("modal").open)$("modal").close();$("accountEmail").textContent="—";$("accountProvider").textContent="—";$("accountRole").textContent="—";}
 $("logout").onclick=async()=>{const auth=credential;resetLocalLogin();if(auth?.Authorization){try{await fetch(BASE+"/auth/v1/logout?scope=local",{method:"POST",headers:{apikey:PUB,...auth},signal:AbortSignal.timeout(10000)});}catch{}}};
 // Official capacity is a venue limit, not verified attendance. Never infer attendance from published rankings.
 const eventSizeCache=new Map();let eventSizeFlight=null,eventSizeGeneration=0,eventSizeComplete=false;
@@ -67,8 +68,8 @@ function eventSizeText(e){const n=eventCapacity(e);return n===null?"定員未提
 function eventSizeSeed(rows){for(const e of rows||[]){if(Number.isSafeInteger(Number(e.event_id))&&Object.hasOwn(e,"capacity"))eventSizeCache.set(String(e.event_id),e);}}
 function eventSizeReset(){eventSizeGeneration++;eventSizeFlight=null;eventSizeComplete=false;eventSizeCache.clear();}
 async function eventSizeLookup(id){
- const key=String(id);eventSizeSeed(events);if(eventSizeCache.has(key))return eventSizeCache.get(key);if(!role||role!=="admin"||eventSizeComplete)return null;
- if(!eventSizeFlight){const epoch=sessionEpoch,gen=eventSizeGeneration;const valid=()=>epoch===sessionEpoch&&gen===eventSizeGeneration&&role==="admin";
+ const key=String(id);eventSizeSeed(events);if(eventSizeCache.has(key))return eventSizeCache.get(key);if(!canResearch()||eventSizeComplete)return null;
+ if(!eventSizeFlight){const epoch=sessionEpoch,gen=eventSizeGeneration;const valid=()=>epoch===sessionEpoch&&gen===eventSizeGeneration&&canResearch();
   const task=(async()=>{if(!hasMore){if(valid())eventSizeComplete=true;return;}
    // Reuse the existing authenticated list endpoint, once for all missing cards rather than one request per card.
    for(let offset=events.length;offset<=10000&&valid();offset+=100){const v=await edge("events",{offset});if(!valid())return;if(!Array.isArray(v.events))throw Error("賽事名額資料異常");eventSizeSeed(v.events);if(v.events.length<100){eventSizeComplete=true;return;}}
@@ -131,10 +132,10 @@ function eventDeckLabel(snapshot,code,complete){
  if(!complete)return "牌組待補";
  const row=snapshot?.deckLabels?.get(code);
  if(row)return deckTypeDisplayLabel(row.leaf_label||row.group_label||"其他");
- return snapshot?.deckLabelState==="error"?"分類暫時無法讀取":snapshot?.deckLabelState==="ready"?"其他":role!=="admin"?"未提供分類":"辨識結果載入中…";
+ return snapshot?.deckLabelState==="error"?"分類暫時無法讀取":snapshot?.deckLabelState==="ready"?"其他":!canResearch()?"未提供分類":"辨識結果載入中…";
 }
 async function loadEventDeckLabels(snapshot){
- if(role!=="admin")return;
+ if(!canResearch())return;
  const epoch=sessionEpoch;const valid=()=>current===snapshot&&epoch===sessionEpoch;
  snapshot.deckLabelState="loading";snapshot.deckLabels=new Map();
  const codes=[...new Set(snapshot.decks.filter(d=>d.total_cards===60&&codeOK(d.deck_code)).map(d=>d.deck_code))];
@@ -158,7 +159,7 @@ function renderDecks(){
  if(showThumbs&&codeOK(r.deck_code)){const img=elem("img",undefined,"thumb");img.loading="lazy";img.alt="官方牌組縮圖";img.referrerPolicy="no-referrer";img.src=deckImage(r.deck_code);img.decoding="async";img.onerror=()=>{img.replaceWith(elem("p","官方縮圖暫時無法顯示","muted"));};img.onclick=()=>openDeck(r,d);a.append(img);}
  const label=elem("p",labelText,"event-deck-label");label.dataset.deckCode=r.deck_code;label.dataset.complete=String(d?.total_cards===60);label.classList.toggle("unclassified",!classification||["tie","unknown"].includes(classification.method));a.append(label);const row=elem("div",undefined,"row");
  const copy=btn("複製代碼",async()=>{try{await navigator.clipboard.writeText(r.deck_code);copy.textContent="已複製";setTimeout(()=>{copy.textContent="複製代碼";},1500);}catch{window.prompt("請複製牌組代碼",r.deck_code);}});row.append(copy);
- if(d){row.append(btn("牌組詳情",()=>openDeck(r,d)));if(role==="admin"&&d.total_cards===60&&typeof editorImport==="function"){row.append(btn("轉換台灣牌組",()=>editorImport(r.deck_code,true,labelText)),btn("編輯牌組",()=>editorImport(r.deck_code,false,labelText)));}}else row.append(elem("span","待補","warn"));
+ if(d){row.append(btn("牌組詳情",()=>openDeck(r,d)));if(canResearch()&&d.total_cards===60&&typeof editorImport==="function"){row.append(btn("轉換台灣牌組",()=>editorImport(r.deck_code,true,labelText)),btn("編輯牌組",()=>editorImport(r.deck_code,false,labelText)));}}else row.append(elem("span","待補","warn"));
  if(codeOK(r.deck_code)){const link=elem("a","官方卡表");link.href="https://www.pokemon-card.com/deck/confirm.html/deckID/"+r.deck_code;link.target="_blank";link.rel="noopener noreferrer";row.append(link);}a.append(row);root.append(a);
  }
 }
@@ -194,7 +195,7 @@ async function openBrowserDeck(r){
 function openDeck(r,d,mapping=null){if(!d)return;deckModalTicket++;activeDeck={r,d,mapping};prepareDeckModal(r);$("modalCount").textContent="共 "+d.total_cards+" 張（依原卡牌版本列出）"+(mapping?.incomplete?"；部分繁中對照暫時無法取得":"");
  const root=$("cardList"),rows=$("textCardRows");root.replaceChildren();rows.replaceChildren();$("textDetails").querySelector("summary").textContent="卡牌明細（"+d.total_cards+" 張）";
  for(const c of d.cards){const a=elem("div",undefined,"cardline");const imageUrl=cardImageOf(c,mapping);if(safeCardImage(imageUrl)){const link=elem("a",undefined,"card-image-link");link.href=imageUrl;link.title="放大卡圖";const img=elem("img",undefined,"card-image");img.alt=displayCardText(cardNameOf(c,mapping));img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";img.src=imageUrl;img.onerror=()=>{img.replaceWith(elem("span","卡圖暫時無法顯示","muted"));};link.append(img,elem("span","×"+c.count,"card-count"));a.append(link);}else{a.append(elem("span","×"+c.count,"muted"));}a.append(elem("strong",cardNameOf(c,mapping),"card-name"));root.append(a);const tr=elem("tr");tr.append(elem("td",cardNameOf(c,mapping)),elem("td",c.count));rows.append(tr);}
- $("ruleModalActions").hidden=role!=="admin";$("editorModalActions").hidden=role!=="admin"||d.total_cards!==60;if(!$("modal").open)$("modal").showModal();}
+ $("ruleModalActions").hidden=role!=="admin";$("editorModalActions").hidden=!canResearch()||d.total_cards!==60;if(!$("modal").open)$("modal").showModal();}
 $("close").onclick=()=>$("modal").close();$("modal").addEventListener("close",()=>{if(!$("modal").open){deckModalTicket++;activeDeck=null;}});$("thumbs").onclick=()=>{showThumbs=!showThumbs;$("thumbs").textContent=showThumbs?"隱藏官方縮圖":"載入官方縮圖";renderDecks();};$("deckSearch").oninput=renderDecks;
 function renderStats(){
  if(!current)return;const map=new Map(current.decks.map(d=>[d.deck_code,d])),stats=new Map();let n=0;
@@ -339,7 +340,7 @@ function writeSession(s){
  try{sessionStorage.setItem(SESSION_KEY,raw);}catch{}return false;
 }
 function saveSession(){
- if(role!=="admin"||!credential?.Authorization||!refreshToken||!Number.isFinite(expiresAt))return;
+ if(!canResearch()||!credential?.Authorization||!refreshToken||!Number.isFinite(expiresAt))return;
  writeSession({access_token:credential.Authorization.slice(7),refresh_token:refreshToken,expires_at:expiresAt});
 }
 function readSession(){
@@ -373,7 +374,7 @@ async function refreshCredential(){
   }
   if(wasSaved&&!matchingSession(latest)){resetLocalLogin(false);throw Error("登入狀態已變更，請重新開啟網頁");}
   adoptSession({access_token:d.access_token,refresh_token:d.refresh_token||sent,expires_at:Date.now()+Number(d.expires_in||3600)*1000});
-  if(role==="admin"||wasSaved)writeSession({access_token:credential.Authorization.slice(7),refresh_token:refreshToken,expires_at:expiresAt});
+  if(canResearch()||wasSaved)writeSession({access_token:credential.Authorization.slice(7),refresh_token:refreshToken,expires_at:expiresAt});
  };
  const task=(async()=>{if(navigator.locks?.request)return navigator.locks.request(SESSION_KEY,{mode:"exclusive"},work);return work();})();
  refreshInFlight=task;
@@ -615,13 +616,13 @@ $("catalogRepair").onclick=runCatalogRepair;
 
 $("catalogRefresh").onclick=()=>guarded(async()=>{await readCatalogStatus();await refreshCatalogConsumers();clog("已重新讀取即時對照結果。");});
 
-const PAGE_INFO={players:["牌組研究","選手研究","搜尋及收藏國際選手。"],playerProfile:["選手研究","選手詳情","歷史賽事、完整牌組與對戰紀錄。"],playerDeck:["選手研究","完整牌組","查看選手原始構築。"],international:["賽事與研究","國際賽事","依賽事與來源牌組分類查閱國際賽事。"],internationalDetail:["賽事資料","國際賽事詳情","查看本場排名、牌組與卡圖。"],internationalAnalysis:["牌組研究","環境分析","國際賽事使用率、晉級率及對戰相性。"],internationalDeckDetail:["牌組研究","完整牌組","查看國際選手完整60張牌組。"],myDecks:["賽事與研究","我的牌組","以卡圖編輯自己的牌組，並轉換為台灣官方卡牌版本。"],eventDetail:["賽事資料","賽事詳情","查看本場官方排名、牌組及卡牌使用情形。"],jp:["賽事資料","日本城市賽","查閱日本城市賽與大型賽事的官方排名、牌組與卡牌明細。"],tw:["賽事資料","台灣賽事","台灣排名網站及賽事入口。"],analysis:["牌組研究","環境分析","依已收錄的排名牌組分析卡牌使用情形。"],cards:["賽事與研究","卡牌查詢","依名稱、系列及進化家族查詢中日官方卡牌。"],environments:["資料管理","環境管理","分別管理日本與台灣環境的起始日期。"],rules:["資料管理","牌組辨識管理","建立自訂牌組分類、辨識條件與代表卡圖。"],sync:["資料管理","更新賽事","查詢官方賽事、收錄排名與補齊牌組。"],catalog:["資料管理","更新卡牌","維護兩地官方卡牌庫及中文名稱對照。"],account:["設定","我的帳號","登入資訊、權限與顯示偏好。"]};
+const PAGE_INFO={members:["資料管理","會員權限管理","管理 Google Email 白名單。"],players:["牌組研究","選手研究","搜尋及收藏國際選手。"],playerProfile:["選手研究","選手詳情","歷史賽事、完整牌組與對戰紀錄。"],playerDeck:["選手研究","完整牌組","查看選手原始構築。"],international:["賽事與研究","國際賽事","依賽事與來源牌組分類查閱國際賽事。"],internationalDetail:["賽事資料","國際賽事詳情","查看本場排名、牌組與卡圖。"],internationalAnalysis:["牌組研究","環境分析","國際賽事使用率、晉級率及對戰相性。"],internationalDeckDetail:["牌組研究","完整牌組","查看國際選手完整60張牌組。"],myDecks:["賽事與研究","我的牌組","以卡圖編輯自己的牌組，並轉換為台灣官方卡牌版本。"],eventDetail:["賽事資料","賽事詳情","查看本場官方排名、牌組及卡牌使用情形。"],jp:["賽事資料","日本城市賽","查閱日本城市賽與大型賽事的官方排名、牌組與卡牌明細。"],tw:["賽事資料","台灣賽事","台灣排名網站及賽事入口。"],analysis:["牌組研究","環境分析","依已收錄的排名牌組分析卡牌使用情形。"],cards:["賽事與研究","卡牌查詢","依名稱、系列及進化家族查詢中日官方卡牌。"],environments:["資料管理","環境管理","分別管理日本與台灣環境的起始日期。"],rules:["資料管理","牌組辨識管理","建立自訂牌組分類、辨識條件與代表卡圖。"],sync:["資料管理","更新賽事","查詢官方賽事、收錄排名與補齊牌組。"],catalog:["資料管理","更新卡牌","維護兩地官方卡牌庫及中文名稱對照。"],account:["設定","我的帳號","登入資訊、權限與顯示偏好。"]};
 function closeNav(){$("sideNav").classList.remove("open");$("navBackdrop").hidden=true;$("navToggle").setAttribute("aria-expanded","false");}
-function showPage(page,{restore=false}={}){if(!Object.hasOwn(PAGE_INFO,page)||(["sync","catalog","cards","environments","rules","myDecks","international","internationalDetail","internationalAnalysis","internationalDeckDetail","players","playerProfile","playerDeck"].includes(page)&&role!=="admin"))return;activePage=page;
+function showPage(page,{restore=false}={}){if(!Object.hasOwn(PAGE_INFO,page)||(["sync","catalog","environments","rules","members"].includes(page)&&role!=="admin")||(["cards","myDecks","international","internationalDetail","internationalAnalysis","internationalDeckDetail","players","playerProfile","playerDeck"].includes(page)&&!canResearch()))return;activePage=page;
  document.querySelectorAll("[data-view]").forEach(el=>el.hidden=el.dataset.view!==page);
  document.querySelectorAll("button[data-page]").forEach(el=>{if(el.dataset.page===(["playerProfile","playerDeck"].includes(page)?"players":page==="eventDetail"?"jp":page==="internationalDetail"?"international":(page==="internationalAnalysis"||page==="internationalDeckDetail")?"analysis":page))el.setAttribute("aria-current","page");else el.removeAttribute("aria-current");});
  const [eyebrow,title,desc]=PAGE_INFO[page];$("pageEyebrow").textContent=eyebrow;$("pageTitle").textContent=title;$("pageDescription").textContent=desc;closeNav();window.scrollTo({top:0,behavior:"auto"});
- if(page==="analysis")$("sampleStatsPanel").hidden=role==="admin";if(typeof intRoute==="function")intRoute(page,restore);if(typeof archiveOnPage==="function")archiveOnPage(page);if(typeof prOnPage==="function")prOnPage(page,restore);if(restore)return;if(page==="analysis"&&role!=="admin"){if(current)renderStats();else if(events.length){$("statsNote").textContent="正在讀取賽事…";loadEvent(Number($("analysisEvent").value||events[0].event_id)).catch(e=>{$("statsNote").textContent="賽事讀取失敗："+e.message;});}}if(page==="catalog"&&!busy){readCatalogStatus().catch(e=>clog(e.message));if(typeof readEffectStats==="function")readEffectStats().catch(()=>{});}if(typeof researchOnPage==="function")researchOnPage(page);if(page==="jp"&&typeof renderEventBrowser==="function")renderEventBrowser();if(page==="rules"&&typeof ruleOnPage==="function")ruleOnPage();if(page==="myDecks"&&typeof editorOnPage==="function")editorOnPage();
+ if(page==="analysis")$("sampleStatsPanel").hidden=canResearch();if(page==="members"&&typeof memberLoad==="function")memberLoad();if(typeof intRoute==="function")intRoute(page,restore);if(typeof archiveOnPage==="function")archiveOnPage(page);if(typeof prOnPage==="function")prOnPage(page,restore);if(restore)return;if(page==="analysis"&&!canResearch()){if(current)renderStats();else if(events.length){$("statsNote").textContent="正在讀取賽事…";loadEvent(Number($("analysisEvent").value||events[0].event_id)).catch(e=>{$("statsNote").textContent="賽事讀取失敗："+e.message;});}}if(page==="catalog"&&!busy){readCatalogStatus().catch(e=>clog(e.message));if(typeof readEffectStats==="function")readEffectStats().catch(()=>{});}if(typeof researchOnPage==="function")researchOnPage(page);if(page==="jp"&&typeof renderEventBrowser==="function")renderEventBrowser();if(page==="rules"&&typeof ruleOnPage==="function")ruleOnPage();if(page==="myDecks"&&typeof editorOnPage==="function")editorOnPage();
 }
 document.querySelectorAll("button[data-page]").forEach(el=>el.onclick=()=>showPage(el.dataset.page));
 $("navToggle").onclick=()=>{const open=$("sideNav").classList.toggle("open");$("navBackdrop").hidden=!open;$("navToggle").setAttribute("aria-expanded",String(open));};
@@ -639,7 +640,7 @@ async function loadAccount(){
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
 
-const SITE_RELEASE="4.2.0",SITE_BUILD="20261208-tier-rank-filter";
+const SITE_RELEASE="5.0.0",SITE_BUILD="20261208-member-access";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);
@@ -693,7 +694,7 @@ async function checkSiteRelease(){
 
 let googleEnabled=false;
 async function checkGoogle(){
- try{const r=await fetch(BASE+"/auth/v1/settings",{headers:{apikey:PUB},signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error("設定查詢失敗");const v=await r.json();googleEnabled=v.external?.google===true;$("googleSign").disabled=!googleEnabled;$("googleStatus").textContent=googleEnabled?"使用原管理者相同的 Google 電子郵件登入。":"Google 尚待啟用；暫時使用下方原有管理者帳密。";$("legacyLogin").open=!googleEnabled;}
+ try{const r=await fetch(BASE+"/auth/v1/settings",{headers:{apikey:PUB},signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error("設定查詢失敗");const v=await r.json();googleEnabled=v.external?.google===true;$("googleSign").disabled=!googleEnabled;$("googleStatus").textContent=googleEnabled?"請使用已取得授權的 Google 電子郵件登入。":"Google 尚待啟用；暫時使用下方原有管理者帳密。";$("legacyLogin").open=!googleEnabled;}
  catch{$("googleSign").disabled=true;$("googleStatus").textContent="無法確認 Google 設定，請先使用原有帳密。";$("legacyLogin").open=true;}
 }
 const b64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");

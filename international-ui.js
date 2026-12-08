@@ -8,14 +8,14 @@ const intBaseList=intList,intBaseLock=intLock,intBaseRender=intRender,intBaseRes
 function intRoute(page,restore=false){
  if(page!=="internationalDetail")intPreviewSerial++;
  if(typeof iaRoute==="function"&&iaRoute(page,restore))return;
- if(!intPages.has(page)||role!=="admin")return;
+ if(!intPages.has(page)||!canResearch())return;
  const list=page==="international",detail=page==="internationalDetail",analysis=page==="internationalAnalysis";
  $(list?"intListMount":detail?"intDetailMount":"intAnalysisMount").append($("intWorkspace"));
  $("intWorkspace").hidden=false;
  $("intPageHeading").textContent=list?"國際賽事與牌組":detail?"國際賽事詳情":"國際版環境分析";
  $("intEventBack").hidden=!detail;$("intDetailDivisionField").hidden=!detail;$("intDetailDivision").value=$("intDivision").value;if(list)$("intUnavailable").hidden=true;$("intReload").hidden=detail;$("intFilterBox").hidden=detail;
  $("intEventField").hidden=!analysis;$("intTypeField").hidden=!list;$("intQueryField").hidden=!list;
- $("intLoad").hidden=!analysis;$("intRefresh").hidden=list;
+ $("intLoad").hidden=!analysis;$("intRefresh").hidden=list||role!=="admin";
  $("intEventList").hidden=!list;$("intTabs").hidden=!analysis;$("intDetailTabs").hidden=!detail;
  $("intResult").hidden=list||!intData;$("intCardPanel").hidden=true;
  if(list){intListCards();if(!restore&&!intEvents.length&&!intBusy)intList();}
@@ -28,7 +28,7 @@ function intTypeOptions(){
  $("intType").replaceChildren(new Option("全部賽事",""),...types.map(t=>new Option(INT_TYPES[t]||t,t)));
  if(types.includes(old))$("intType").value=old;
 }
-intList=async function(refresh=false){await intBaseList(refresh);if(role==="admin"){intTypeOptions();intListCards();if(typeof archiveSeasonOptions==="function")archiveSeasonOptions(intEvents);}};
+intList=async function(refresh=false){await intBaseList(refresh);if(canResearch()){intTypeOptions();intListCards();if(typeof archiveSeasonOptions==="function")archiveSeasonOptions(intEvents);}};
 intLock=function(v){intBaseLock(v);for(const id of ["intEventBack","intDetailDivision","intType","intQuery","intListByEvent","intListByDeck","intDetailAll","intDetailGroups","intDetailRank","intToAnalysis"])$(id).disabled=v;for(const b of $("intEventGrid").querySelectorAll("button"))b.disabled=v;intListPager();};
 function intListRows(){const q=$("intQuery").value.trim().toLowerCase(),type=$("intType").value;return intEvents.filter(x=>Number(x.season)===Number($("intSeason").value)&&(!type||String(x.type||"").toLowerCase()===type)&&(!q||[intEventLabel(x),x.city,x.country,x.date,x.type].join(" ").toLowerCase().includes(q))).sort((a,b)=>String(b.utc_start||b.date).localeCompare(String(a.utc_start||a.date)));}
 function intListPager(){const max=Math.max(1,Math.ceil(intListRows().length/INT_EVENT_PAGE_SIZE));intListPage=Math.min(Math.max(0,intListPage),max-1);$("intEventPage").textContent="第 "+(intListPage+1)+"／"+max+" 頁";$("intEventPrev").disabled=intBusy||!intListPage;$("intEventNext").disabled=intBusy||intListPage>=max-1;}
@@ -45,7 +45,7 @@ function intListCards(){
  }
  if(!rows.length)root.append(elem("p",intEvents.length?"沒有符合條件的賽事":"尚未讀取賽事清單","muted browser-empty"));
 }
-function intOpenEvent(id,mode="all"){if(intBusy||role!=="admin")return;const x=intEvents.find(e=>String(e.id)===String(id));if(!x)return;intQueuedMode=mode;intDetailMode=mode;
+function intOpenEvent(id,mode="all"){if(intBusy||!canResearch())return;const x=intEvents.find(e=>String(e.id)===String(id));if(!x)return;intQueuedMode=mode;intDetailMode=mode;
  if(Number($("intSeason").value)!==Number(x.season)){$("intSeason").value=String(x.season);intOptions(id);}
  $("intEvent").value=String(id);if(intData&&(String(intData.id)!==String(id)||intData.division!==$("intDivision").value))intClear();
  showPage("internationalDetail");if(!intData)intLoad();else{intShowDetail(mode);}}
