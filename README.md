@@ -205,3 +205,5 @@ v3.1.0 international player browsing follow-up: show source-public player name a
 Shared date bands, weekday labels, date grouping, stronger division badges, stable environment palette for Japanese event cards and environment controls. International dates use source civil-date ranges, with original text preserved if unparsed; international footer displays source season, not assumed Japanese releases. No data source, ranking logic or backend changes.
 
 v3.1.1 layout follow-up: B layout places event type beside the year in date band and region/country beside division. Japan retains date groups; international cards use a continuous grid and compact single-line source date ranges, with responsive column widths. Version unchanged.
+
+v3.1.1 special-event follow-up: recognize explicit null player/round metadata and verify whether the selected division has standings; show source-availability notice instead of zero statistics or a generic error. Do not cache missing details; retain valid existing cache. Detail view can switch division directly. No inference of event cancellation or automatic cross-division substitution.
