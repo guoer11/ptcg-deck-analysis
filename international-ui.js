@@ -12,7 +12,7 @@ function intRoute(page,restore=false){
  $(list?"intListMount":detail?"intDetailMount":"intAnalysisMount").append($("intWorkspace"));
  $("intWorkspace").hidden=false;
  $("intPageHeading").textContent=list?"國際賽事與牌組":detail?"國際賽事詳情":"國際版環境分析";
- $("intEventBack").hidden=!detail;$("intReload").hidden=detail;$("intFilterBox").hidden=detail;
+ $("intEventBack").hidden=!detail;$("intDetailDivisionField").hidden=!detail;$("intDetailDivision").value=$("intDivision").value;if(list)$("intUnavailable").hidden=true;$("intReload").hidden=detail;$("intFilterBox").hidden=detail;
  $("intEventField").hidden=!analysis;$("intTypeField").hidden=!list;$("intQueryField").hidden=!list;
  $("intLoad").hidden=!analysis;$("intRefresh").hidden=list;
  $("intEventList").hidden=!list;$("intTabs").hidden=!analysis;$("intDetailTabs").hidden=!detail;
@@ -28,7 +28,7 @@ function intTypeOptions(){
  if(types.includes(old))$("intType").value=old;
 }
 intList=async function(refresh=false){await intBaseList(refresh);if(role==="admin"){intTypeOptions();intListCards();}};
-intLock=function(v){intBaseLock(v);for(const id of ["intEventBack","intType","intQuery","intListByEvent","intListByDeck","intDetailAll","intDetailGroups","intDetailRank","intToAnalysis"])$(id).disabled=v;for(const b of $("intEventGrid").querySelectorAll("button"))b.disabled=v;intListPager();};
+intLock=function(v){intBaseLock(v);for(const id of ["intEventBack","intDetailDivision","intType","intQuery","intListByEvent","intListByDeck","intDetailAll","intDetailGroups","intDetailRank","intToAnalysis"])$(id).disabled=v;for(const b of $("intEventGrid").querySelectorAll("button"))b.disabled=v;intListPager();};
 function intListRows(){const q=$("intQuery").value.trim().toLowerCase(),type=$("intType").value;return intEvents.filter(x=>Number(x.season)===Number($("intSeason").value)&&(!type||String(x.type||"").toLowerCase()===type)&&(!q||[intEventLabel(x),x.city,x.country,x.date,x.type].join(" ").toLowerCase().includes(q))).sort((a,b)=>String(b.utc_start||b.date).localeCompare(String(a.utc_start||a.date)));}
 function intListPager(){const max=Math.max(1,Math.ceil(intListRows().length/INT_EVENT_PAGE_SIZE));intListPage=Math.min(Math.max(0,intListPage),max-1);$("intEventPage").textContent="第 "+(intListPage+1)+"／"+max+" 頁";$("intEventPrev").disabled=intBusy||!intListPage;$("intEventNext").disabled=intBusy||intListPage>=max-1;}
 function intListCards(){
@@ -86,6 +86,7 @@ $("intListByEvent").onclick=()=>intListSwitch("event");$("intListByDeck").onclic
 function intListSwitch(mode){intListMode=mode;for(const [id,key] of [["intListByEvent","event"],["intListByDeck","deck"]])$(id).classList.toggle("active",mode===key);intListCards();}
 $("intEventPrev").onclick=()=>{intListPage--;intListCards();};$("intEventNext").onclick=()=>{intListPage++;intListCards();};
 $("intEventBack").onclick=()=>showPage("international");
+$("intDetailDivision").onchange=()=>{if(intBusy)return;$("intDivision").value=$("intDetailDivision").value;intClear();intLoad();};
 $("intDetailAll").onclick=()=>intShowDetail("all");$("intDetailGroups").onclick=()=>intShowDetail("groups");$("intDetailRank").onclick=()=>intShowDetail("rank");
 $("intToAnalysis").onclick=()=>showPage("internationalAnalysis");
 $("intBrowseBack").onclick=()=>intBrowseClose();
