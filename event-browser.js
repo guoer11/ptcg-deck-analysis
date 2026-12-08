@@ -64,7 +64,7 @@ function browserGroupArt(main,secondary,label){
 function browserGroupCard(g,total){
  const card=elem("button",undefined,"browser-archetype");card.type="button";
  const content=elem("div",undefined,"browser-archetype-content");content.append(elem("span","牌組類型","browser-kicker"),elem("strong",deckTypeDisplayLabel(g.label),"browser-archetype-title"),elem("span",g.n+" 副排名牌組","browser-archetype-count"));
- const small=elem("span",g.events+" 場賽事 · 第1名 "+g.first_places+" 副","muted");content.append(small);
+ const small=elem("span",g.events+" 場賽事 · 冠軍 "+g.first_places+" 副","muted");content.append(small);
  const line=elem("div",undefined,"browser-share-bar"),bar=elem("div");bar.style.width=(total?Math.min(100,100*g.n/total):0)+"%";line.append(bar);content.append(line,elem("span",(total?(100*g.n/total).toFixed(1):"0")+"% 收錄占比","browser-percent"));
  card.append(content);
  const art=browserGroupArt(g.image,g.secondary_image,deckTypeDisplayLabel(g.label));if(art)card.append(art);
@@ -72,7 +72,7 @@ function browserGroupCard(g,total){
 }
 function browserDeckCard(e){
  const card=elem("button",undefined,"browser-deck-card event-themed-card");card.type="button";card.append(eventDateHeader(eventDateInfo(e.event_date),browserType(e.event_type)));
- const head=browserHeader(e);head.append(elem("span","第 "+e.rank+" 名","browser-rank"));card.append(head);
+ const head=browserHeader(e);const rankLabel=elem("span",jpRankLabel(e.rank),"browser-rank");rankLabel.title=Number(e.rank)>0?"原始名次：第 "+e.rank+" 名":"";head.append(rankLabel);card.append(head);
  if(codeOK(e.deck_code)){const img=elem("img",undefined,"browser-deck-picture");img.src=deckImage(e.deck_code);img.alt="日本官方60張牌組縮圖";img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";img.onerror=()=>img.replaceWith(elem("span","官方縮圖暫無法顯示","muted"));card.append(img);}
  card.append(eventSizeNode(e),elem("strong",browserEventTitle(e),"browser-event-title"));
  if(e.shop_name)card.append(elem("span",browserShop(e.shop_name),"browser-shop"));if(e.leaf_label)card.append(elem("span",deckTypeDisplayLabel(e.leaf_label),"browser-env"));if(e.method==="tie")card.append(elem("span","同優先候選："+(e.candidates||[]).filter(x=>x.top).map(x=>x.label).join("／"),"browser-partial"));if(e.method==="unknown")card.append(elem("span","未符合辨識規則","browser-partial"));card.append(elem("span",e.deck_code,"browser-code"));const foot=eventSetTheme(elem("div",undefined,"browser-foot event-theme-foot"),browserEnv(e));foot.append(elem("span",browserEnvName(e),"browser-env"));card.append(foot);
