@@ -22,10 +22,10 @@ function browserBadge(e){
 function browserMeta(e){const div=elem("div",undefined,"browser-meta");div.append(elem("span",e.event_date||"日期未標示"),elem("span",browserRegion(e.prefecture)||"地區未標示"));return div;}
 function browserEventText(e){return [e.event_date,e.title,e.shop_name,e.prefecture,e.division,browserEventTitle(e),browserShop(e.shop_name),browserRegion(e.prefecture),browserDivision(e.division),browserType(e.event_type),browserEnvName(e)].join(" ").toLowerCase();}
 function browserEmpty(message){$("eventRows").replaceChildren(elem("p",message,"muted browser-empty"));}
-function browserHeader(e){const head=elem("div",undefined,"browser-card-head");head.append(browserBadge(e),elem("span",browserType(e.event_type),"browser-type"));return head;}
+function browserHeader(e){const head=elem("div",undefined,"browser-card-head");head.append(browserBadge(e),elem("span",browserRegion(e.prefecture)||"地區未標示","browser-type event-location"));return head;}
 function browserEventCard(e){
  const card=elem("button",undefined,"browser-event-card event-themed-card");card.type="button";card.title=[e.title,e.shop_name].filter(Boolean).join(" / ");
- card.append(eventDateHeader(eventDateInfo(e.event_date),browserRegion(e.prefecture)||"地區未標示"),browserHeader(e),eventSizeNode(e),elem("strong",browserEventTitle(e),"browser-event-title"));
+ card.append(eventDateHeader(eventDateInfo(e.event_date),browserType(e.event_type)),browserHeader(e),eventSizeNode(e),elem("strong",browserEventTitle(e),"browser-event-title"));
  const shop=browserShop(e.shop_name);if(shop)card.append(elem("span",shop,"browser-shop"));if(shop&&shop!==e.shop_name)card.append(elem("span",e.shop_name,"browser-original"));
  const foot=eventSetTheme(elem("div",undefined,"browser-foot event-theme-foot"),browserEnv(e));foot.append(elem("span",browserEnvName(e),"browser-env"),elem("span",stateLabel(e.sync_state),e.sync_state==="complete"?"browser-complete":"browser-partial"));card.append(foot);
  card.onclick=()=>openEventDetail(e);return card;
@@ -63,7 +63,7 @@ function browserGroupCard(g,total){
  card.onclick=()=>navTransition(()=>{browserGroup=g.group_key;browserSubgroup="";browserOffset=0;$("filter").value="";browserInvalidate();renderEventBrowser();window.scrollTo({top:0,behavior:"auto"});});return card;
 }
 function browserDeckCard(e){
- const card=elem("button",undefined,"browser-deck-card event-themed-card");card.type="button";card.append(eventDateHeader(eventDateInfo(e.event_date),browserRegion(e.prefecture)||"地區未標示"));
+ const card=elem("button",undefined,"browser-deck-card event-themed-card");card.type="button";card.append(eventDateHeader(eventDateInfo(e.event_date),browserType(e.event_type)));
  const head=browserHeader(e);head.append(elem("span","第 "+e.rank+" 名","browser-rank"));card.append(head);
  if(codeOK(e.deck_code)){const img=elem("img",undefined,"browser-deck-picture");img.src=deckImage(e.deck_code);img.alt="日本官方60張牌組縮圖";img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";img.onerror=()=>img.replaceWith(elem("span","官方縮圖暫無法顯示","muted"));card.append(img);}
  card.append(eventSizeNode(e),elem("strong",browserEventTitle(e),"browser-event-title"));
