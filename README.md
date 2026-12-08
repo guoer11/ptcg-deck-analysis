@@ -196,3 +196,6 @@ v3.0.0 international browsing follow-up: click an archetype to view its ranked i
 ## v3.1.0 International UI optimization
 
 Separate international event card list and detail route, source archetype browsing, and international region under Environment Analysis. Existing Japan analysis and Taiwan entry remain intact. International source identifiers/names are authoritative; Traditional Chinese is display-only, unmapped names remain original. Single-event Tier uses source participation count relative to the most-used identified archetype, not Japan CSP. Match analysis remains explicit per round. Cross-event aggregate analysis, average construction and trend analysis are not yet implemented. No backend or local recognition-rule changes.
+
+
+v3.1.0 international player browsing follow-up: show source-public player name and country in deck tiles, standings and deck detail; retain source spelling, use Traditional Chinese country labels and explicit missing-value fallbacks. Search names, country, placement and deck; paginate 16 players with top/bottom navigation. Serial thumbnail requests remain paced, reuse cache and cancel stale page work without blocking browsing. No additional player identity enrichment, recognition rules or backend changes.
