@@ -68,7 +68,31 @@ Deno.serve(async(req)=>{
   const text=await req.text();if(text.length>50000)return reply({error:"Payload too large"},413);
   const p=JSON.parse(text);
   if(p.action==="access")return reply({role,user_id:access.id});
-  if(p.action==="member_list"||p.action==="member_save"||p.action==="member_remove"){if(role!=="admin")return reply({error:"僅管理者可管理會員"},403);if(p.action==="member_list")return reply({rows:await db("analysis_members?select=email,enabled,created_at,updated_at&order=created_at.desc&limit=1000")});const email=String(p.email??"").trim().toLowerCase();if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return reply({error:"電子郵件格式錯誤"},400);if(p.action==="member_remove"){const r=await fetch(url+"/rest/v1/analysis_members?"+new URLSearchParams({email:"eq."+email}),{method:"DELETE",headers:{apikey:key,Authorization:"Bearer "+key,Prefer:"return=minimal"},signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error("會員移除失敗");}else{if(typeof p.enabled!=="boolean")return reply({error:"授權狀態錯誤"},400);await db("analysis_members?on_conflict=email",{email,enabled:p.enabled,updated_at:new Date().toISOString()},"resolution=merge-duplicates,return=minimal");}return reply({ok:true});}
+  if(["member_list","member_save","member_remove","member_note"].includes(p.action)){
+   if(role!=="admin")return reply({error:"僅管理者可管理會員"},403);
+   if(p.action==="member_list")return reply({rows:await db("analysis_members?select=email,note,enabled,created_at,updated_at&order=created_at.desc&limit=1000")});
+   const email=String(p.email??"").trim().toLowerCase();
+   if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return reply({error:"電子郵件格式錯誤"},400);
+   const filter=url+"/rest/v1/analysis_members?"+new URLSearchParams({email:"eq."+email});
+   const headers={apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"};
+   if(p.action==="member_remove"){
+    const r=await fetch(filter,{method:"DELETE",headers:{...headers,Prefer:"return=minimal"},signal:AbortSignal.timeout(15000)});
+    if(!r.ok)throw Error("會員移除失敗");
+   }else{
+    const hasNote=Object.hasOwn(p,"note");
+    if((hasNote||p.action==="member_note")&&(typeof p.note!=="string"||[...p.note.trim()].length>80))return reply({error:"備註須為80字以內的文字"},400);
+    const note=hasNote?p.note.trim():"";
+    if(p.action==="member_note"){
+     const r=await fetch(filter,{method:"PATCH",headers:{...headers,Prefer:"return=representation"},body:JSON.stringify({note,updated_at:new Date().toISOString()}),signal:AbortSignal.timeout(15000)});
+     if(!r.ok)throw Error("備註更新失敗");
+     if(!(await r.json()).length)return reply({error:"找不到該會員"},404);
+    }else{
+     if(typeof p.enabled!=="boolean")return reply({error:"授權狀態錯誤"},400);
+     await db("analysis_members?on_conflict=email",{email,enabled:p.enabled,updated_at:new Date().toISOString(),...(hasNote?{note}:{})},"resolution=merge-duplicates,return=minimal");
+    }
+   }
+   return reply({ok:true});
+  }
   if(role==="member"&&!["events","event"].includes(p.action))return reply({error:"資料管理僅限管理者"},403);
   if(p.action==="events"){
    const offset=p.offset??0;if(!Number.isInteger(offset)||offset<0||offset>10000)return reply({error:"Invalid offset"},400);

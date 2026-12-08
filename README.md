@@ -358,3 +358,6 @@ Filter Japanese Tier detail by exact placement bands, combined with existing dat
 ## v5.0.0: invited research members
 
 Google email allowlist, verified Google identity, live database role checks per protected request, private account decks and favorites. Management APIs deny members by default; no rule definitions or manual classifications exposed to members. Existing owner access is retained. Member international lookups prefer cache and cannot force refresh or archive. Per-account weighting preferences are stored locally on the device. No automatic member invitation or public access. Deploy migration then four Edge Functions and frontend together; existing owner and sample compatibility retained.
+
+
+v5.0.0 follow-up: optional 80-character administrator-only membership notes; add/edit/clear notes without changing access status. Existing accounts start with empty notes; disabling/re-enabling preserves notes, removal deletes the allowlist entry and its note but not personal decks or favorites. Apply `supabase/member-note-v500.sql` before deploying the updated `jp-analysis` and frontend.
