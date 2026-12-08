@@ -211,3 +211,7 @@ v3.1.1 special-event follow-up: recognize explicit null player/round metadata an
 ## v3.1.2 Japanese placement labels
 
 Display champion, runner-up, top 4, top 8 and top 16 in Japanese deck cards and deck detail. Original numerical placements, sorting, points and analysis remain unchanged. International placements remain unchanged.
+
+## v3.1.3 International event abbreviations
+
+Add R賽, SPE, IC and WCS to international event type labels; retain existing LAIC/EUIC/NAIC/OCIC event titles. Source event types, IDs, filtering, and analysis remain unchanged.
