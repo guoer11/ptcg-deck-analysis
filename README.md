@@ -346,3 +346,5 @@ Admin-only player directory, per-account favorites and notes, new-event marker f
 ## v4.1.1 Weighted Tier display
 
 Show all five weighted score contributions (including zero) below the proportional bar, full card width; always-visible color legend follows custom weights. No changes to scoring, database, or PNG export layout.
+
+v4.1.1 follow-up: redesign PNG export with four landscape tiles per row, larger readable labels, web-style Tier colors, DP, finish counts, full-width weighted score bar and all five contributions plus dynamic legend. Export remains Tier 1–4 only and preserves existing image loading and output limits.
