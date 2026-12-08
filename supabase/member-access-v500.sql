@@ -19,7 +19,7 @@ $$;
 revoke all on function analysis_private.role_for(uuid) from public,anon,authenticated;
 grant usage on schema analysis_private to service_role;
 grant execute on function analysis_private.role_for(uuid) to service_role;
-create function public.analysis_role_v500(p_user uuid) returns text language sql stable security invoker set search_path='' as $ select analysis_private.role_for(p_user); $;
+create function public.analysis_role_v500(p_user uuid) returns text language sql stable security invoker set search_path='' as $$ select analysis_private.role_for(p_user); $$;
 revoke all on function public.analysis_role_v500(uuid) from public,anon,authenticated;
 grant execute on function public.analysis_role_v500(uuid) to service_role;
 -- Narrow RLS helper: takes no user-controlled ID, checks only the caller.
