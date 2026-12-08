@@ -6,7 +6,7 @@ let navDialogs=[];
 const navBaseShow=showPage,navBaseEvent=openEventDetail,navBaseTier=tierOpenDetail,navBaseCross=crossFromTier,navBaseBrowser=browserSwitch;
 const navBaseAnalysis=analysisSelectTab,navBaseResearchMode=researchSetMode;
 const navInputs=ids=>Object.fromEntries(ids.map(id=>[id,$(id).value]));
-function navInputsRestore(values){for(const [id,value] of Object.entries(values||{})){const el=$(id);if(el&&el.tagName==="SELECT"&&value&&!Array.from(el.options).some(o=>o.value===value)){if(["filterEnv","crossEnv","tierEnv","scanEnv","trendEnv"].includes(id)){el.value="";continue;}el.append(new Option(value,value));}if(el)el.value=value;}}
+function navInputsRestore(values){for(const [id,value] of Object.entries(values||{})){const el=$(id);if(el&&el.tagName==="SELECT"&&value&&!Array.from(el.options).some(o=>o.value===value)){if(["filterEnv","crossEnv","tierEnv","scanEnv","trendEnv"].includes(id)){el.value="";continue;}el.append(new Option(value,value));}if(el){el.value=value;if(["filterEnv","crossEnv","tierEnv","trendEnv"].includes(id)&&typeof researchApplyEnvTone==="function")researchApplyEnvTone(el);}}}
 const navNodes=id=>Array.from($(id).childNodes);
 const navOptions=id=>Array.from($(id).options,o=>[o.value,o.textContent]);
 function navRestoreOptions(id,options){$(id).replaceChildren(...options.map(([value,label])=>new Option(label,value)));}
