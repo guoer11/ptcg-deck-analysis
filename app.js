@@ -149,10 +149,11 @@ async function loadEventDeckLabels(snapshot){
  if($("deckSearch").value.trim())renderDecks();
  else for(const label of $("decks").querySelectorAll(".event-deck-label")){const code=label.dataset.deckCode;label.textContent=eventDeckLabel(snapshot,code,label.dataset.complete==="true");label.classList.toggle("unclassified",!snapshot.deckLabels.has(code)||["tie","unknown"].includes(snapshot.deckLabels.get(code)?.method));}
 }
+function jpRankLabel(rank){const n=Number(rank);if(!Number.isSafeInteger(n)||n<1)return "名次未提供";if(n===1)return "冠軍";if(n===2)return "亞軍";if(n<=4)return "四強";if(n<=8)return "8強";if(n<=16)return "16強";return "第 "+n+" 名";}
 function renderDecks(){
  if(!current)return;const root=$("decks"),q=$("deckSearch").value.trim().toLowerCase(),map=new Map(current.decks.map(x=>[x.deck_code,x]));root.replaceChildren();
  for(const r of current.results){const d=map.get(r.deck_code),classification=current.deckLabels?.get(r.deck_code),labelText=eventDeckLabel(current,r.deck_code,d?.total_cards===60);if(q&&!String(r.deck_code||"").toLowerCase().includes(q)&&!labelText.toLowerCase().includes(q)&&!String(classification?.group_label||"").toLowerCase().includes(q)&&!d?.cards.some(c=>matchesName(c.name_jp,q)))continue;
- const a=elem("article",undefined,"deck");a.append(elem("h3","第 "+r.rank+" 名"));
+ const a=elem("article",undefined,"deck");const rankHeading=elem("h3",jpRankLabel(r.rank));rankHeading.title=Number(r.rank)>0?"原始名次：第 "+r.rank+" 名":"";a.append(rankHeading);
  if(!r.deck_code){a.append(elem("p","官方未公開牌組","muted"));root.append(a);continue;}
  if(showThumbs&&codeOK(r.deck_code)){const img=elem("img",undefined,"thumb");img.loading="lazy";img.alt="官方牌組縮圖";img.referrerPolicy="no-referrer";img.src=deckImage(r.deck_code);img.decoding="async";img.onerror=()=>{img.replaceWith(elem("p","官方縮圖暫時無法顯示","muted"));};img.onclick=()=>openDeck(r,d);a.append(img);}
  const label=elem("p",labelText,"event-deck-label");label.dataset.deckCode=r.deck_code;label.dataset.complete=String(d?.total_cards===60);label.classList.toggle("unclassified",!classification||["tie","unknown"].includes(classification.method));a.append(label);const row=elem("div",undefined,"row");
@@ -163,7 +164,7 @@ function renderDecks(){
 }
 function prepareDeckModal(r){
  const picture=$("deckPicture"),changed=picture.dataset.deckCode!==r.deck_code;
- $("modalTitle").textContent="第 "+r.rank+" 名｜"+r.deck_code;
+ $("modalTitle").textContent=jpRankLabel(r.rank)+"｜"+r.deck_code;
  const event=r.event_id!=null?r:current?.event;eventSizeFill($("modalEventSize"),event||{});
  if(changed||!picture.childNodes.length){
   picture.dataset.deckCode=r.deck_code;picture.replaceChildren();picture.classList.remove("zoom");
