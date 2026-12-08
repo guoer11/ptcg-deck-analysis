@@ -215,3 +215,93 @@ Display champion, runner-up, top 4, top 8 and top 16 in Japanese deck cards and 
 ## v3.1.3 International event abbreviations
 
 Add R賽, SPE, IC and WCS to international event type labels; retain existing LAIC/EUIC/NAIC/OCIC event titles. Source event types, IDs, filtering, and analysis remain unchanged.
+
+## v3.1.4 International card names
+
+Expanded international English → Traditional Chinese card name dictionary using cached international deck names and cross-checking official Taiwan catalog names. New mapping is name-only, not print/effect equivalence. Unverified names retain pending status.
+
+- Academy at Night → 夜間學院 — https://asia.pokemon-card.com/tw/card-search/detail/10646/
+- Adventure Lantern → 冒險提燈 — https://asia.pokemon-card.com/tw/card-search/detail/19614/
+- Air Balloon → 氣球 — https://asia.pokemon-card.com/tw/card-search/detail/13024/
+- Annihilape → 棄世猴 — https://asia.pokemon-card.com/tw/card-search/detail/11242/
+- Applin → 啃果蟲 — https://asia.pokemon-card.com/tw/card-search/detail/10295/
+- AZ's Tranquility → AZ的平和 — https://asia.pokemon-card.com/tw/card-search/detail/18495/
+- Bayleef → 月桂葉 — https://asia.pokemon-card.com/tw/card-search/detail/14024/
+- Bianca's Devotion → 白露的真心 — https://asia.pokemon-card.com/tw/card-search/detail/10241/
+- Black Belt's Training → 空手道王的演練 — https://asia.pokemon-card.com/tw/card-search/detail/12213/
+- Boomerang Energy → 回力鏢能量 — https://asia.pokemon-card.com/tw/card-search/detail/10313/
+- Brave Bangle → 猛攻手鐲 — https://asia.pokemon-card.com/tw/card-search/detail/13110/
+- Briar → 白蕾雅 — https://asia.pokemon-card.com/tw/card-search/detail/10995/
+- Budew → 含羞苞 — https://asia.pokemon-card.com/tw/card-search/detail/11526/
+- Bug Catching Set → 捕蟲組合 — https://asia.pokemon-card.com/tw/card-search/detail/10508/
+- Celebi → 時拉比 — https://asia.pokemon-card.com/tw/card-search/detail/11287/
+- Chi-Yu → 古玉魚 — https://asia.pokemon-card.com/tw/card-search/detail/10265/
+- Chikorita → 菊草葉 — https://asia.pokemon-card.com/tw/card-search/detail/14023/
+- Cook → 西餐廚師 — https://asia.pokemon-card.com/tw/card-search/detail/11361/
+- Cornerstone Mask Ogerpon ex → 厄鬼椪 礎石面具ex — https://asia.pokemon-card.com/tw/card-search/detail/10479/
+- Crustle → 岩殿居蟹 — https://asia.pokemon-card.com/tw/card-search/detail/12666/
+- Dipplin → 裹蜜蟲 — https://asia.pokemon-card.com/tw/card-search/detail/10296/
+- Drapion → 龍王蠍 — https://asia.pokemon-card.com/tw/card-search/detail/18028/
+- Dudunsparce ex → 土龍節節ex — https://asia.pokemon-card.com/tw/card-search/detail/12541/
+- Dwebble → 石居蟹 — https://asia.pokemon-card.com/tw/card-search/detail/12665/
+- Enamorus → 眷戀雲 — https://asia.pokemon-card.com/tw/card-search/detail/10286/
+- Energy Recycler → 能量回收器 — https://asia.pokemon-card.com/tw/card-search/detail/12589/
+- Enriching Energy → 富裕能量 — https://asia.pokemon-card.com/tw/card-search/detail/11094/
+- Eri → 枇琶 — https://asia.pokemon-card.com/tw/card-search/detail/10214/
+- Ethan's Ho-Oh ex → 阿響的鳳王ex — https://asia.pokemon-card.com/tw/card-search/detail/12678/
+- Festival Grounds → 祭典會場 — https://asia.pokemon-card.com/tw/card-search/detail/10513/
+- Flutter Mane → 振翼髮 — https://asia.pokemon-card.com/tw/card-search/detail/10199/
+- Genesect → 蓋諾賽克特 — https://asia.pokemon-card.com/tw/card-search/detail/10622/
+- Gladion's Final Battle → 格拉吉歐的決戰 — https://asia.pokemon-card.com/tw/card-search/detail/19220/
+- Goldeen → 角金魚 — https://asia.pokemon-card.com/tw/card-search/detail/10440/
+- Gravity Gemstone → 重力之玉 — https://asia.pokemon-card.com/tw/card-search/detail/10990/
+- Gravity Mountain → 引力山岳 — https://asia.pokemon-card.com/tw/card-search/detail/11286/
+- Grookey → 敲音猴 — https://asia.pokemon-card.com/tw/card-search/detail/10422/
+- Growing Grass Energy → 增強【草】能量 — https://asia.pokemon-card.com/tw/card-search/detail/18055/
+- Hand Trimmer → 手部修剪器 — https://asia.pokemon-card.com/tw/card-search/detail/17124/
+- Handheld Fan → 手持循環扇 — https://asia.pokemon-card.com/tw/card-search/detail/10509/
+- Hydrapple ex → 蜜集大蛇ex — https://asia.pokemon-card.com/tw/card-search/detail/10907/
+- Iron Thorns ex → 鐵荊棘ex — https://asia.pokemon-card.com/tw/card-search/detail/10280/
+- Jamming Tower → 阻礙之塔 — https://asia.pokemon-card.com/tw/card-search/detail/10514/
+- Jirachi ex → 基拉祈ex — https://asia.pokemon-card.com/tw/card-search/detail/19993/
+- Jumbo Ice Cream → 超大冰淇淋 — https://asia.pokemon-card.com/tw/card-search/detail/14391/
+- Kieran → 烏栗 — https://asia.pokemon-card.com/tw/card-search/detail/10510/
+- Kyurem → 酋雷姆 — https://asia.pokemon-card.com/tw/card-search/detail/10629/
+- Lana's Aid → 水蓮的照顧 — https://asia.pokemon-card.com/tw/card-search/detail/10311/
+- Legendary Pyroduct → 傳說的熔岩洞 — https://asia.pokemon-card.com/tw/card-search/detail/19623/
+- Lillie's Pearl → 莉莉艾的珍珠 — https://asia.pokemon-card.com/tw/card-search/detail/12555/
+- Lucky Helmet → 幸運頭盔 — https://asia.pokemon-card.com/tw/card-search/detail/10307/
+- Lumiose City → 密阿雷市 — https://asia.pokemon-card.com/tw/card-search/detail/18054/
+- Mega Skarmory ex → 超級盔甲鳥ex — https://asia.pokemon-card.com/tw/card-search/detail/18031/
+- Meganium → 大竺葵 — https://asia.pokemon-card.com/tw/card-search/detail/14025/
+- Mist Energy → 薄霧能量 — https://asia.pokemon-card.com/tw/card-search/detail/11711/
+- Moltres → 火焰鳥 — https://asia.pokemon-card.com/tw/card-search/detail/14332/
+- Munkidori → 願增猿 — https://asia.pokemon-card.com/tw/card-search/detail/10469/
+- Nighttime Mine → 夜間礦山 — https://asia.pokemon-card.com/tw/card-search/detail/14848/
+- Passimian → 投擲猴 — https://asia.pokemon-card.com/tw/card-search/detail/11061/
+- Pecharunt → 桃歹郎 — https://asia.pokemon-card.com/tw/card-search/detail/11255/
+- Pokémon Center Lady → 寶可夢中心的姐姐 — https://asia.pokemon-card.com/tw/card-search/detail/1385/
+- Precious Trolley → 貴重手推車 — https://asia.pokemon-card.com/tw/card-search/detail/11150/
+- Prism Energy → 稜鏡能量 — https://asia.pokemon-card.com/tw/card-search/detail/13028/
+- Psyduck → 可達鴨 — https://asia.pokemon-card.com/tw/card-search/detail/12849/
+- Rabsca → 蟲甲聖 — https://asia.pokemon-card.com/tw/card-search/detail/11189/
+- Rellor → 蟲滾泥 — https://asia.pokemon-card.com/tw/card-search/detail/11188/
+- Risky Ruins → 險惡廢墟 — https://asia.pokemon-card.com/tw/card-search/detail/14020/
+- Rosa's Encouragement → 鳴依的勉勵 — https://asia.pokemon-card.com/tw/card-search/detail/18052/
+- Sacred Ash → 聖灰 — https://asia.pokemon-card.com/tw/card-search/detail/12714/
+- Seaking → 金魚王 — https://asia.pokemon-card.com/tw/card-search/detail/10441/
+- Smoochum → 迷唇娃 — https://asia.pokemon-card.com/tw/card-search/detail/11048/
+- Spiky Energy → 扣殺能量 — https://asia.pokemon-card.com/tw/card-search/detail/12562/
+- Surfer → 衝浪手 — https://asia.pokemon-card.com/tw/card-search/detail/11091/
+- Tapu Bulu → 卡璞・哞哞 — https://asia.pokemon-card.com/tw/card-search/detail/10588/
+- Tapu Koko ex → 卡璞・鳴鳴ex — https://asia.pokemon-card.com/tw/card-search/detail/12116/
+- Tasty Rice Ball → 美味飯糰 — https://asia.pokemon-card.com/tw/card-search/detail/19613/
+- Team Rocket's Factory → 火箭隊的工廠 — https://asia.pokemon-card.com/tw/card-search/detail/12847/
+- Team Rocket's Transceiver → 火箭隊的接收器 — https://asia.pokemon-card.com/tw/card-search/detail/12840/
+- Telepathic Psychic Energy → 感應【超】能量 — https://asia.pokemon-card.com/tw/card-search/detail/18056/
+- Tera Orb → 太晶珠 — https://asia.pokemon-card.com/tw/card-search/detail/11143/
+- Thwackey → 啪咚猴 — https://asia.pokemon-card.com/tw/card-search/detail/10423/
+- Tool Scrapper → 道具拆除器 — https://asia.pokemon-card.com/tw/card-search/detail/13108/
+- Wondrous Patch → 奇跡修正檔 — https://asia.pokemon-card.com/tw/card-search/detail/14121/
+- Xerosic's Machinations → 庫瑟洛斯奇的企圖 — https://asia.pokemon-card.com/tw/card-search/detail/10644/
+- Zeraora → 捷拉奧拉 — https://asia.pokemon-card.com/tw/card-search/detail/10820/
