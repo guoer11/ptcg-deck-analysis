@@ -50,7 +50,13 @@ async function printResolve(p:any){
  const names:Record<string,string>={"基本草エネルギー":"Grass","基本炎エネルギー":"Fire","基本水エネルギー":"Water","基本雷エネルギー":"Lightning","基本超エネルギー":"Psychic","基本闘エネルギー":"Fighting","基本悪エネルギー":"Darkness","基本鋼エネルギー":"Metal","基本草能量":"Grass","基本火能量":"Fire","基本水能量":"Water","基本雷能量":"Lightning","基本超能量":"Psychic","基本鬥能量":"Fighting","基本惡能量":"Darkness","基本鋼能量":"Metal"};
  const energy=names[String(src.name).replace(/[【】［］\s]/g,"")];
  if(energy){const number=String(["Grass","Fire","Water","Lightning","Psychic","Fighting","Darkness","Metal"].indexOf(energy)+1),page=await printPage("EN","MEE",number);if(page.kind!=="energy"||printEnergy(page.name)!==energy.toLowerCase())throw Error("英文基本能量版本未核對");return {english:{name:page.name,set:"MEE",number,kind:"energy"},source:page.url,method:"basic-energy-type"};}
- const anchors=await db("rpc/intl_editor_jp_anchors",{p_market:market,p_id:String(p.id)});
+ let anchors=await db("rpc/intl_editor_jp_anchors",{p_market:market,p_id:String(p.id)});
+ // Reviewed Taiwan Dawn reprints: MTL 20 and M-P 84 use "各1張" rather than "各一張".
+ // Only these catalog IDs and the reviewed effect fingerprint qualify, never name alone.
+ if(market==="TW"&&src.name==="小光"&&["19303","20088"].includes(String(p.id))&&(!Array.isArray(anchors)||!anchors.length)){
+  const verified=(await db("tw_card_catalog?select=effect_key&card_id=eq."+String(p.id)+"&limit=1"))?.[0];
+  if(verified?.effect_key==="c37bde7f85670940c70f7e4d2dca7b0c7368a8e0d46a9f48b2dfdb68adac65b6")anchors=await db("rpc/intl_editor_jp_anchors",{p_market:"TW",p_id:"14395"});
+ }
  if(!Array.isArray(anchors)||!anchors.length)throw Error("尚無可靠的日本印刷對照");
  let error="尚無英文印刷對照";
  for(const j of anchors.slice(0,3)){
