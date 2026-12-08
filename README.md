@@ -203,3 +203,5 @@ v3.1.0 international player browsing follow-up: show source-public player name a
 ## v3.1.1 event card readability
 
 Shared date bands, weekday labels, date grouping, stronger division badges, stable environment palette for Japanese event cards and environment controls. International dates use source civil-date ranges, with original text preserved if unparsed; international footer displays source season, not assumed Japanese releases. No data source, ranking logic or backend changes.
+
+v3.1.1 layout follow-up: B layout places event type beside the year in date band and region/country beside division. Japan retains date groups; international cards use a continuous grid and compact single-line source date ranges, with responsive column widths. Version unchanged.
