@@ -207,3 +207,7 @@ Shared date bands, weekday labels, date grouping, stronger division badges, stab
 v3.1.1 layout follow-up: B layout places event type beside the year in date band and region/country beside division. Japan retains date groups; international cards use a continuous grid and compact single-line source date ranges, with responsive column widths. Version unchanged.
 
 v3.1.1 special-event follow-up: recognize explicit null player/round metadata and verify whether the selected division has standings; show source-availability notice instead of zero statistics or a generic error. Do not cache missing details; retain valid existing cache. Detail view can switch division directly. No inference of event cancellation or automatic cross-division substitution.
+
+## v3.1.2 Japanese placement labels
+
+Display champion, runner-up, top 4, top 8 and top 16 in Japanese deck cards and deck detail. Original numerical placements, sorting, points and analysis remain unchanged. International placements remain unchanged.
