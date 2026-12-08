@@ -21,7 +21,7 @@ function eventDateInfo(raw,isoFallback="",endFallback=""){
  const main=a.short+(range?"～"+b.short:"");
  return {key:a.key+(range?"/"+b.key:""),main,year:years,group:a.key+"（"+EVENT_WEEKDAYS[new Date(Date.UTC(a.y,a.m-1,a.d)).getUTCDay()]+"）"+(range?" ～ "+b.key+"（"+EVENT_WEEKDAYS[new Date(Date.UTC(b.y,b.m-1,b.d)).getUTCDay()]+"）":""),known:true};
 }
-function eventDateHeader(info,place=""){const head=elem("div",undefined,"event-date-band");head.append(elem("strong",info.main,"event-date-main"));const meta=[info.year,place].filter(Boolean).join("・");if(meta)head.append(elem("span",meta,"event-date-sub"));return head;}
+function eventDateHeader(info,type="",compact=false){const head=elem("div",undefined,"event-date-band"),main=elem("strong",info.main,"event-date-main"+(compact&&info.known?" event-date-compact":""));if(compact&&info.known)main.textContent=info.main;head.append(main);const meta=[info.year,type].filter(Boolean).join("・");if(meta)head.append(elem("span",meta,"event-date-sub"));return head;}
 function eventDateGroup(info){const el=elem("div",undefined,"event-date-group");el.append(elem("strong",info.group));return el;}
 function eventTheme(e){
  if(!e)return "neutral";
