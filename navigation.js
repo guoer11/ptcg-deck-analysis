@@ -30,7 +30,7 @@ function navCapture(){
  if(s.page==="cards")s.cards={inputs:navInputs(navCardInputs),mode:researchMode,family:researchFamily,offset:researchOffset,total:researchTotal,rows:navNodes("researchGrid"),products:navNodes("researchProducts"),texts:navTexts(["researchStatus","researchPageText"]),series:navOptions("researchSeries"),prev:$("researchPrev").disabled,next:$("researchNext").disabled,raw:$("researchQuery").dataset.rawName};
  return s;
 }
-function navRouteKey(s){return JSON.stringify([s.page,s.event?.target?.event_id,s.browser?.mode,s.browser?.group,s.analysis?.tab,s.analysis?.tab==="tier"?s.analysis.group:"",s.cards?.mode,s.international?.event,s.international?.division,s.international?.mode]);}
+function navRouteKey(s){return JSON.stringify([s.page,s.event?.target?.event_id,s.browser?.mode,s.browser?.group,s.analysis?.tab,s.analysis?.tab==="tier"?s.analysis.group:"",s.cards?.mode,s.international?.event,s.international?.division,s.international?.mode,s.international?.deckKey]);}
 function navKey(s){return JSON.stringify([navRouteKey(s),s.dialogs.map(x=>x.id)]);}
 function navHistoryState(entry){return {ptcgNav:navToken,id:entry.id,depth:entry.depth};}
 function navSyncBack(){const e=navEntries.get(navCurrent);$("siteBack").hidden=!role||!e||!navEntries.has(e.parent)||navDialogs.some(x=>$(x.id).open);}
