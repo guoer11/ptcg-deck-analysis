@@ -177,3 +177,11 @@ body:has(#siteBack:not([hidden])) .page-content{padding-bottom:90px}
 select[data-env-tone]{background-color:var(--env-bg,#edf1f5);color:var(--env-fg,#475569);border-color:var(--env-line,#d7dfe8)}
 .event-themed-card:focus-visible{outline:3px solid #316da6;outline-offset:2px}
 @media(max-width:600px){.event-themed-card{--event-pad:9px;gap:6px;padding:0 var(--event-pad) var(--event-pad)}.event-themed-card .event-date-band{padding:9px var(--event-pad);min-height:55px}.event-date-main{font-size:14px}.event-date-sub{font-size:11px}.event-themed-card .browser-type{font-size:11px}.event-themed-card .event-theme-foot{padding:8px var(--event-pad);min-height:44px}.event-themed-card .event-theme-foot .browser-env{font-size:11px;flex-basis:100%}.event-date-group{font-size:12px}.event-env-section{padding:8px 10px}}
+
+/* v3.1.1 follow-up: B layout and continuous international cards. */
+.event-themed-card .event-location{font-weight:650;color:#405975;overflow-wrap:anywhere}
+#intEventGrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
+#intEventGrid .event-international-card .event-date-main{font-size:15px;line-height:1.45;letter-spacing:0;font-weight:750}
+#intEventGrid .event-date-compact{white-space:nowrap;overflow-wrap:normal;word-break:keep-all}
+@media(max-width:600px){#intEventGrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}#intEventGrid .event-international-card .event-date-main{font-size:14px}}
+@media(max-width:300px){#intEventGrid .event-international-card .event-date-main{font-size:12px}#intEventGrid .event-date-compact{white-space:normal;overflow-wrap:anywhere}}
