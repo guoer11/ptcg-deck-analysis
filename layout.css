@@ -198,3 +198,6 @@ select[data-env-tone]{background-color:var(--env-bg,#edf1f5);color:var(--env-fg,
 
 /* v3.2.0 independent international aggregate analysis */
 .ia-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;margin:12px 0}.ia-filters label{min-width:0}.ia-filters select,.ia-filters input{display:block;width:100%;min-width:0}#iaPanel [hidden],#intAnalysisMount[hidden]{display:none!important}#iaModeBar{padding:8px 12px}#iaCoverage{margin-top:12px}#iaCoverage summary{cursor:pointer;color:#23476d;font-weight:650}#iaDeckGrid{margin:12px 0}#iaPanel .tabs{flex-wrap:wrap}#iaDeckDetail{margin-top:16px;border-top:1px solid #d8e1eb;padding-top:12px}
+
+/* v3.2.0 independent aggregate deck detail and keyboard-accessible preview */
+#iaDeckDetailPage[hidden],#iaDeckDetail[hidden]{display:none!important}#iaDeckDetailPage #iaDeckDetail{margin-top:0;border-top:0;padding-top:16px}#iaDeckGrid .ia-clickable-preview{cursor:pointer;border-radius:6px}#iaDeckGrid .ia-clickable-preview:hover{outline:2px solid #8faecb}#iaDeckGrid .ia-clickable-preview:focus-visible{outline:3px solid #316da6;outline-offset:2px}#iaDeckDetailPage .intl-card-grid{margin:10px 0 20px}
