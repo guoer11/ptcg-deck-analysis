@@ -8,6 +8,13 @@ const browserRegion=x=>String(x||"").replaceAll("県","縣").replaceAll("広","�
 function browserEventTitle(e){
  return String(e.title||browserType(e.event_type)).replaceAll("チャンピオンズリーグ","冠軍聯盟賽").replaceAll("シティリーグ","城市聯盟賽").replace(/シーズン\s*(\d+)/g,"第 $1 季").replaceAll("ジュニアリーグ","孩童組").replaceAll("シニアリーグ","少年組").replaceAll("オープンリーグ","公開組").replaceAll("マスターリーグ","大師組").replace(/(\d+)日目大会/g,"第 $1 天").replaceAll("本戦","本賽").replace(/\s+/g," ").trim();
 }
+// Only the list card omits a redundant trailing division; detail keeps the source title.
+function browserCompactEventTitle(e){
+ const title=browserEventTitle(e),division=divisionLabels[e.division]||(["孩童組","少年組","公開組","大師組"].includes(e.division)?e.division:"");
+ if(!division)return title;
+ const suffix=new RegExp("(?:\\s*[（(]\\s*"+division+"\\s*[）)]|\\s*"+division+")$");
+ return title.replace(suffix,"").trim()||title;
+}
 function browserShop(value){
  // Translate recognizable common words and verified literal place/brand names only.
  const map=[["ポケモンカードステーション","寶可夢卡牌站"],["ポケモンセンター","寶可夢中心"],["メガトウキョー","MEGA TOKYO"],["カードショップ","卡牌店"],["トーナメントセンター","賽事中心"],["バトロコ","BATOLoco"],["竜星","龍星"],["宝島","寶島"],["駅前","站前"],["イオン","AEON"],["三洋堂書店","三洋堂書店"]];
@@ -25,7 +32,8 @@ function browserEmpty(message){$("eventRows").replaceChildren(elem("p",message,"
 function browserHeader(e){const head=elem("div",undefined,"browser-card-head");head.append(browserBadge(e),elem("span",browserRegion(e.prefecture)||"地區未標示","browser-type event-location"));return head;}
 function browserEventCard(e){
  const card=elem("button",undefined,"browser-event-card event-themed-card");card.type="button";card.title=[e.title,e.shop_name].filter(Boolean).join(" / ");
- card.append(eventDateHeader(eventDateInfo(e.event_date),browserType(e.event_type)),browserHeader(e),eventSizeNode(e),elem("strong",browserEventTitle(e),"browser-event-title"));
+ const head=browserHeader(e);head.classList.add("browser-compact-head");head.append(eventSizeNode(e,true));
+ card.append(eventDateHeader(eventDateInfo(e.event_date),browserType(e.event_type)),head,elem("strong",browserCompactEventTitle(e),"browser-event-title"));
  const shop=browserShop(e.shop_name);if(shop)card.append(elem("span",shop,"browser-shop"));if(shop&&shop!==e.shop_name)card.append(elem("span",e.shop_name,"browser-original"));
  const foot=eventSetTheme(elem("div",undefined,"browser-foot event-theme-foot"),browserEnv(e));foot.append(elem("span",browserEnvName(e),"browser-env"),elem("span",stateLabel(e.sync_state),e.sync_state==="complete"?"browser-complete":"browser-partial"));card.append(foot);
  card.onclick=()=>openEventDetail(e);return card;
