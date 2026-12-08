@@ -207,3 +207,6 @@ select[data-env-tone]{background-color:var(--env-bg,#edf1f5);color:var(--env-fg,
 
 /* v4.0.0 English deck transfer */
 #editorLiveResult[hidden]{display:none!important}#editorLiveResult textarea,#editorImportCode{width:100%;box-sizing:border-box;resize:vertical;font:inherit;padding:10px;border:1px solid #cbd5e1;border-radius:8px}#editorLiveIssues,#editorLiveReport{white-space:pre-wrap;overflow-wrap:anywhere}#editorLiveResult{margin-top:12px}#editorLiveText{font-family:monospace!important}
+
+/* v4.0.1: shared site branding */
+img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}

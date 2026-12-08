@@ -334,3 +334,7 @@ English print lookups are stored on demand for 24h freshness in the existing pri
 v4.0.0 follow-up: reviewed Taiwan Dawn MTL 20 / M-P 84 effect-equivalent reprints use the existing M2 77 cross-market bridge, guarded by exact catalog IDs and effect fingerprint. Editor English export allows partial confirmed lists with actual card total and separate missing-card diagnostics. Full source imports still require 60 cards; partial lists are not asserted valid for tournament submission.
 
 v4.0.0 follow-up: English editor export prefers verified recent international printing links instead of the first historical entry. Reviewed ordinary reprints Boss's Orders MEG 114, Judge POR 76, Ultra Ball MEG 131 are prioritized when present in the source print group. Legacy English cache results are bypassed and refreshed; modern cached results remain reusable. Original cards and tournament data stay unchanged. Recent set preference is not a LIVE compatibility or tournament legality guarantee; future sets require list maintenance.
+
+## v4.0.1 Site icon
+
+Use the new text-free blue card icon for the login and sidebar brand, browser favicon, iOS home screen and web shortcut metadata. Icon is a local 192px PNG. Existing pinned shortcuts may need to be removed and recreated to refresh their icons. No data or application logic changes.
