@@ -320,3 +320,7 @@ v3.2.0 follow-up: international cross-event deck thumbnails and buttons open an 
 ## v3.3.0 Capacity monitor and international archive
 
 Admin-only PostgreSQL size monitor (decimal MB, 500 MB reference; not invoice/disk/egress measurement). Capacity thresholds 250/350/400 MB; archive requests check live capacity before source fetch and pause at 400 MB. Manual season-scoped archive: completed events, all divisions' metadata, standings and source classifications; JR/SR published full decklists only. MA decks and pairings remain on-demand. Retain existing cache without TTL or automatic deletion, do not overwrite nonempty standings/classifications with empty refresh results. Existing decklists are skipped using a service-role-only manifest RPC. Archive stops when leaving page or signing out, and can resume in session or restart from cache. No scheduled downloads; no card images stored. SQL setup in supabase/international-archive-setup.sql; admin authorization remains in international-research.
+
+## v3.3.1 Event update layout
+
+Move international batch archive to the event update page after Japanese update controls; remove misleading last-viewed-event metrics; add Today and Last 2 Days shortcuts using existing Japan civil-date inclusive range logic. Capacity monitor shortcut now opens the update page and expands the archive panel. Existing data and backend unchanged.
