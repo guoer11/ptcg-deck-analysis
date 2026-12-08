@@ -348,3 +348,5 @@ Admin-only player directory, per-account favorites and notes, new-event marker f
 Show all five weighted score contributions (including zero) below the proportional bar, full card width; always-visible color legend follows custom weights. No changes to scoring, database, or PNG export layout.
 
 v4.1.1 follow-up: redesign PNG export with four landscape tiles per row, larger readable labels, web-style Tier colors, DP, finish counts, full-width weighted score bar and all five contributions plus dynamic legend. Export remains Tier 1–4 only and preserves existing image loading and output limits.
+
+v4.1.1 follow-up: export reuses only origin-clean loaded card images, falls back to existing authenticated image relay on HTTP/CORS/format/decode failures, retries missing images twice with lower concurrency, reports affected deck names, and offers re-export. No database or relay authorization changes.

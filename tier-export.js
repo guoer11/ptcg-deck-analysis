@@ -18,19 +18,45 @@ function tierExportSnapshot(){
  const env=researchEnvs.find(e=>e.id===filter.environment);
  return {groups:tierExportGroups(data,mode),mode,environment:env?researchEnvironmentLabel(env):filter.environment==="unassigned"?"尚未設定環境":"全部日本環境",division:$("tierDivision").selectedOptions[0]?.textContent||"全部組別",actualFrom:data.first_date||"無資料",actualTo:data.last_date||"無資料",total:Number(data.total),events:Number(data.events),points:Number(data.total_csp),weighted:weightTotal(data),weights:weightText(),weightArray:weightValues.slice(),weightRevision,epoch:sessionEpoch,ticket:tierTicket};
 }
-async function tierExportFetch(url){
- if(!safeCardImage(url))return null;let blob;
- try{const res=await fetch(url,{mode:"cors",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(6000)});if(!res.ok)return null;blob=await res.blob();}
- catch(e){try{await refreshCredential();if(role!=="admin"||!credential?.Authorization)return null;const res=await fetch(BASE+"/functions/v1/jp-research",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json",...credential},body:JSON.stringify({action:"tier_export_art",url}),signal:AbortSignal.timeout(14000)});if(!res.ok)return null;blob=await res.blob();}catch{return null;}}
- if(!blob||!["image/png","image/jpeg","image/jpg"].includes(blob.type)||blob.size>2*1024*1024)return null;
- try{return await createImageBitmap(blob);}catch{const local=URL.createObjectURL(blob);try{return await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=local;});}catch{return null;}finally{URL.revokeObjectURL(local);}}
+// Reuse only canvas-safe loaded art; displayed cross-origin images can taint a canvas.
+function tierExportLoadedArt(){
+ const map=new Map();
+ for(const img of document.querySelectorAll(".tier-card .browser-art-stack img")){
+  if(!img.complete||!img.naturalWidth||!img.naturalHeight)continue;
+  const url=img.currentSrc||img.src;if(!safeCardImage(url)||map.has(url))continue;
+  try{const c=document.createElement("canvas");c.width=c.height=1;const ctx=c.getContext("2d");ctx.drawImage(img,0,0,1,1);ctx.getImageData(0,0,1,1);map.set(url,img);}catch{}
+ }
+ return map;
+}
+async function tierExportDecode(blob){
+ if(!blob||!["image/png","image/jpeg","image/jpg"].includes(blob.type.split(";")[0].toLowerCase())||blob.size>2*1024*1024||!blob.size)return null;
+ try{const b=await createImageBitmap(blob);if(b.width&&b.height)return b;b.close();}catch{}
+ const local=URL.createObjectURL(blob);
+ try{return await new Promise(resolve=>{const img=new Image();let settled=false;const finish=v=>{if(settled)return;settled=true;clearTimeout(timer);img.onload=img.onerror=null;resolve(v);};const timer=setTimeout(()=>finish(null),5000);img.onload=()=>finish(img.naturalWidth&&img.naturalHeight?img:null);img.onerror=()=>finish(null);img.src=local;});}finally{URL.revokeObjectURL(local);}
+}
+async function tierExportFetch(url,valid=()=>true,retry=false){
+ if(!safeCardImage(url)||!valid())return null;
+ const proxy=async()=>{
+  await refreshCredential();if(!valid()||role!=="admin"||!credential?.Authorization)return null;
+  const r=await fetch(BASE+"/functions/v1/jp-research",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json",...credential},body:JSON.stringify({action:"tier_export_art",url}),signal:AbortSignal.timeout(18000)});
+  return r.ok?await tierExportDecode(await r.blob()):null;
+ };
+ const direct=async()=>{
+  const r=await fetch(url,{mode:"cors",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",cache:retry?"reload":"default",signal:AbortSignal.timeout(retry?12000:8000)});
+  return r.ok?await tierExportDecode(await r.blob()):null;
+ };
+ for(const load of retry?[proxy,direct]:[direct,proxy]){
+  if(!valid())return null;
+  try{const img=await load();if(img){if(valid())return img;img.close?.();return null;}}catch{}
+ }
+ return null;
 }
 function tierExportFitText(ctx,text,x,y,max,fontSize=24,min=14,weight=600,color="#14243a",align="left"){
  text=String(text??"");ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillStyle=color;
  const font=n=>weight+" "+n+'px "Noto Sans TC","Microsoft JhengHei","PingFang TC","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';let size=fontSize;ctx.font=font(size);while(size>min&&ctx.measureText(text).width>max)ctx.font=font(--size);
  if(ctx.measureText(text).width>max){const chars=Array.from(text);while(chars.length&&ctx.measureText(chars.join("")+"…").width>max)chars.pop();text=chars.join("")+"…";}ctx.fillText(text,x,y);
 }
-function tierExportArt(ctx,img,x,y,w,h){if(!img)return;const scale=Math.min(w/img.width,h/img.height),iw=img.width*scale,ih=img.height*scale;ctx.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);}
+function tierExportArt(ctx,img,x,y,w,h){if(!img)return;const iw0=img.naturalWidth||img.width,ih0=img.naturalHeight||img.height,scale=Math.min(w/iw0,h/ih0),iw=iw0*scale,ih=ih0*scale;ctx.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);}
 // Landscape tiles share the website's information hierarchy and full-width score breakdown.
 function tierExportRect(ctx,x,y,w,h,fill,r=12,stroke=null){
  ctx.beginPath();if(typeof ctx.roundRect==="function")ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}
@@ -88,17 +114,18 @@ function tierExportDraw(ctx,s,layout,art){
 async function tierExportMake(){
  if(tierExportBusy||!tierData||!tierFilterSnapshot||role!=="admin")return;const s=tierExportSnapshot();if(!s.groups.length)return;
  const run=++tierExportRun,valid=()=>run===tierExportRun&&s.epoch===sessionEpoch&&s.ticket===tierTicket&&s.mode===tierMode&&s.weightRevision===weightRevision&&role==="admin";
- tierExportBusy=true;tierExportSync();tierExportRelease();$("tierExportNote").textContent="正在準備官方卡圖…";$("tierExportDialog").showModal();const images=new Map();
- try{const urls=[...new Set(s.groups.flatMap(g=>[g.image,g.secondary_image]).filter(safeCardImage))];let next=0,done=0;
- async function worker(){while(valid()&&next<urls.length){const url=urls[next++],img=await tierExportFetch(url);if(!valid()){img?.close?.();return;}images.set(url,img);$("tierExportNote").textContent="讀取卡圖 "+(++done)+" / "+urls.length+"…";}}
- await Promise.all(Array.from({length:Math.min(4,urls.length)},()=>worker()));if(!valid())throw Error("排行榜條件已變更，請重新匯出");
+ tierExportBusy=true;tierExportSync();tierExportRelease();$("tierExportNote").textContent="正在準備官方卡圖…";if(!$("tierExportDialog").open)$("tierExportDialog").showModal();$("tierExportRetry").disabled=true;const images=new Map();
+ try{const urls=[...new Set(s.groups.flatMap(g=>[g.image,g.secondary_image]).filter(safeCardImage))],loaded=tierExportLoadedArt();for(const url of urls)if(loaded.has(url))images.set(url,loaded.get(url));
+ async function batch(queue,retry=false){let next=0,done=0;const already=urls.length-queue.length;async function worker(){while(valid()&&next<queue.length){const url=queue[next++],img=await tierExportFetch(url,valid,retry);if(!valid()){img?.close?.();return;}images.set(url,img);done++;$("tierExportNote").textContent=(retry?"補讀缺少卡圖 ":"讀取卡圖 ")+(retry?done:already+done)+" / "+(retry?queue.length:urls.length)+"…";}}await Promise.all(Array.from({length:Math.min(retry?1:3,queue.length)},()=>worker()));}
+ await batch(urls.filter(u=>!images.has(u)));if(!valid())return;
+ for(let attempt=0;attempt<2;attempt++){const pending=urls.filter(u=>!images.get(u));if(!pending.length)break;$("tierExportNote").textContent="有 "+pending.length+" 張卡圖尚未取得，自動補讀（"+(attempt+1)+"/2）…";await new Promise(r=>setTimeout(r,900*(attempt+1)));if(!valid())return;await batch(pending,true);if(!valid())return;}
  if(document.fonts?.ready)await document.fonts.ready;if(!valid())return;const layout=tierExportLayout(s.groups,s.mode),canvas=document.createElement("canvas"),scale=Math.min(1,4096/layout.height,Math.sqrt(15000000/(layout.width*layout.height)));
  canvas.width=Math.floor(layout.width*scale);canvas.height=Math.floor(layout.height*scale);const ctx=canvas.getContext("2d");if(!ctx)throw Error("瀏覽器無法建立圖片");ctx.scale(scale,scale);tierExportDraw(ctx,s,layout,images);
  const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("PNG 產生失敗")),"image/png"));if(!valid())return;
- const failed=urls.filter(u=>!images.get(u)).length,missing=s.groups.filter(g=>!safeCardImage(g.image)&&!safeCardImage(g.secondary_image)).length;
+ const failed=urls.filter(u=>!images.get(u)).length,missing=s.groups.filter(g=>!safeCardImage(g.image)&&!safeCardImage(g.secondary_image)).length,affected=s.groups.filter(g=>[g.image,g.secondary_image].some(u=>safeCardImage(u)&&!images.get(u))).map(g=>deckTypeDisplayLabel(g.label));
  tierExportUrl=URL.createObjectURL(blob);const preview=$("tierExportPreview"),download=$("tierExportDownload");preview.src=tierExportUrl;preview.hidden=false;download.href=tierExportUrl;download.download="tier-"+s.mode+"-"+s.actualFrom+"-"+s.actualTo+".png";download.hidden=false;
- $("tierExportNote").textContent="Tier 1–4，共 "+s.groups.length+" 種牌組｜"+canvas.width+" × "+canvas.height+" PNG"+(failed||missing?"；"+failed+" 張卡圖讀取失敗、"+missing+" 種牌組未設定卡圖（以文字保留）":"。");
+ $("tierExportNote").textContent="Tier 1–4，共 "+s.groups.length+" 種牌組｜"+canvas.width+" × "+canvas.height+" PNG"+(failed||missing?"；"+failed+" 張卡圖補讀後仍失敗、"+missing+" 種牌組未設定卡圖（以文字保留）"+(affected.length?"。缺圖牌組："+affected.join("、")+"。可按「重新匯出」再次嘗試。":""):"。全部已設定卡圖讀取完成。");
  }catch(e){if(run===tierExportRun)$("tierExportNote").textContent="匯出失敗："+e.message;}
- finally{for(const img of images.values())img?.close?.();if(run===tierExportRun){tierExportBusy=false;tierExportSync();}}
+ finally{for(const img of images.values())img?.close?.();if(run===tierExportRun){tierExportBusy=false;$("tierExportRetry").disabled=false;tierExportSync();}}
 }
-$("tierExport").onclick=tierExportMake;$("tierExportClose").onclick=()=>$("tierExportDialog").close();$("tierExportDialog").addEventListener("close",()=>{tierExportRun++;tierExportBusy=false;tierExportRelease();tierExportSync();});tierExportSync();
+$("tierExport").onclick=tierExportMake;$("tierExportRetry").onclick=tierExportMake;$("tierExportClose").onclick=()=>$("tierExportDialog").close();$("tierExportDialog").addEventListener("close",()=>{tierExportRun++;tierExportBusy=false;tierExportRelease();tierExportSync();});tierExportSync();
