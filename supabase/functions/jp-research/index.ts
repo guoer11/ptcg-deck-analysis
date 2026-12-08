@@ -212,7 +212,7 @@ Deno.serve(async(req)=>{
   if(p.action==="environments"){const [rows,products]=await Promise.all([db("research_environment?select=*&order=effective_from.desc,market_code.asc&limit=1000"),db("catalog_product?select=series_code,product_name,release_date&source_system=eq.official&market_code=eq.TW&language_code=eq.zh-TW&order=series_code.asc&limit=1000")]);return reply({rows,products});}
   if(p.action==="environment_save"){
    const market=p.market,date=str(p.date,10),label=str(p.label,200),series=str(p.series??"",40);
-   if(!["JP","TW"].includes(market)||!date||!(/^\d{4}-\d{2}-\d{2}$/).test(date)||!label?.trim()||series===null)return reply({error:"請確認市場、環境日期、名稱"},400);
+   if(!["JP","TW","INT"].includes(market)||!date||!(/^\d{4}-\d{2}-\d{2}$/).test(date)||!label?.trim()||series===null)return reply({error:"請確認市場、環境日期、名稱"},400);
    const d=new Date(date+"T00:00:00Z");if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==date||date<"2000-01-01"||date>"2100-12-31")return reply({error:"日期格式異常"},400);
    const saved=await db("research_environment?on_conflict=market_code,effective_from",{market_code:market,effective_from:date,label:label.trim(),series_code:series.trim()||null,source_url:null},"resolution=merge-duplicates,return=representation");
    return reply({saved:saved[0]});
