@@ -361,3 +361,6 @@ Google email allowlist, verified Google identity, live database role checks per 
 
 
 v5.0.0 follow-up: optional 80-character administrator-only membership notes; add/edit/clear notes without changing access status. Existing accounts start with empty notes; disabling/re-enabling preserves notes, removal deletes the allowlist entry and its note but not personal decks or favorites. Apply `supabase/member-note-v500.sql` before deploying the updated `jp-analysis` and frontend.
+
+
+v5.0.0 follow-up: initialize international event list/detail and international environment division after successful login (administrator JR, invited member MA). Manual changes remain available for the current session; navigation does not reset selection. No permission or database changes.
