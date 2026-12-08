@@ -83,7 +83,7 @@ function eventSizeFill(node,e,format=eventSizeText){
  if(!known&&id){eventSizeLookup(id).then(v=>{if(epoch===sessionEpoch&&node.dataset.eventSizeId===key)node.textContent=format(v);});}
  node.dataset.eventSizeId=key;return node;
 }
-function eventSizeNode(e,compact=false){const node=elem("span",undefined,"event-size"+(compact?" event-size-compact":""));if(compact){node.title="賽事定員（非實際參賽人數）";return eventSizeFill(node,e,v=>{const n=eventCapacity(v);return n===null?"名額未提供":n.toLocaleString("zh-TW")+"人";});}return eventSizeFill(node,e);}
+function eventSizeNode(e,compact=false){const node=elem("span",undefined,"event-size"+(compact?" event-size-compact":""));if(compact){node.title="賽事定員（非實際參賽人數）";return eventSizeFill(node,e,v=>{const n=eventCapacity(v);return n===null?"定員未提供":"定員"+n.toLocaleString("zh-TW")+"人";});}return eventSizeFill(node,e);}
 function renderEvents(){eventSizeSeed(events);
  $("eventsN").textContent=events.length+(hasMore?"+":"");renderAnalysisEvents();
  if(typeof renderEventBrowser==="function")renderEventBrowser();
