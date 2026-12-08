@@ -308,3 +308,7 @@ Expanded international English → Traditional Chinese card name dictionary usin
 
 - Hilda → 鬥子 — https://asia.pokemon-card.com/tw/card-search/detail/13113/
 - N's Plan → N的謀劃 — https://asia.pokemon-card.com/tw/card-search/detail/13025/
+
+## v3.2.0 International cross-event analysis
+
+New independent aggregate view: environment, division, event type, custom dates, source main/leaf groups; weighted Tier, card adoption/average counts, individual lists, per-event trend table, matchups, Tier PNG. Source data only, explicit missing/partial coverage. Uses existing authenticated cloud cache with sequential bounded batches (12 event-divisions, 16 decklists, 12 rounds). Date boundaries: observed 30th Celebration events from 2026-09-26 (Frankfurt/Brisbane), Delta Reign from 2026-11-20 (LAIC); older dates unassigned. These are initial research boundaries, not universal legality dates. Single-event analysis stays available. Editable cloud environment settings and automatic backfill remain future work; no backend/schema change or historical deletion.
