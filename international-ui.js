@@ -28,7 +28,7 @@ function intTypeOptions(){
  $("intType").replaceChildren(new Option("全部賽事",""),...types.map(t=>new Option(INT_TYPES[t]||t,t)));
  if(types.includes(old))$("intType").value=old;
 }
-intList=async function(refresh=false){await intBaseList(refresh);if(role==="admin"){intTypeOptions();intListCards();}};
+intList=async function(refresh=false){await intBaseList(refresh);if(role==="admin"){intTypeOptions();intListCards();if(typeof archiveSeasonOptions==="function")archiveSeasonOptions(intEvents);}};
 intLock=function(v){intBaseLock(v);for(const id of ["intEventBack","intDetailDivision","intType","intQuery","intListByEvent","intListByDeck","intDetailAll","intDetailGroups","intDetailRank","intToAnalysis"])$(id).disabled=v;for(const b of $("intEventGrid").querySelectorAll("button"))b.disabled=v;intListPager();};
 function intListRows(){const q=$("intQuery").value.trim().toLowerCase(),type=$("intType").value;return intEvents.filter(x=>Number(x.season)===Number($("intSeason").value)&&(!type||String(x.type||"").toLowerCase()===type)&&(!q||[intEventLabel(x),x.city,x.country,x.date,x.type].join(" ").toLowerCase().includes(q))).sort((a,b)=>String(b.utc_start||b.date).localeCompare(String(a.utc_start||a.date)));}
 function intListPager(){const max=Math.max(1,Math.ceil(intListRows().length/INT_EVENT_PAGE_SIZE));intListPage=Math.min(Math.max(0,intListPage),max-1);$("intEventPage").textContent="第 "+(intListPage+1)+"／"+max+" 頁";$("intEventPrev").disabled=intBusy||!intListPage;$("intEventNext").disabled=intBusy||intListPage>=max-1;}
