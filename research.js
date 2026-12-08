@@ -13,7 +13,7 @@ async function researchCall(action,payload={}){
  const r=await fetch(BASE+"/functions/v1/jp-research",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json",...credential},body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(action==="editor_issue_official"?100000:["editor_standard_mapping","editor_import_official"].includes(action)?60000:45000)});
  const v=await r.json();if(!r.ok)throw Error(v.error||"研究資料 HTTP "+r.status);return v;
 }
-const marketName=x=>x==="JP"?"日本":"台灣";
+const marketName=x=>x==="JP"?"日本":x==="INT"?"國際":"台灣";
 function researchEnvironmentFor(market,date){return researchEnvs.filter(x=>x.market_code===market&&x.effective_from<=String(date).slice(0,10)).sort((a,b)=>b.effective_from.localeCompare(a.effective_from))[0]||null;}
 function researchEnvironmentLabel(e){
  if(!e)return "";
@@ -49,10 +49,10 @@ async function loadResearchEnvs(force=false){
  try{await researchEnvLoading;}finally{researchEnvLoading=null;}
 }
 function renderEnvRows(){
- const root=$("envRows"),market=$("envMarket").value;root.replaceChildren();
+ const root=$("envRows"),market=$("envMarket").value;root.replaceChildren();$("envSync").disabled=market==="INT";$("envSync").title=market==="INT"?"國際環境依賽事資料確認後手動設定":"";
  for(const e of researchEnvs.filter(x=>x.market_code===market)){
   const tr=elem("tr");tr.append(elem("td",marketName(e.market_code)),elem("td",e.effective_from));const name=elem("td");name.append(eventSetTheme(elem("span",researchEnvironmentLabel(e),"event-env-chip"),e));tr.append(name,elem("td",e.series_code||"—"));
-  const td=elem("td");td.append(btn("編輯",()=>{$("envMarket").value=e.market_code;$("envDate").value=e.effective_from;$("envLabel").value=researchEnvironmentLabel(e);$("envSeries").value=e.series_code||"";$("envStatus").textContent="同一市場、同一日期儲存會更新該環境；新日期會新增一筆。";}));tr.append(td);root.append(tr);
+  const td=elem("td");td.append(btn("編輯",()=>{$("envMarket").value=e.market_code;renderEnvRows();$("envDate").value=e.effective_from;$("envLabel").value=researchEnvironmentLabel(e);$("envSeries").value=e.series_code||"";$("envStatus").textContent="同一市場、同一日期儲存會更新該環境；新日期會新增一筆。";}));tr.append(td);root.append(tr);
  }
 }
 $("envMarket").onchange=renderEnvRows;
@@ -65,9 +65,9 @@ async function syncResearchEnvironment(market){
  try{await loadResearchEnvs(true);if(typeof tierPopulateEnv==="function")tierPopulateEnv();researchSeriesRows=[];researchProductRows=[];researchCardsDirty=true;if(activePage==="analysis"){analysisVisited={tier:false,cross:false,trend:false};analysisSelectTab(analysisTab,{force:true});}}catch(e){warnings.push("資料已同步，重新讀取畫面失敗："+e.message);}
  $("envStatus").textContent=summary+(warnings.length?"；"+warnings.join("；"):"");return {summary,warnings};
 }
-$("envSync").onclick=()=>guarded(async()=>{if(role!=="admin")return;if(!$("catalogConsent").checked){if(!confirm("請確認你有權依官方資料使用規範收錄商品資料，是否同步？"))return;$("catalogConsent").checked=true;$("catalogConsent").onchange();}$("envStatus").textContent="正在同步官方商品及環境…";try{await syncResearchEnvironment($("envMarket").value);}catch(e){$("envStatus").textContent="環境同步失敗："+e.message;}});
+$("envSync").onclick=()=>guarded(async()=>{if(role!=="admin"||$("envMarket").value==="INT")return;if(!$("catalogConsent").checked){if(!confirm("請確認你有權依官方資料使用規範收錄商品資料，是否同步？"))return;$("catalogConsent").checked=true;$("catalogConsent").onchange();}$("envStatus").textContent="正在同步官方商品及環境…";try{await syncResearchEnvironment($("envMarket").value);}catch(e){$("envStatus").textContent="環境同步失敗："+e.message;}});
 
-$("envSave").onclick=async()=>{if(busy)return;const market=$("envMarket").value,date=$("envDate").value,label=$("envLabel").value.trim(),series=$("envSeries").value.trim();if(!date||!label){$("envStatus").textContent="請填入起始日期與環境名稱";return;}const old=researchEnvs.find(x=>x.market_code===market&&x.effective_from===date);if(market==="JP"&&!old&&!confirm("新增日本環境可能提前最近兩彈保留期限；已超過期限的賽事及牌組將由每日排程永久刪除。確定新增？"))return;if(old&&!confirm("更新 "+old.label+" 的設定？既有賽事將依新設定重新歸類。"))return;$("envSave").disabled=true;try{await researchCall("environment_save",{market,date,label,series});await loadResearchEnvs(true);$("envStatus").textContent="已儲存；賽事分類已重新計算。";}catch(e){$("envStatus").textContent=e.message;}finally{$("envSave").disabled=false;}};
+$("envSave").onclick=async()=>{if(busy)return;const market=$("envMarket").value,date=$("envDate").value,label=$("envLabel").value.trim(),series=$("envSeries").value.trim();if(!date||!label){$("envStatus").textContent="請填入起始日期與環境名稱";return;}const old=researchEnvs.find(x=>x.market_code===market&&x.effective_from===date);if(market==="JP"&&!old&&!confirm("新增日本環境可能提前最近兩彈保留期限；已超過期限的賽事及牌組將由每日排程永久刪除。確定新增？"))return;if(old&&!confirm("更新 "+old.label+" 的設定？既有賽事將依新設定重新歸類。"))return;$("envSave").disabled=true;try{await researchCall("environment_save",{market,date,label,series});await loadResearchEnvs(true);if(market==="INT"&&typeof iaApplyEnvironments==="function")iaApplyEnvironments(researchEnvs);$("envStatus").textContent="已儲存；賽事分類已重新計算。";}catch(e){$("envStatus").textContent=e.message;}finally{$("envSave").disabled=false;}};
 async function loadResearchSeries(force=false){if(researchSeriesLoading)return researchSeriesLoading;if(researchSeriesRows.length&&!force)return;const epoch=sessionEpoch;researchSeriesLoading=(async()=>{const v=await researchCall("series");if(epoch!==sessionEpoch)return;researchSeriesRows=v.series;researchProductRows=v.products;renderResearchSeries();})();try{await researchSeriesLoading;}finally{researchSeriesLoading=null;}}
 function renderResearchSeries(select=$("researchSeries"),market=$("researchMarket").value){
  const old=select.value,group=new Map();select.replaceChildren(researchOption("","全部系列"));
