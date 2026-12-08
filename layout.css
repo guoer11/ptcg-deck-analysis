@@ -195,3 +195,6 @@ select[data-env-tone]{background-color:var(--env-bg,#edf1f5);color:var(--env-fg,
 #eventRows .browser-compact-head .event-location{min-width:0;overflow-wrap:anywhere}
 #eventRows .browser-compact-head .event-size-compact{margin:0 0 0 auto;text-align:right;white-space:nowrap;overflow-wrap:normal;flex:none;font-size:12px;font-weight:750;color:#365b80}
 @media(max-width:600px){#eventRows .browser-compact-head{gap:4px}#eventRows .browser-compact-head .event-size-compact{font-size:11px}}
+
+/* v3.2.0 independent international aggregate analysis */
+.ia-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;margin:12px 0}.ia-filters label{min-width:0}.ia-filters select,.ia-filters input{display:block;width:100%;min-width:0}#iaPanel [hidden],#intAnalysisMount[hidden]{display:none!important}#iaModeBar{padding:8px 12px}#iaCoverage{margin-top:12px}#iaCoverage summary{cursor:pointer;color:#23476d;font-weight:650}#iaDeckGrid{margin:12px 0}#iaPanel .tabs{flex-wrap:wrap}#iaDeckDetail{margin-top:16px;border-top:1px solid #d8e1eb;padding-top:12px}
