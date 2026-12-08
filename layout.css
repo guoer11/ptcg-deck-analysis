@@ -188,3 +188,10 @@ select[data-env-tone]{background-color:var(--env-bg,#edf1f5);color:var(--env-fg,
 
 /* Missing source division metadata: do not display invented zero statistics. */
 #intDetailDivisionField[hidden],#intUnavailable[hidden]{display:none!important}#intDetailDivisionField select{min-width:100px}.intl-unavailable{margin-top:14px;padding:16px;border:1px solid #c8d7e7;border-radius:10px;background:#f1f6fc;color:#23476d}.intl-unavailable h3{margin:0 0 8px}.intl-unavailable p{line-height:1.6;margin:8px 0}
+
+/* v3.1.1: compact Japanese event list metadata, independent of detail layout. */
+#eventRows .browser-compact-head{flex-wrap:nowrap;gap:6px;min-width:0;align-items:center}
+#eventRows .browser-compact-head .browser-division{flex:none}
+#eventRows .browser-compact-head .event-location{min-width:0;overflow-wrap:anywhere}
+#eventRows .browser-compact-head .event-size-compact{margin:0 0 0 auto;text-align:right;white-space:nowrap;overflow-wrap:normal;flex:none;font-size:12px;font-weight:750;color:#365b80}
+@media(max-width:600px){#eventRows .browser-compact-head{gap:4px}#eventRows .browser-compact-head .event-size-compact{font-size:11px}}
