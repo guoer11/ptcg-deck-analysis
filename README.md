@@ -324,3 +324,7 @@ Admin-only PostgreSQL size monitor (decimal MB, 500 MB reference; not invoice/di
 ## v3.3.1 Event update layout
 
 Move international batch archive to the event update page after Japanese update controls; remove misleading last-viewed-event metrics; add Today and Last 2 Days shortcuts using existing Japan civil-date inclusive range logic. Capacity monitor shortcut now opens the update page and expands the archive panel. Existing data and backend unchanged.
+
+## v4.0.0 Three-market deck editor
+
+Import international deck data and LIVE English text into editable personal drafts. Preserve original source cards separately from edits and conversions; existing JP/TW imports retained. English print resolution uses Limitless explicit cross-print links plus local JP/TW catalog bridges and Taiwan official standard validation. No name-only substitution. Unresolved cards remain unchanged and prevent incomplete English output. English output format is compatible in principle with LIVE/RK9; client import, card ownership and event legality not automatically verified. The lookup is on demand, not a complete mirrored English catalog. SQL migration adds source_cards and EN market; RLS unchanged.
