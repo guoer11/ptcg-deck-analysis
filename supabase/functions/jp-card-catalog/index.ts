@@ -14,7 +14,7 @@ async function authenticate(req:Request){
  const bearer=req.headers.get("authorization");
  if(bearer?.startsWith("Bearer ")){
   const res=await fetch(url+"/auth/v1/user",{headers:{apikey:key,Authorization:bearer},signal:AbortSignal.timeout(10000)});
-  if(res.ok){const user=await res.json();if(user.app_metadata?.jp_analysis_admin===true)return "admin";}
+  if(res.ok){const user=await res.json();const role=await db("rpc/analysis_role_v500",{p_user:user.id});if(["admin","member"].includes(role))return role;}
   return null;
  }
  const token=req.headers.get("x-test-token")??"";

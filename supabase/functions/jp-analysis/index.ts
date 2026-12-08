@@ -51,25 +51,28 @@ async function authenticate(req:Request){
  const bearer=req.headers.get("authorization");
  if(bearer?.startsWith("Bearer ")){
   const res=await fetch(url+"/auth/v1/user",{headers:{apikey:key,Authorization:bearer},signal:AbortSignal.timeout(10000)});
-  if(res.ok){const user=await res.json();if(user.app_metadata?.jp_analysis_admin===true)return "admin";}
+  if(res.ok){const user=await res.json();const role=await db("rpc/analysis_role_v500",{p_user:user.id});if(["admin","member"].includes(role))return {role,id:user.id};}
   return null;
  }
  const token=req.headers.get("x-test-token")??"";
  if(!token||token.length>128||Date.now()>EXPIRES)return null;
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token)))).map(x=>x.toString(16).padStart(2,"0")).join("");
- return hash===HASH?"sample":null;
+ return hash===HASH?{role:"sample",id:null}:null;
 }
 Deno.serve(async(req)=>{
  const origin=req.headers.get("origin");
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST"||(origin&&origin!==ORIGIN))return reply({error:"Forbidden"},403);
  try{
-  const role=await authenticate(req);if(!role)return reply({error:"需要管理者登入或有效測試授權碼"},401);
+  const access=await authenticate(req);if(!access)return reply({error:"尚未取得網站授權，請聯絡管理者"},401);const role=access.role;
   const text=await req.text();if(text.length>50000)return reply({error:"Payload too large"},413);
   const p=JSON.parse(text);
+  if(p.action==="access")return reply({role,user_id:access.id});
+  if(p.action==="member_list"||p.action==="member_save"||p.action==="member_remove"){if(role!=="admin")return reply({error:"僅管理者可管理會員"},403);if(p.action==="member_list")return reply({rows:await db("analysis_members?select=email,enabled,created_at,updated_at&order=created_at.desc&limit=1000")});const email=String(p.email??"").trim().toLowerCase();if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return reply({error:"電子郵件格式錯誤"},400);if(p.action==="member_remove"){const r=await fetch(url+"/rest/v1/analysis_members?"+new URLSearchParams({email:"eq."+email}),{method:"DELETE",headers:{apikey:key,Authorization:"Bearer "+key,Prefer:"return=minimal"},signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error("會員移除失敗");}else{if(typeof p.enabled!=="boolean")return reply({error:"授權狀態錯誤"},400);await db("analysis_members?on_conflict=email",{email,enabled:p.enabled,updated_at:new Date().toISOString()},"resolution=merge-duplicates,return=minimal");}return reply({ok:true});}
+  if(role==="member"&&!["events","event"].includes(p.action))return reply({error:"資料管理僅限管理者"},403);
   if(p.action==="events"){
    const offset=p.offset??0;if(!Number.isInteger(offset)||offset<0||offset>10000)return reply({error:"Invalid offset"},400);
-   return reply({role,events:await db("jp_events?select=*&order=event_date.desc,event_id.desc&limit=100&offset="+offset+(role==="sample"?"&event_id=eq."+EVENT:""))});
+   return reply({role,user_id:access.id,events:await db("jp_events?select=*&order=event_date.desc,event_id.desc&limit=100&offset="+offset+(role==="sample"?"&event_id=eq."+EVENT:""))});
   }
   const id=p.event_id;if(!validId(id)||(role==="sample"&&id!==EVENT))return reply({error:"Not authorized for event"},403);
   if(p.action==="event")return reply(await getEvent(id));
