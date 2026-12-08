@@ -36,7 +36,10 @@ function researchRetainedOptions(select,allLabel){
  const valid=[...select.options].some(o=>o.value===old);
  select.value=initialized&&valid?old:(retained[0]?.id||"");
  if(retained.length)select.dataset.envInitialized="1";else delete select.dataset.envInitialized;
+ researchApplyEnvTone(select);
+ if(!select.dataset.envToneBound){select.dataset.envToneBound="1";select.addEventListener("change",()=>researchApplyEnvTone(select));}
 }
+function researchApplyEnvTone(select){if(typeof eventSetTheme==="function")eventSetTheme(select,researchEnvs.find(e=>String(e.id)===select.value));}
 function researchEnvOptions(){for(const id of ["filterEnv","crossEnv","tierEnv","trendEnv"])researchRetainedOptions($(id),id==="filterEnv"?"全部環境":"全部日本環境");}
 async function loadResearchEnvs(force=false){
  if(researchEnvLoading)return researchEnvLoading;
@@ -48,7 +51,7 @@ async function loadResearchEnvs(force=false){
 function renderEnvRows(){
  const root=$("envRows"),market=$("envMarket").value;root.replaceChildren();
  for(const e of researchEnvs.filter(x=>x.market_code===market)){
-  const tr=elem("tr");[marketName(e.market_code),e.effective_from,researchEnvironmentLabel(e),e.series_code||"—"].forEach(v=>tr.append(elem("td",v)));
+  const tr=elem("tr");tr.append(elem("td",marketName(e.market_code)),elem("td",e.effective_from));const name=elem("td");name.append(eventSetTheme(elem("span",researchEnvironmentLabel(e),"event-env-chip"),e));tr.append(name,elem("td",e.series_code||"—"));
   const td=elem("td");td.append(btn("編輯",()=>{$("envMarket").value=e.market_code;$("envDate").value=e.effective_from;$("envLabel").value=researchEnvironmentLabel(e);$("envSeries").value=e.series_code||"";$("envStatus").textContent="同一市場、同一日期儲存會更新該環境；新日期會新增一筆。";}));tr.append(td);root.append(tr);
  }
 }
