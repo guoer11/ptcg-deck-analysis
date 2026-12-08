@@ -34,13 +34,12 @@ function intListPager(){const max=Math.max(1,Math.ceil(intListRows().length/INT_
 function intListCards(){
  intListPager();const rows=intListRows(),root=$("intEventGrid");root.replaceChildren();
  $("intListNote").textContent="共 "+rows.length+" 場｜"+(INT_DIVISIONS[$("intDivision").value]||"所選組別")+"｜"+(intListMode==="event"?"點選賽事查看排名與牌組。":"先選賽事，再依來源牌組分類瀏覽。");
- let previousDate=null;
  for(const x of rows.slice(intListPage*INT_EVENT_PAGE_SIZE,(intListPage+1)*INT_EVENT_PAGE_SIZE)){
-  const date=eventDateInfo(x.date,x.utc_start,x.utc_end);if(date.key!==previousDate){root.append(eventDateGroup(date));previousDate=date.key;}
-  const b=elem("button",undefined,"browser-event-card event-themed-card"),head=elem("div",undefined,"browser-card-head"),badge=elem("span",INT_DIVISIONS[$("intDivision").value]||"","browser-division"),foot=elem("div",undefined,"browser-foot event-theme-foot event-season-foot");badge.dataset.division=eventDivisionKey($("intDivision").value);
-  b.type="button";b.disabled=intBusy;head.append(badge,elem("span",INT_TYPES[String(x.type||"").toLowerCase()]||x.type||"賽事","browser-type"));
+  const date=eventDateInfo(x.date,x.utc_start,x.utc_end),type=INT_TYPES[String(x.type||"").toLowerCase()]||x.type||"賽事";
+  const b=elem("button",undefined,"browser-event-card event-themed-card event-international-card"),head=elem("div",undefined,"browser-card-head"),badge=elem("span",INT_DIVISIONS[$("intDivision").value]||"","browser-division"),foot=elem("div",undefined,"browser-foot event-theme-foot event-season-foot");badge.dataset.division=eventDivisionKey($("intDivision").value);
+  b.type="button";b.disabled=intBusy;head.append(badge,elem("span",intPlayerCountry(x),"browser-type event-location"));
   const state=Number(x.completed)===1?"賽事已結束":"賽事進行中";foot.append(elem("span",eventSeasonLabel(x.season),"browser-env"),elem("span",state,Number(x.completed)===1?"browser-complete":"browser-partial"));
-  b.append(eventDateHeader(date,intPlayerCountry(x)),head,elem("strong",intEventLabel(x),"browser-event-title"),elem("span",intListMode==="event"?"查看牌組 ›":"查看分類 ›","event-card-action"),foot);
+  b.append(eventDateHeader(date,type,true),head,elem("strong",intEventLabel(x),"browser-event-title"),elem("span",intListMode==="event"?"查看牌組 ›":"查看分類 ›","event-card-action"),foot);
   b.onclick=()=>intOpenEvent(x.id,intListMode==="event"?"all":"groups");root.append(b);
  }
  if(!rows.length)root.append(elem("p",intEvents.length?"沒有符合條件的賽事":"尚未讀取賽事清單","muted browser-empty"));
