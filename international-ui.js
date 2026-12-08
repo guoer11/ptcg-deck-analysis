@@ -6,6 +6,7 @@ const INT_EVENT_PAGE_SIZE=24;
 const intPages=new Set(["international","internationalDetail","internationalAnalysis"]);
 const intBaseList=intList,intBaseLock=intLock,intBaseRender=intRender,intBaseReset=intReset;
 function intRoute(page,restore=false){
+ if(page!=="internationalDetail")intPreviewSerial++;
  if(!intPages.has(page)||role!=="admin")return;
  const list=page==="international",detail=page==="internationalDetail",analysis=page==="internationalAnalysis";
  $(list?"intListMount":detail?"intDetailMount":"intAnalysisMount").append($("intWorkspace"));
@@ -52,9 +53,9 @@ function intShowDetail(mode="all",load=true){
  for(const [id,key] of [["intDetailAll","all"],["intDetailGroups","groups"],["intDetailRank","rank"]])$(id).classList.toggle("active",mode===key||mode==="sub"&&key==="groups");
  $("intGroupGrid").hidden=mode!=="groups";$("intMetaPanel").hidden=true;$("intMatchPanel").hidden=true;
  $("intRankPanel").hidden=mode==="groups";$("intCardPanel").hidden=true;
- if(mode==="groups"){intBrowse=null;$("intBrowsePanel").hidden=true;$("intRankTable").hidden=true;intGroupCards();return;}
- if(mode==="rank"){intBrowse=null;$("intBrowsePanel").hidden=true;$("intRankTable").hidden=false;intRanks();return;}
- if(mode==="all"&&(!intBrowse||!intBrowse.all)){intBrowse={all:true};intBrowsePage=0;}
+ if(mode==="groups"){intPreviewSerial++;$("intBrowseSearch").value="";intBrowse=null;$("intBrowsePanel").hidden=true;$("intRankTable").hidden=true;intGroupCards();return;}
+ if(mode==="rank"){intPreviewSerial++;$("intBrowseSearch").value="";intBrowse=null;$("intBrowsePanel").hidden=true;$("intRankTable").hidden=false;intRanks();return;}
+ if(mode==="all"&&(!intBrowse||!intBrowse.all)){$("intBrowseSearch").value="";intBrowse={all:true};intBrowsePage=0;}
  if(mode==="sub"&&!intBrowse){intShowDetail("groups",false);return;}
  $("intBrowsePanel").hidden=false;$("intRankTable").hidden=true;$("intBrowseBack").hidden=mode==="all";
  intBrowseRender();if(load&&!intBusy)intBrowseLoad();
@@ -65,7 +66,7 @@ function intGroupCards(){const root=$("intGroupGrid");root.replaceChildren();for
  b.onclick=()=>intOpenGroup(x,false);root.append(b);
  }if(!root.children.length)root.append(elem("p","來源尚未提供牌組分類","muted"));
 }
-function intOpenGroup(x,main){if(intBusy||!intData)return;intBrowse={id:x.id,name:x.name,main};intBrowsePage=0;intDetailMode="sub";if(activePage!=="internationalDetail")showPage("internationalDetail");intShowDetail("sub");}
+function intOpenGroup(x,main){if(intBusy||!intData)return;$("intBrowseSearch").value="";intBrowse={id:x.id,name:x.name,main};intBrowsePage=0;intDetailMode="sub";if(activePage!=="internationalDetail")showPage("internationalDetail");intShowDetail("sub");}
 intBrowseOpen=function(x,main){intOpenGroup(x,main);};
 intBrowseClose=function(){if(!intBusy)intShowDetail("groups",false);};
 intRender=function(){intBaseRender();if(activePage==="internationalDetail"){intShowDetail(intQueuedMode==="sub"?"groups":intQueuedMode,false);}else if(activePage==="internationalAnalysis"){intSetTab("Meta");intMeta();}else if(activePage==="international")$("intResult").hidden=true;};
