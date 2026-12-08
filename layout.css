@@ -210,3 +210,6 @@ select[data-env-tone]{background-color:var(--env-bg,#edf1f5);color:var(--env-fg,
 
 /* v4.0.1: shared site branding */
 img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
+
+/* v4.1.0 player research */
+.pr-match-link{color:#1b559a;width:100%;font-weight:600}#prNote{display:block;width:100%;padding:8px;font:inherit;border:1px solid #cad4e2;border-radius:6px}#prCountry{width:95px}.pr-filters{margin-top:12px}.pr-win{background:#e4f5e9;color:#176943}.pr-loss{background:#fae7e7;color:#9c3636}.pr-tie{background:#fff3d9;color:#896319}#prHistoryRows td:last-child{min-width:158px}#prHistoryRows button,#prRows button{margin:2px}#prMatchEvent{max-width:100%;width:100%}#prMatchMetrics{margin:12px 0}#prCompareTable th{white-space:normal}

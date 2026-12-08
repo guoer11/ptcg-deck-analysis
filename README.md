@@ -338,3 +338,7 @@ v4.0.0 follow-up: English editor export prefers verified recent international pr
 ## v4.0.1 Site icon
 
 Use the new text-free blue card icon for the login and sidebar brand, browser favicon, iOS home screen and web shortcut metadata. Icon is a local 192px PNG. Existing pinned shortcuts may need to be removed and recreated to refresh their icons. No data or application logic changes.
+
+## v4.1.0 International player research
+
+Admin-only player directory, per-account favorites and notes, new-event marker from newly archived standings, history, deck usage, individual match records and aggregated matchups, historical deck comparison (2–3), full deck view with existing transfer actions. Identity uses Labs player_id; event-local tp_id used for rounds. History only covers locally collected standings, no speculative cross-source player matching or automatic notification. Round/deck fetch on demand; no card images stored. Apply supabase/international-player-research.sql then deploy international-research. RLS enabled; service role only SQL access; owner derived from verified auth user. No destructive migration.
