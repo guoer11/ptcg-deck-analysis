@@ -305,3 +305,6 @@ Expanded international English → Traditional Chinese card name dictionary usin
 - Wondrous Patch → 奇跡修正檔 — https://asia.pokemon-card.com/tw/card-search/detail/14121/
 - Xerosic's Machinations → 庫瑟洛斯奇的企圖 — https://asia.pokemon-card.com/tw/card-search/detail/10644/
 - Zeraora → 捷拉奧拉 — https://asia.pokemon-card.com/tw/card-search/detail/10820/
+
+- Hilda → 鬥子 — https://asia.pokemon-card.com/tw/card-search/detail/13113/
+- N's Plan → N的謀劃 — https://asia.pokemon-card.com/tw/card-search/detail/13025/
