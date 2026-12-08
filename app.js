@@ -76,14 +76,14 @@ async function eventSizeLookup(id){
  }
  try{await eventSizeFlight;}catch{return null;}return eventSizeCache.get(key)||null;
 }
-function eventSizeFill(node,e){
+function eventSizeFill(node,e,format=eventSizeText){
  const id=e?.event_id,key=String(id),epoch=sessionEpoch;eventSizeSeed([e||{}]);eventSizeSeed(events);
  const known=Object.hasOwn(e||{},"capacity")?e:eventSizeCache.get(key);
- node.textContent=known?eventSizeText(known):id?"定員讀取中…":eventSizeText(null);
- if(!known&&id){eventSizeLookup(id).then(v=>{if(epoch===sessionEpoch&&node.dataset.eventSizeId===key)node.textContent=eventSizeText(v);});}
+ node.textContent=known?format(known):id?(format===eventSizeText?"定員讀取中…":"讀取中…"):format(null);
+ if(!known&&id){eventSizeLookup(id).then(v=>{if(epoch===sessionEpoch&&node.dataset.eventSizeId===key)node.textContent=format(v);});}
  node.dataset.eventSizeId=key;return node;
 }
-function eventSizeNode(e){return eventSizeFill(elem("span",undefined,"event-size"),e);}
+function eventSizeNode(e,compact=false){const node=elem("span",undefined,"event-size"+(compact?" event-size-compact":""));if(compact){node.title="賽事定員（非實際參賽人數）";return eventSizeFill(node,e,v=>{const n=eventCapacity(v);return n===null?"名額未提供":n.toLocaleString("zh-TW")+"人";});}return eventSizeFill(node,e);}
 function renderEvents(){eventSizeSeed(events);
  $("eventsN").textContent=events.length+(hasMore?"+":"");renderAnalysisEvents();
  if(typeof renderEventBrowser==="function")renderEventBrowser();
