@@ -342,3 +342,7 @@ Use the new text-free blue card icon for the login and sidebar brand, browser fa
 ## v4.1.0 International player research
 
 Admin-only player directory, per-account favorites and notes, new-event marker from newly archived standings, history, deck usage, individual match records and aggregated matchups, historical deck comparison (2–3), full deck view with existing transfer actions. Identity uses Labs player_id; event-local tp_id used for rounds. History only covers locally collected standings, no speculative cross-source player matching or automatic notification. Round/deck fetch on demand; no card images stored. Apply supabase/international-player-research.sql then deploy international-research. RLS enabled; service role only SQL access; owner derived from verified auth user. No destructive migration.
+
+## v4.1.1 Weighted Tier display
+
+Show all five weighted score contributions (including zero) below the proportional bar, full card width; always-visible color legend follows custom weights. No changes to scoring, database, or PNG export layout.
