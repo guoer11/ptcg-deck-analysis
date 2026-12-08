@@ -4,7 +4,7 @@ function tierExportGroups(data,mode){
  const leader=tierLeader(data,mode);
  return (data?.groups||[]).map(g=>({...g,percent:tierPercent(g,data,mode),weighted:weightScore(g),level:tierLevel(g,leader,mode)})).filter(g=>g.level>=1&&g.level<=4).sort((a,b)=>a.level-b.level||b.percent-a.percent||Number(b.n)-Number(a.n)||a.label.localeCompare(b.label,"zh-Hant"));
 }
-function tierExportSync(){$("tierExport").disabled=tierExportBusy||role!=="admin"||!tierFilterSnapshot||!tierExportGroups(tierData,tierMode).length;}
+function tierExportSync(){$("tierExport").disabled=tierExportBusy||!canResearch()||!tierFilterSnapshot||!tierExportGroups(tierData,tierMode).length;}
 function tierExportRelease(){if(tierExportUrl)URL.revokeObjectURL(tierExportUrl);tierExportUrl=null;$("tierExportPreview").removeAttribute("src");$("tierExportPreview").hidden=true;$("tierExportDownload").removeAttribute("href");$("tierExportDownload").hidden=true;}
 function tierExportReset(){tierExportRun++;tierExportBusy=false;tierExportRelease();if($("tierExportDialog").open)$("tierExportDialog").close();}
 function tierExportLayout(groups,mode){
@@ -37,7 +37,7 @@ async function tierExportDecode(blob){
 async function tierExportFetch(url,valid=()=>true,retry=false){
  if(!safeCardImage(url)||!valid())return null;
  const proxy=async()=>{
-  await refreshCredential();if(!valid()||role!=="admin"||!credential?.Authorization)return null;
+  await refreshCredential();if(!valid()||!canResearch()||!credential?.Authorization)return null;
   const r=await fetch(BASE+"/functions/v1/jp-research",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json",...credential},body:JSON.stringify({action:"tier_export_art",url}),signal:AbortSignal.timeout(18000)});
   return r.ok?await tierExportDecode(await r.blob()):null;
  };
@@ -112,8 +112,8 @@ function tierExportDraw(ctx,s,layout,art){
  tierExportFitText(ctx,"僅呈現 Tier 1–4；其他與待確認仍納入占比分母。統計為已收錄入賞牌組，非全場使用率。",margin,height-38,width-2*margin,20,14,500,"#52637a");
 }
 async function tierExportMake(){
- if(tierExportBusy||!tierData||!tierFilterSnapshot||role!=="admin")return;const s=tierExportSnapshot();if(!s.groups.length)return;
- const run=++tierExportRun,valid=()=>run===tierExportRun&&s.epoch===sessionEpoch&&s.ticket===tierTicket&&s.mode===tierMode&&s.weightRevision===weightRevision&&role==="admin";
+ if(tierExportBusy||!tierData||!tierFilterSnapshot||!canResearch())return;const s=tierExportSnapshot();if(!s.groups.length)return;
+ const run=++tierExportRun,valid=()=>run===tierExportRun&&s.epoch===sessionEpoch&&s.ticket===tierTicket&&s.mode===tierMode&&s.weightRevision===weightRevision&&canResearch();
  tierExportBusy=true;tierExportSync();tierExportRelease();$("tierExportNote").textContent="正在準備官方卡圖…";if(!$("tierExportDialog").open)$("tierExportDialog").showModal();$("tierExportRetry").disabled=true;const images=new Map();
  try{const urls=[...new Set(s.groups.flatMap(g=>[g.image,g.secondary_image]).filter(safeCardImage))],loaded=tierExportLoadedArt();for(const url of urls)if(loaded.has(url))images.set(url,loaded.get(url));
  async function batch(queue,retry=false){let next=0,done=0;const already=urls.length-queue.length;async function worker(){while(valid()&&next<queue.length){const url=queue[next++],img=await tierExportFetch(url,valid,retry);if(!valid()){img?.close?.();return;}images.set(url,img);done++;$("tierExportNote").textContent=(retry?"補讀缺少卡圖 ":"讀取卡圖 ")+(retry?done:already+done)+" / "+(retry?queue.length:urls.length)+"…";}}await Promise.all(Array.from({length:Math.min(retry?1:3,queue.length)},()=>worker()));}

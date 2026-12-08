@@ -354,3 +354,7 @@ v4.1.1 follow-up: export reuses only origin-clean loaded card images, falls back
 ## v4.2.0 Tier placement filter
 
 Filter Japanese Tier detail by exact placement bands, combined with existing date, division, environment and sub-build filters before pagination. Filtered count and DP use matching decks. Navigation restores the rank filter. Overall Tier ranking and construction analysis remain unchanged. New restricted RPC keeps the old function intact.
+
+## v5.0.0: invited research members
+
+Google email allowlist, verified Google identity, live database role checks per protected request, private account decks and favorites. Management APIs deny members by default; no rule definitions or manual classifications exposed to members. Existing owner access is retained. Member international lookups prefer cache and cannot force refresh or archive. Per-account weighting preferences are stored locally on the device. No automatic member invitation or public access. Deploy migration then four Edge Functions and frontend together; existing owner and sample compatibility retained.

@@ -107,14 +107,14 @@ async function fetchBrowserGroups(){
  finally{if(ticket===browserTicket)browserPending=false;}
 }
 function renderEventBrowser(){
- if(role!=="admin"&&browserMode==="decks")browserMode="events";
+ if(!canResearch()&&browserMode==="decks")browserMode="events";
  const decks=browserMode==="decks";$("jpPage").dataset.browseMode=browserMode;
  for(const [id,active] of [["browseEvents",!decks],["browseDecks",decks]]){$(id).classList.toggle("active",active);$(id).setAttribute("aria-pressed",String(active));}
  $("browserBreadcrumb").hidden=!decks||!browserGroup;if(!decks||!browserGroup)$("browserSubgroup").hidden=true;$("browserPager").hidden=true;$("filter").hidden=decks&&!!browserGroup;
  $("filter").placeholder=decks?"搜尋牌組名稱，例如多龍":"搜尋日期、地區、店家、組別";$("filter").setAttribute("aria-label",decks?"搜尋牌組":"搜尋賽事");
  if(decks){$("more").hidden=true;return fetchBrowserGroups();}else browserEventList();
 }
-function browserSwitch(mode){if(mode==="decks"&&role!=="admin")return;browserMode=mode;browserGroup="";browserSubgroup="";browserOffset=0;$("filter").value="";browserInvalidate();renderEventBrowser();}
+function browserSwitch(mode){if(mode==="decks"&&!canResearch())return;browserMode=mode;browserGroup="";browserSubgroup="";browserOffset=0;$("filter").value="";browserInvalidate();renderEventBrowser();}
 $("browseEvents").onclick=()=>browserSwitch("events");$("browseDecks").onclick=()=>browserSwitch("decks");$("browserBack").onclick=()=>navBackTo(s=>s.page==="jp"&&!s.browser?.group,()=>navTransition(()=>{browserGroup="";browserSubgroup="";browserOffset=0;browserInvalidate();renderEventBrowser();}));
 for(const id of ["filterType","filterDivision","filterEnv"])$(id).onchange=()=>{browserOffset=0;if(browserMode==="decks")browserInvalidate();renderEventBrowser();};
 $("filter").oninput=()=>renderEventBrowser();$("browserPrev").onclick=()=>{browserOffset=Math.max(0,browserOffset-browserSize);browserInvalidate();renderEventBrowser();};$("browserNext").onclick=()=>{if(browserData&&browserOffset+browserSize<browserData.count){browserOffset+=browserSize;browserInvalidate();renderEventBrowser();}};

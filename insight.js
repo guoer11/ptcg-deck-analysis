@@ -137,9 +137,9 @@ function insightExportDraw(ctx,m,filter,art){
  text("依已收錄 TOP16 完整牌組，非全體使用率或勝率；規則式摘要，不代表未來賽果。",40,1190,1520,20,"#b9cee6");
 }
 async function insightExport(){
- if(!insightModel||!trendFilter||role!=="admin"||trendExportBusy)return;
+ if(!insightModel||!trendFilter||!canResearch()||trendExportBusy)return;
  const m=insightModel,filter=trendFilter,data=trendData,revision=weightRevision,epoch=sessionEpoch;
- trendExportReset();const run=++trendExportTicket,valid=()=>run===trendExportTicket&&epoch===sessionEpoch&&revision===weightRevision&&data===trendData&&role==="admin";
+ trendExportReset();const run=++trendExportTicket,valid=()=>run===trendExportTicket&&epoch===sessionEpoch&&revision===weightRevision&&data===trendData&&canResearch();
  trendExportBusy=true;$("insightExport").disabled=true;$("trendExport").disabled=true;$("trendExportNote").textContent="正在產生重點分析圖…";$("trendExportDialog").showModal();
  let art=null;try{
  const g=m.p.groups.find(g=>g.group_key===m.r.key);if(g&&safeCardImage(g.image))art=await tierExportFetch(g.image);

@@ -49,8 +49,8 @@ function trendInvalidate(clearHistory=false){
 function trendReset(){trendInvalidate();for(const id of ["trendAStart","trendAEnd","trendBStart","trendBEnd","trendQuery"])$(id).value="";$("insightDeck").replaceChildren();$("insightPeriod").value="b";$("trendDivision").value="";$("trendLevel").value="group";$("trendMetric").value="share";$("trendWeightSettings").hidden=true;$("trendWeeks").value="4";$("trendSort").value="second";$("trendChartDeck").replaceChildren(researchOption("","第二期前 5 名"));}
 function trendChanged(){trendInvalidate();$("trendStatus").textContent="條件已變更，請按重新分析。";}
 async function trendLoad(){
- if(role!=="admin")return;const chosen=$("trendChartDeck").value;
- trendInvalidate();const ticket=++trendTicket,epoch=sessionEpoch;const valid=()=>ticket===trendTicket&&epoch===sessionEpoch&&role==="admin";
+ if(!canResearch())return;const chosen=$("trendChartDeck").value;
+ trendInvalidate();const ticket=++trendTicket,epoch=sessionEpoch;const valid=()=>ticket===trendTicket&&epoch===sessionEpoch&&canResearch();
  $("trendRun").disabled=true;$("trendStatus").textContent="正在比較入賞及 CSP 走勢…";
  try{
   await loadResearchEnvs();if(!valid())return;
@@ -146,10 +146,10 @@ function trendExportReset(){
  $("trendExportPreview").hidden=true;$("trendExportPreview").removeAttribute("src");$("trendExportDownload").hidden=true;$("trendExportDownload").removeAttribute("href");if($("trendExportDialog").open)$("trendExportDialog").close();
 }
 async function trendExportMake(){
- if(!trendData||!trendFilter||trendExportBusy||role!=="admin")return;
+ if(!trendData||!trendFilter||trendExportBusy||!canResearch())return;
  const data=trendData,filter=trendFilter,mode=$("trendMetric").value,key=$("trendChartDeck").value,[a,b,...weeks]=data.periods,rows=trendSortRows(trendComparison(a,b,mode),"second"),selected=key?rows.find(r=>r.key===key):null,series=trendChartSeries(data,key,mode);
  if(key&&!selected){$("trendStatus").textContent="所選牌組在兩期皆無入賞，請選擇其他牌組匯出。";return;}
- trendExportReset();const run=++trendExportTicket,epoch=sessionEpoch,revision=weightRevision,valid=()=>run===trendExportTicket&&epoch===sessionEpoch&&role==="admin"&&trendData===data&&revision===weightRevision;
+ trendExportReset();const run=++trendExportTicket,epoch=sessionEpoch,revision=weightRevision,valid=()=>run===trendExportTicket&&epoch===sessionEpoch&&canResearch()&&trendData===data&&revision===weightRevision;
  trendExportBusy=true;$("trendExport").disabled=true;$("trendExportNote").textContent="正在製作 PNG…";$("trendExportDialog").showModal();
  let image=null;try{
   if(selected&&safeCardImage(selected.image))image=await tierExportFetch(selected.image);

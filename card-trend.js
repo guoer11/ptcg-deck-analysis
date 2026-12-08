@@ -49,8 +49,8 @@ function ctReset(){ctClear(true);ctSelected="";ctResetDates();$("ctSort").value=
 function ctCapture(){return {data:ctData,filter:ctFilter,selected:ctSelected,dates:ctInputs.map(id=>$(id).value),sort:$("ctSort").value,limit:ctLimit};}
 async function ctRestore(s){ctClear();if(s){ctInputs.forEach((id,i)=>$(id).value=s.dates?.[i]||"");ctData=s.data;ctFilter=s.filter;ctSelected=s.selected||"";ctLimit=s.limit||60;$("ctSort").value=s.sort||"rise";}if(ctData)ctRender();else await ctLoad();}
 async function ctLoad(){
- if(role!=="admin"||crossView!=="trend"||ctBusy)return;
- ctClear();const ticket=++ctTicket,epoch=sessionEpoch,valid=()=>ticket===ctTicket&&epoch===sessionEpoch&&role==="admin";ctBusy=true;$("ctRun").disabled=true;$("ctStatus").textContent="正在分析單卡採用與名次差異…";
+ if(!canResearch()||crossView!=="trend"||ctBusy)return;
+ ctClear();const ticket=++ctTicket,epoch=sessionEpoch,valid=()=>ticket===ctTicket&&epoch===sessionEpoch&&canResearch();ctBusy=true;$("ctRun").disabled=true;$("ctStatus").textContent="正在分析單卡採用與名次差異…";
  try{
  if(!$(ctInputs[0]).value)ctResetDates();const [a,b,c,d]=ctInputs.map(id=>$(id).value),today=scanJapanToday();
  for(const [s,e] of [[a,b],[c,d]])if(!scanValidDate(s)||!scanValidDate(e)||s>e||e>today||(Date.parse(e)-Date.parse(s))/86400000>90)throw Error("請確認日期，單期最多91天，且不得晚於今日。");
@@ -91,7 +91,7 @@ function ctRender(){
 }
 function ctChartRender(m,z){const canvas=$("ctChart"),width=Math.max(280,Math.floor(canvas.parentElement.clientWidth-24)),height=250,scale=Math.min(2,window.devicePixelRatio||1);canvas.width=width*scale;canvas.height=height*scale;const ctx=canvas.getContext("2d");if(ctx){ctx.scale(scale,scale);trendChartDraw(ctx,0,0,width,height,m.weeks,z?[{label:ctName(z),color:"#245c9b",values:z.w.map(v=>v.share)}]:[]);}const w=$("ctWeekValues");w.replaceChildren();if(z)m.weeks.forEach((p,i)=>{const div=elem("div");div.append(elem("small",p.start.slice(5)+"～"+p.end.slice(5)),elem("strong",ctPct(z.w[i].share)),elem("small",(z.w[i].used??"—")+"/"+p.decks+" 副"));w.append(div);});}
 async function ctExport(){
- if(!ctData||!ctFilter||role!=="admin")return;const m=ctModel(ctData),z=m.rows.find(r=>r.key===ctSelected);if(!z)return;ctCloseExport();const ticket=ctTicket,epoch=sessionEpoch,data=ctData,valid=()=>ticket===ctTicket&&epoch===sessionEpoch&&ctData===data&&$("ctExportDialog").open;
+ if(!ctData||!ctFilter||!canResearch())return;const m=ctModel(ctData),z=m.rows.find(r=>r.key===ctSelected);if(!z)return;ctCloseExport();const ticket=ctTicket,epoch=sessionEpoch,data=ctData,valid=()=>ticket===ctTicket&&epoch===sessionEpoch&&ctData===data&&$("ctExportDialog").open;
  $("ctExportDialog").showModal();$("ctExportNote").textContent="正在製作 PNG…";let art=null;
  try{if(safeCardImage(z.r.image_url))art=await tierExportFetch(z.r.image_url);if(document.fonts?.ready)await document.fonts.ready;if(!valid())return;const c=document.createElement("canvas");c.width=1600;c.height=1100;const ctx=c.getContext("2d");ctx.fillStyle="#142b48";ctx.fillRect(0,0,1600,1100);const tx=(s,x,y,w,size=28,color="#fff")=>tierExportFitText(ctx,s,x,y,w,size,15,600,color);const rect=(x,y,w,h)=>{ctx.fillStyle="#ffffff15";ctx.fillRect(x,y,w,h);};
  tx("PTCG 牌組分析｜單卡採用趨勢",40,45,1520,34);tx(ctFilter.label+" ｜ "+ctFilter.env+" ｜ "+ctFilter.divisionLabel+" ｜ "+ctFilter.typeLabel,40,91,1520,23,"#dce8f9");tx(ctName(z),40,150,1200,40);tx(m.a.start+"～"+m.a.end+"（"+m.a.decks+"副） → "+m.b.start+"～"+m.b.end+"（"+m.b.decks+"副）",40,198,1200,24,"#dce8f9");if(art)tierExportArt(ctx,art,1320,112,220,300);
