@@ -185,3 +185,6 @@ select[data-env-tone]{background-color:var(--env-bg,#edf1f5);color:var(--env-fg,
 #intEventGrid .event-date-compact{white-space:nowrap;overflow-wrap:normal;word-break:keep-all}
 @media(max-width:600px){#intEventGrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}#intEventGrid .event-international-card .event-date-main{font-size:14px}}
 @media(max-width:300px){#intEventGrid .event-international-card .event-date-main{font-size:12px}#intEventGrid .event-date-compact{white-space:normal;overflow-wrap:anywhere}}
+
+/* Missing source division metadata: do not display invented zero statistics. */
+#intDetailDivisionField[hidden],#intUnavailable[hidden]{display:none!important}#intDetailDivisionField select{min-width:100px}.intl-unavailable{margin-top:14px;padding:16px;border:1px solid #c8d7e7;border-radius:10px;background:#f1f6fc;color:#23476d}.intl-unavailable h3{margin:0 0 8px}.intl-unavailable p{line-height:1.6;margin:8px 0}
