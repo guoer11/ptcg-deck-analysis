@@ -424,3 +424,7 @@ Event-detail list previews are reconstructed from complete recorded card lists u
 
 ### v5.2.1 follow-up: restore official composite and crop margins only
 Replace the reconstructed event previews and modal composite with the original single official image. CSS trims approximately 4.5% of source width on both sides and a small top/bottom margin without changing the original artwork, counts, or image aspect ratio. Restore the original dialog dimensions and individual-card layout. Existing Chinese individual-card image mapping remains. The list needs one image per deck again; no extra backend calls or database changes. Other deck browser pages are unchanged.
+
+
+### v5.2.1 follow-up: mobile composite preview loading
+Restore a fixed 1.55 aspect-ratio preview slot to avoid zero-height lazy images on mobile. Eager-load the normal first 16 official composite images, retain lazy loading for longer lists, and show loading/error text in the reserved slot. Original single-image crop, modal and individual-card mapping are unchanged.

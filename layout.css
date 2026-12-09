@@ -236,8 +236,11 @@ img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
 
 /* Japanese official composite: crop only the outer margins. Preserve the original artwork and counts.
    4.5% of the source width on each side; small vertical trim; original modal zoom and desktop width retained. */
-#decks .jp-composite-crop{overflow:hidden;width:100%;margin:8px 0;background:transparent;border-radius:3px;cursor:zoom-in}
-#decks .jp-composite-image,#modal #deckPicture:not(.zoom)>img{display:block;width:109.89%;max-width:none;height:auto;margin:-.6% -4.945%;object-fit:contain}
+#decks .jp-composite-crop{position:relative;display:block;overflow:hidden;width:100%;aspect-ratio:1.55;margin:8px 0;background:transparent;border-radius:3px;cursor:zoom-in}
+#decks .jp-composite-image{position:absolute;display:block;top:0;left:-4.945%;width:109.89%;max-width:none;height:100%;object-fit:contain}
+#decks .jp-composite-image[hidden],#decks .jp-composite-status[hidden]{display:none}
+#decks .jp-composite-status{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:4px;font-size:12px;color:#64748b;background:#f4f6fa}
+#modal #deckPicture:not(.zoom)>img{display:block;width:109.89%;max-width:none;height:auto;margin:-.6% -4.945%;object-fit:contain}
 #modal #deckPicture:not(.zoom){overflow:hidden;background:transparent;border-radius:3px}
 #modal #deckPicture.zoom{overflow:auto}
 #modal .jp-deck-art{position:relative;min-width:0}
