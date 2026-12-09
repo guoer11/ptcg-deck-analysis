@@ -410,3 +410,7 @@ Remove redundant detail and direct conversion buttons from the event deck list. 
 
 ### v5.2.0 follow-up: mobile Japanese event card actions
 On screens up to 700px, copy and edit buttons share one equal-width row with compact labels and a 44px minimum touch height; the official link remains below. Desktop and other pages are unchanged.
+
+
+### v5.2.0 follow-up: Japanese full-width deck and display-only Chinese art
+Reconstruct the original recorded deck order/counts in a full-width grid, with a link to the Japanese official composite. Individual cards use a wider borderless layout. Chinese mode prefers exact Taiwan print art, then verified equal-effect reprints or same-type basic energy using the authenticated display-only lookup; unknown cards retain original art with a visible label. No deck composition, editor conversion or standard legality changes. Apply the display-image migration before deploying jp-research.

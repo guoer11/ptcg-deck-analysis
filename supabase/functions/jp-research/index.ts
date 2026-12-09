@@ -183,7 +183,7 @@ Deno.serve(async(req)=>{
   const access=await admin(req);if(!["admin","member"].includes(access))return reply({error:"尚未取得網站授權"},401);
   const body=await req.text();if(body.length>10000)return reply({error:"Payload too large"},413);
   const p=JSON.parse(body);
-  if(access==="member"&&!["tier_export_art","series","search","usage","environments","event_deck_labels","card_gameplay","effect_versions","editor_import_official","editor_standard_mapping","editor_issue_official","deck_detail","deck_browser","environment_trend","tier","card_trend","deck_usage","deck_usage_details","stats"].includes(p.action))return reply({error:"此功能僅限管理者"},403);
+  if(access==="member"&&!["tier_export_art","series","search","usage","environments","event_deck_labels","card_gameplay","effect_versions","editor_import_official","editor_standard_mapping","editor_issue_official","deck_detail","deck_display_images","deck_browser","environment_trend","tier","card_trend","deck_usage","deck_usage_details","stats"].includes(p.action))return reply({error:"此功能僅限管理者"},403);
   // Authenticated, narrowly allowlisted public card art for canvas export.
   if(p.action==="tier_export_art"){
    const url=p.url;
@@ -302,6 +302,11 @@ Deno.serve(async(req)=>{
    const page=await officialPage("?deckCode="+encodeURIComponent(code),register.cookie);
    if(!sameOfficialDeck(expected,officialDeckCounts(page.html)))throw Error("官方已發行編碼 "+code+"，但回讀張數或卡牌不一致，請勿直接使用");
    return reply({code,url:TW_DECK+"recipe/"+code+"/",total:60,standard:true,verified:true});
+  }
+  if(p.action==="deck_display_images"){
+   if(!Array.isArray(p.ids)||p.ids.length<1||p.ids.length>60||!p.ids.every(idOK))return reply({error:"卡圖查詢條件錯誤"},400);
+   const ids=[...new Set<string>(p.ids)];
+   return reply({rows:await db("rpc/research_display_images_v520",{p_ids:ids})});
   }
   if(p.action==="deck_detail"){
    if(!deckOK(p.deck_code))return reply({error:"牌組代碼格式錯誤"},400);
