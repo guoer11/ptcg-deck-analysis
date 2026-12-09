@@ -428,3 +428,7 @@ Replace the reconstructed event previews and modal composite with the original s
 
 ### v5.2.1 follow-up: mobile composite preview loading
 Restore a fixed 1.55 aspect-ratio preview slot to avoid zero-height lazy images on mobile. Eager-load the normal first 16 official composite images, retain lazy loading for longer lists, and show loading/error text in the reserved slot. Original single-image crop, modal and individual-card mapping are unchanged.
+
+
+## v5.2.2: Faster Japanese event detail loading
+Combine the event, rankings and deck records into one read-only SQL snapshot RPC, instead of three sequential REST queries. Existing authorization, data fields, missing-deck handling and live freshness remain unchanged. No client cache, image changes or UI changes. Apply migration before deploying jp-analysis.

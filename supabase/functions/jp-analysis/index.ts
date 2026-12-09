@@ -39,13 +39,10 @@ async function patch(id:number,data:unknown){
  if(!res.ok)throw Error("Status update HTTP "+res.status);
 }
 async function getEvent(id:number){
- const events=await db("jp_events?event_id=eq."+id+"&select=*");
- if(!events.length)throw Error("Event not registered");
- const results=await db("jp_results?event_id=eq."+id+"&select=result_no,rank,points,deck_code&order=result_no");
- const codes=[...new Set<string>(results.map((x:any)=>x.deck_code).filter(codeOK))];
- const decks=codes.length?await db("jp_decks?deck_code=in.("+codes.join(",")+")&select=deck_code,cards,total_cards,updated_at"): [];
- const complete=new Set(decks.map((x:any)=>x.deck_code));
- return {event:events[0],results,decks,missing:codes.filter(x=>!complete.has(x)),unpublished:results.filter((x:any)=>!x.deck_code).length};
+ const data=await db("rpc/jp_event_detail_v522",{p_event_id:id});
+ if(!data?.event)throw Error("Event not registered");
+ if(Number(data.event.event_id)!==id||!Array.isArray(data.results)||!Array.isArray(data.decks)||!Array.isArray(data.missing)||!Number.isInteger(data.unpublished))throw Error("Invalid event snapshot");
+ return data;
 }
 async function authenticate(req:Request){
  const bearer=req.headers.get("authorization");
