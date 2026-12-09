@@ -369,3 +369,8 @@ v5.0.0 follow-up: initialize international event list/detail and international e
 ## v5.0.1: indexed card mapping snapshots
 
 Card catalog lookup and status use service-only indexed cache tables instead of repeatedly scanning the mapping views. Original matching rules and manual overrides remain intact. Statement-level dirty triggers cover JP/TW catalog and JP deck changes; a Supabase pg_cron worker checks every 5 minutes and atomically refreshes only changed snapshots. Freshness is eventual (normally up to five minutes plus refresh time); a failed refresh retains the previous snapshot and retries at the next scheduled run. One retry for transient event mapping read failures. Apply migration before deploying jp-card-catalog; no source-deck data or membership changes.
+
+
+## v5.0.2: Japanese official access handling
+
+Japanese event list uses a five-minute successful-result cache scoped by date range and event type (in-memory, eight entries, cleared on logout). Explicit official refresh remains available; 403/429, visible challenge responses and opaque browser fetch/CORS failures stop automatic retry and apply a local cooldown of at least 60 seconds, honoring visible Retry-After for 429. No bypass or proxy. Prior same-scope and partial candidates are retained on failure but marked incomplete. Batch stop reason is shown and persisted data remains untouched. Existing card catalog cache, roles and member notes retained.
