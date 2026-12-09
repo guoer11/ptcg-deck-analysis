@@ -1,7 +1,7 @@
 "use strict";
 // v3.1.0 — one source workspace, three independent navigation views.
 // Source archetype identifiers remain authoritative. Local rule manager is never called.
-let intListMode="event",intDetailMode="all",intListPage=0,intQueuedMode="all";
+let intListMode="event",intDetailMode="all",intListPage=0,intQueuedMode="all",intListCheckedAt=0;
 const INT_EVENT_PAGE_SIZE=24;
 const intPages=new Set(["international","internationalDetail","internationalAnalysis"]);
 const intBaseList=intList,intBaseLock=intLock,intBaseRender=intRender,intBaseReset=intReset;
@@ -18,7 +18,7 @@ function intRoute(page,restore=false){
  $("intLoad").hidden=!analysis;$("intRefresh").hidden=list||role!=="admin";
  $("intEventList").hidden=!list;$("intTabs").hidden=!analysis;$("intDetailTabs").hidden=!detail;
  $("intResult").hidden=list||!intData;$("intCardPanel").hidden=true;
- if(list){intListCards();if(!restore&&!intEvents.length&&!intBusy)intList();}
+ if(list){intListCards();if(!restore&&!intBusy&&(!intEvents.length||Date.now()-intListCheckedAt>300000))intList();}
  if(detail&&intData){intShowDetail(intDetailMode,false);}
  if(analysis){$("intGroupGrid").hidden=true;intSetTab("Meta");if(intData)intMeta();if(!restore&&!intEvents.length&&!intBusy)intList();}
 }
@@ -28,7 +28,7 @@ function intTypeOptions(){
  $("intType").replaceChildren(new Option("全部賽事",""),...types.map(t=>new Option(INT_TYPES[t]||t,t)));
  if(types.includes(old))$("intType").value=old;
 }
-intList=async function(refresh=false){await intBaseList(refresh);if(canResearch()){intTypeOptions();intListCards();if(typeof archiveSeasonOptions==="function")archiveSeasonOptions(intEvents);}};
+intList=async function(refresh=false){intListCheckedAt=Date.now();await intBaseList(refresh);if(canResearch()){intTypeOptions();intListCards();if(typeof archiveSeasonOptions==="function")archiveSeasonOptions(intEvents);}};
 intLock=function(v){intBaseLock(v);for(const id of ["intEventBack","intDetailDivision","intType","intQuery","intListByEvent","intListByDeck","intDetailAll","intDetailGroups","intDetailRank","intToAnalysis"])$(id).disabled=v;for(const b of $("intEventGrid").querySelectorAll("button"))b.disabled=v;intListPager();};
 function intListRows(){const q=$("intQuery").value.trim().toLowerCase(),type=$("intType").value;return intEvents.filter(x=>Number(x.season)===Number($("intSeason").value)&&(!type||String(x.type||"").toLowerCase()===type)&&(!q||[intEventLabel(x),x.city,x.country,x.date,x.type].join(" ").toLowerCase().includes(q))).sort((a,b)=>String(b.utc_start||b.date).localeCompare(String(a.utc_start||a.date)));}
 function intListPager(){const max=Math.max(1,Math.ceil(intListRows().length/INT_EVENT_PAGE_SIZE));intListPage=Math.min(Math.max(0,intListPage),max-1);$("intEventPage").textContent="第 "+(intListPage+1)+"／"+max+" 頁";$("intEventPrev").disabled=intBusy||!intListPage;$("intEventNext").disabled=intBusy||intListPage>=max-1;}
@@ -79,7 +79,7 @@ intMeta=function(){intOldMeta();if(!intData)return;const main=$("intGroup").valu
  const known=x=>x.id&&String(x.id)!=="other"&&x.name&&!/^other$|^unknown$/i.test(x.name),max=Math.max(0,...rows.filter(known).map(x=>x.players));
  [...$("intMetaRows").rows].forEach((tr,j)=>{const x=rows[j],ratio=max&&known(x)?x.players/max:0,level=ratio>=.75?"Tier 1":ratio>=.5?"Tier 2":ratio>=.25?"Tier 3":ratio>=.1?"Tier 4":"其他",td=elem("td",level);tr.prepend(td);const b=tr.querySelector("button");if(b)b.title=x.name||"尚未辨識";});
 };
-intReset=function(){if(typeof iaReset==="function")iaReset();intBaseReset();intListMode="event";intDetailMode="all";intQueuedMode="all";intListPage=0;$("intListByEvent").classList.add("active");$("intListByDeck").classList.remove("active");$("intEventGrid").replaceChildren();$("intGroupGrid").replaceChildren();$("intQuery").value="";$("intType").replaceChildren(new Option("全部賽事",""));$("intWorkspace").hidden=true;};
+intReset=function(){intListCheckedAt=0;if(typeof iaReset==="function")iaReset();intBaseReset();intListMode="event";intDetailMode="all";intQueuedMode="all";intListPage=0;$("intListByEvent").classList.add("active");$("intListByDeck").classList.remove("active");$("intEventGrid").replaceChildren();$("intGroupGrid").replaceChildren();$("intQuery").value="";$("intType").replaceChildren(new Option("全部賽事",""));$("intWorkspace").hidden=true;};
 $("intSeason").onchange=()=>{intOptions();intClear();intListPage=0;intListCards();};
 $("intDivision").onchange=()=>{intClear();intListPage=0;intListCards();};
 $("intType").onchange=$("intQuery").oninput=()=>{intListPage=0;intListCards();};

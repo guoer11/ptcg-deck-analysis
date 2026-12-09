@@ -120,7 +120,153 @@ async function printResolveCached(p:any){
  return v;
 }
 
-Deno.serve(async req=>{if(req.method==="OPTIONS")return new Response(null,{headers:cors});if(req.method!=="POST")return reply({error:"Method not allowed"},405);try{const auth=req.headers.get("authorization");if(!auth?.startsWith("Bearer "))return reply({error:"需要管理者登入"},403);const u=await fetch(BASE+"/auth/v1/user",{headers:{apikey:KEY,Authorization:auth},signal:AbortSignal.timeout(10000)});if(!u.ok)return reply({error:"需要管理者登入"},403);const user=await u.json();if(typeof user.id!=="string")return reply({error:"需要登入"},403);const access=await db("rpc/analysis_role_v500",{p_user:user.id});if(!["admin","member"].includes(access))return reply({error:"尚未取得網站授權"},403);const raw=await req.text();if(raw.length>50000)return reply({error:"Payload too large"},413);const p=JSON.parse(raw);if(access==="member"){if(!["tournaments","details","standings","decks","deck","round","print_resolve","player_search","player_profile","player_favorite"].includes(p.action)||p.archive===true)return reply({error:"資料管理僅限管理者"},403);p.refresh=false;p.archive=false;}
+async function intlFetch(p:any,access:string){const [key,path]=route(p),get=async(k:string)=>(await db("intl_labs_cache?cache_key=eq."+encodeURIComponent(k)+"&select=payload,fetched_at&limit=1"))?.[0];const old=await get(key);if(p.action==="deck"){const s=await get(Number(p.id)+":"+p.division+":standings");if(!s?.payload?.some(x=>String(x.tp_id)===String(p.player)&&Number(x.decklist)===1))return reply({error:"牌組尚未確認公開"},400);}const incompleteArchive=p.archive===true&&((["standings","decks"].includes(p.action)&&Array.isArray(old?.payload)&&old.payload.length===0)||(p.action==="details"&&Number(old?.payload?.decklists)!==1));if(old&&(!(p.refresh||incompleteArchive)||Date.now()-Date.parse(old.fetched_at)<600000))return reply({data:old.payload,fetched_at:old.fetched_at,cached:true});if(p.archive===true||access==="member"){const capacity=await db("rpc/intl_capacity_status",{});if(!Number.isFinite(Number(capacity?.db_bytes))||Number(capacity.db_bytes)>=400000000)return reply({error:"容量保護：資料庫達400 MB或無法確認容量，停止批次收錄"},409);}const lease=await db("rpc/intl_auto_claim_v510",{p_key:key});if(!lease){if(old)return reply({data:old.payload,fetched_at:old.fetched_at,cached:true,warning:"此資料正在更新，保留現有快取"});return reply({error:"此資料正在更新，請稍後再試"},409);}try{const r=await fetch("https://mew.limitlesstcg.com/labs/data/tcg/"+path,{headers:{Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(12000)});if(!r.ok){await r.body?.cancel();throw Error("來源 HTTP "+r.status+"；不自動重試");}const t=await r.text();if(t.length>12000000)throw Error("來源回應過大");const j=JSON.parse(t);if(j.ok!==true||!valid(p,j.message))throw Error("來源資料不完整或格式異常（"+({tournaments:"賽事清單",details:"賽事基本資料",standings:"排名",decks:"牌組分類",round:"對戰輪次",deck:"完整牌組"} as Record<string,string>)[p.action]+"）");const at=new Date().toISOString();if(p.action==="details"&&missingDivision(j.message)){if(old&&!missingDivision(old.payload))return reply({data:old.payload,fetched_at:old.fetched_at,cached:true,warning:"來源暫未提供本組資料，保留先前有效快取"});return reply({data:j.message,fetched_at:at,cached:false,division_metadata_missing:true});}if(["standings","decks"].includes(p.action)&&Array.isArray(j.message)&&!j.message.length&&Array.isArray(old?.payload)&&old.payload.length)return reply({data:old.payload,fetched_at:old.fetched_at,cached:true,warning:"來源暫回空資料，保留既有有效紀錄"});await db("intl_labs_cache",{cache_key:key,payload:j.message,fetched_at:at});return reply({data:j.message,fetched_at:at,cached:false});}catch(e){if(old)return reply({data:old.payload,fetched_at:old.fetched_at,cached:true,warning:"更新失敗，保留原快取："+(e instanceof Error?e.message:"未知錯誤")});throw e;}finally{try{await db("rpc/intl_auto_release_v510",{p_key:key,p_token:lease});}catch(e){console.warn("international lease release failed");}}}
+
+
+const AUTO_MIN=60000,AUTO_DAY=86400000;
+const autoIso=(n:number)=>new Date(n).toISOString();
+const autoTime=(s:unknown)=>typeof s==="string"?Date.parse(s):NaN;
+const autoUtc=(s:unknown)=>typeof s==="string"&&/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(s)?Date.parse(s.replace(" ","T")+"Z"):autoTime(s);
+const autoNorm=(x:unknown)=>String(x??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+function autoZone(country:string,name:string){
+ if(country==="US"){
+  if(/,\s*(GA|NY|FL|NC|SC|VA|PA|MA|OH|MI|MD|IN)\b|Atlanta|Baltimore/i.test(name))return "America/New_York";
+  if(/,\s*(TX|WI|IL|MN|MO|LA|TN|OK|IA|KS|AL|AR|MS|NE)\b|Chicago|Milwaukee|San Antonio/i.test(name))return "America/Chicago";
+  if(/,\s*(CA|WA|NV|OR)\b|Seattle|San Diego|Las Vegas/i.test(name))return "America/Los_Angeles";
+  if(/,\s*(CO|UT|NM|MT|WY)\b/i.test(name))return "America/Denver";
+  if(/,\s*AZ\b/i.test(name))return "America/Phoenix";
+  return "";
+ }
+ if(country==="AU")return /Perth/i.test(name)?"Australia/Perth":/Brisbane/i.test(name)?"Australia/Brisbane":/Adelaide/i.test(name)?"Australia/Adelaide":/Sydney|Melbourne|Canberra/i.test(name)?"Australia/Sydney":"";
+ if(country==="CA")return /Toronto|Ottawa|Montreal/i.test(name)?"America/Toronto":/Vancouver/i.test(name)?"America/Vancouver":"";
+ if(country==="MX")return /Tijuana/i.test(name)?"America/Tijuana":/Cancun/i.test(name)?"America/Cancun":/Mérida|Merida|Puebla|Monterrey|Mexico/i.test(name)?"America/Mexico_City":"";
+ const zones:Record<string,string>={GB:"Europe/London",NZ:"Pacific/Auckland",CL:"America/Santiago",ZA:"Africa/Johannesburg",BR:"America/Sao_Paulo",PT:"Europe/Lisbon",PE:"America/Lima",CZ:"Europe/Prague",NL:"Europe/Amsterdam",IT:"Europe/Rome",DE:"Europe/Berlin",FR:"Europe/Paris",PL:"Europe/Warsaw",AR:"America/Argentina/Buenos_Aires",ES:"Europe/Madrid",BE:"Europe/Brussels",SE:"Europe/Stockholm",DK:"Europe/Copenhagen",NO:"Europe/Oslo",FI:"Europe/Helsinki",CH:"Europe/Zurich",AT:"Europe/Vienna",CO:"America/Bogota",SG:"Asia/Singapore",TW:"Asia/Taipei",KR:"Asia/Seoul"};
+ return zones[country]||"";
+}
+function autoLocalStart(date:string,zone:string){
+ const target=Date.parse(date+"T08:00:00Z");
+ if(!zone)return Date.parse(date+"T00:00:00Z");
+ const fmt=new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+ let t=target;
+ for(let i=0;i<3;i++){const a=Object.fromEntries(fmt.formatToParts(new Date(t)).map(x=>[x.type,x.value]));const observed=Date.UTC(+a.year,+a.month-1,+a.day,+a.hour,+a.minute,+a.second);t+=target-observed;}
+ return t;
+}
+function autoParseCalendar(html:string){
+ const rows:any[]=[];
+ for(const m of html.matchAll(/<tr\s+data-date="(\d{4}-\d{2}-\d{2})"\s+data-country="([A-Z]{2})"\s+data-name="([^"]+)"\s+data-format="([^"]+)"/g)){
+  if(m[2]==="JP"||m[4]!=="standard")continue;
+  const name=printDecode(m[3]).replace(/&nbsp;/g," "),zone=autoZone(m[2],name),start=autoLocalStart(m[1],zone);
+  if(!Number.isFinite(start)||new Date(m[1]+"T00:00:00Z").toISOString().slice(0,10)!==m[1])continue;
+  rows.push({key:m[1]+"|"+m[2]+"|"+name,date:m[1],country:m[2],name,zone,start,deadline:start+10*AUTO_DAY});
+ }
+ if(!rows.length)throw Error("Upcoming 賽程格式未確認或清單為空，保留原賽程");
+ return rows.sort((a,b)=>a.start-b.start);
+}
+async function autoReadState(){const s=(await db("intl_auto_state_v510?singleton=eq.true&select=enabled,next_run_at,request_seq,calendar_requested,run_requested,runtime,dispatched_at&limit=1"))?.[0];if(!s)throw Error("自動更新設定未建立");return s;}
+async function autoCalendar(){
+ const r=await fetch("https://limitlesstcg.com/tournaments/upcoming",{headers:{Accept:"text/html"},redirect:"error",signal:AbortSignal.timeout(12000)});
+ if(!r.ok){await r.body?.cancel();throw Error("Upcoming 來源 HTTP "+r.status+"；停止本次請求");}
+ const html=await r.text();if(html.length>2000000)throw Error("Upcoming 回應過大");
+ return autoParseCalendar(html);
+}
+function autoMatch(c:any,e:any){const t=autoUtc(e.utc_start),city=autoNorm(e.city);return c.country===e.country&&city.length>=3&&autoNorm(c.name).includes(city)&&Number.isFinite(t)&&Math.abs(t-c.start)<2*AUTO_DAY;}
+async function autoPull(p:any){
+ const r=await intlFetch({...p,archive:true,refresh:p.action!=="deck"},"admin"),v=await r.json();
+ if(!r.ok||v.warning)throw Error(v.error||v.warning||"來源更新失敗");
+ return v.data;
+}
+async function autoTick(){
+ const lock=await db("rpc/intl_auto_claim_v510",{p_key:"@auto-run"});
+ if(!lock)return {busy:true};
+ let s:any,rt:any;
+ const begin=Date.now(),now=begin,until=begin+55000;
+ const check=async()=>{if(Date.now()>until-14000)return false;const current=await autoReadState();return current.enabled||(current.request_seq===s.request_seq&&(s.calendar_requested||s.run_requested));};
+ try{
+  s=await autoReadState();if(!s.enabled&&!s.calendar_requested&&!s.run_requested)return {paused:true};
+  rt={calendar:[],events:{},groups:{},logs:[],...s.runtime};
+  const notes:string[]=[];const note=(m:string)=>notes.push(m.slice(0,400));
+  let next=now+7*AUTO_DAY;let failure="";
+  try{
+   const cap=await db("rpc/intl_capacity_status",{});
+   if(!Number.isFinite(Number(cap?.db_bytes))||Number(cap.db_bytes)>=400000000)throw Error("容量保護：資料庫達400 MB或無法確認容量");
+   if(s.calendar_requested||!rt.calendarAt||now>=rt.calendarAt+7*AUTO_DAY){
+    const rows=await autoCalendar(),kept=rt.calendar.filter((x:any)=>x.start<=now&&x.deadline>now),map=new Map(kept.map((x:any)=>[x.key,x]));
+    for(const row of rows)map.set(row.key,row);
+    rt.calendar=[...map.values()].sort((a:any,b:any)=>a.start-b.start);rt.calendarAt=Date.now();note("賽程更新："+rows.length+" 場國際賽事");
+   }
+   if(!s.enabled&&!s.run_requested){
+    note("自動更新暫停，僅更新賽程");
+   }else{
+    let tournaments=(await db("intl_labs_cache?cache_key=eq.tournaments&select=payload,fetched_at&limit=1"))?.[0]?.payload||[];
+    const active=(c:any)=>c.start<=now&&now<c.deadline&&!tournaments.some((e:any)=>autoMatch(c,e)&&Number(e.completed)===1&&(rt.events[e.id]?.deadline<=now||["JR","SR","MA"].every(d=>rt.groups[e.id+":"+d]?.done)));
+    const recent=(e:any)=>{const t=autoUtc(e.utc_start),deadline=rt.events[e.id]?.deadline??t+10*AUTO_DAY;return Number.isInteger(e.id)&&Number.isFinite(t)&&t<=now&&deadline>now&&!["JR","SR","MA"].every(d=>rt.groups[e.id+":"+d]?.done);};
+    let listNeeded=rt.calendar.some(active)||tournaments.some(recent);
+    const pollInterval=rt.calendar.some((c:any)=>active(c)&&now<c.start+3*AUTO_DAY)||tournaments.some((e:any)=>recent(e)&&Number(e.completed)!==1)?30*AUTO_MIN:60*AUTO_MIN;
+    if((s.run_requested||listNeeded&&(!rt.listAt||now>=rt.listAt+pollInterval))&&await check()){
+     tournaments=await autoPull({action:"tournaments"});rt.listAt=Date.now();note("Labs 賽事清單更新："+tournaments.length+" 場");
+    }
+    for(const e of tournaments){
+     const t=autoUtc(e.utc_start);if(!Number.isInteger(e.id)||!Number.isFinite(t)||t>now||t+10*AUTO_DAY<=now)continue;
+     if(Number(e.started)!==1&&Number(e.completed)!==1)continue;
+     const event=rt.events[e.id]||{id:e.id,firstCompleted:0};
+     event.city=e.city;event.country=e.country;event.date=e.date;event.start=t;event.completed=Number(e.completed)===1;
+     if(event.completed&&!event.firstCompleted)event.firstCompleted=Math.min(now,t+3*AUTO_DAY);
+     event.deadline=event.completed?Math.min(t+10*AUTO_DAY,event.firstCompleted+7*AUTO_DAY):t+10*AUTO_DAY;
+     rt.events[e.id]=event;
+     for(const division of ["JR","SR","MA"]){const key=e.id+":"+division;rt.groups[key]??={key,id:e.id,division,nextMeta:now,nextDeck:now,pending:[],done:false};}
+    }
+    for(const [k,g] of Object.entries<any>(rt.groups)){const e=rt.events[g.id];if(!e||e.deadline<=now)delete rt.groups[k];}
+    for(const [k,e] of Object.entries<any>(rt.events)){if(e.start+11*AUTO_DAY<=now)delete rt.events[k];}
+    const groups=Object.values<any>(rt.groups).filter(g=>!g.done&&rt.events[g.id]?.deadline>now);
+    const due=groups.filter(g=>g.nextMeta<=now||s.run_requested).sort((a,b)=>a.nextMeta-b.nextMeta||a.key.localeCompare(b.key));
+    if(due.length&&await check()){
+     const g=due[0],e=rt.events[g.id],p={id:g.id,division:g.division};
+     try{
+      const details=await autoPull({...p,action:"details"});
+      if(missingDivision(details))throw Error("來源尚未提供本組基本資料");
+      const standings=await autoPull({...p,action:"standings"});
+      let classified=false;
+      if(Number(details.decklists)===1&&await check()){const decks=await autoPull({...p,action:"decks"});classified=Array.isArray(decks)&&decks.length>0;}
+      g.metaReady=Array.isArray(standings)&&standings.length>0&&Number(details.decklists)===1&&classified;
+      g.allPublished=g.metaReady&&standings.every((x:any)=>Number(x.decklist)===1||Number(x.dqed)===1);
+      if(g.division!=="MA"&&Number(details.decklists)===1){const missing=await db("rpc/intl_archive_missing",{event_id:g.id,division_code:g.division});if(!Array.isArray(missing?.missing)||!missing.missing.every((x:any)=>Number.isInteger(x)&&x>0))throw Error("待補牌組清單格式異常");g.pending=missing.missing;}
+      else g.pending=[];
+      g.done=e.completed&&g.allPublished&&g.pending.length===0;
+      g.lastMeta=Date.now();g.error="";g.nextMeta=Date.now()+(e.completed?60:30)*AUTO_MIN;g.nextDeck=Date.now();
+      note(e.city+" "+g.division+"：排名 "+standings.length+"，待補牌組 "+g.pending.length+(g.done?"，資料完整":""));
+     }catch(err){g.error=String(err instanceof Error?err.message:err).slice(0,300);g.nextMeta=Date.now()+(e.completed?60:30)*AUTO_MIN;note(e.city+" "+g.division+"：稍後補查："+g.error);if(/HTTP (403|429)|容量保護/.test(g.error))throw err;}
+    }
+    const decks=groups.filter(g=>!g.done&&g.division!=="MA"&&g.pending?.length&&g.nextDeck<=now).sort((a,b)=>a.nextDeck-b.nextDeck||a.key.localeCompare(b.key));
+    if(decks.length&&await check()){
+     const g=decks[0];let saved=0;
+     for(const player of g.pending.slice(0,6)){
+      if(!await check())break;
+      try{await autoPull({action:"deck",id:g.id,division:g.division,player:Number(player)});g.pending=g.pending.filter((x:any)=>x!==player);saved++;}
+      catch(err){g.error=String(err instanceof Error?err.message:err).slice(0,300);g.nextDeck=Date.now()+60*AUTO_MIN;throw err;}
+      await new Promise(r=>setTimeout(r,700));
+     }
+     g.nextDeck=Date.now()+5*AUTO_MIN;
+     if(rt.events[g.id].completed&&g.allPublished&&!g.pending.length)g.done=true;
+     if(saved)note(rt.events[g.id].city+" "+g.division+"：新增／確認 "+saved+" 副，剩餘 "+g.pending.length+" 副");
+    }
+    listNeeded=rt.calendar.some(active)||tournaments.some(recent);
+    if(listNeeded)next=Math.min(next,(rt.listAt||now)+pollInterval);
+    for(const g of Object.values<any>(rt.groups))if(!g.done){next=Math.min(next,g.nextMeta);if(g.pending?.length)next=Math.min(next,g.nextDeck);}
+    for(const e of tournaments){const t=autoUtc(e.utc_start);if(Number.isFinite(t)&&t>now){next=Math.min(next,t);for(const row of rt.calendar)if(autoMatch(row,e)){row.start=t;row.deadline=t+10*AUTO_DAY;row.exact=true;}}}rt.calendar.sort((a:any,b:any)=>a.start-b.start);
+   }
+   next=Math.min(next,(rt.calendarAt||now)+7*AUTO_DAY);
+   for(const c of rt.calendar)if(c.start>now)next=Math.min(next,c.start);
+  }catch(e){failure=String(e instanceof Error?e.message:e).slice(0,350);note("暫停本輪："+failure);next=now+60*AUTO_MIN;}
+  rt.lastRun=Date.now();rt.lastStatus=failure?"本輪未完整更新":"正常";rt.lastError=failure;
+  if(!notes.length)note("本輪無需向來源更新");
+  rt.logs=[...notes.map(m=>({at:Date.now(),message:m})),...rt.logs].slice(0,50);
+  await db("rpc/intl_auto_save_v510",{p_seq:s.request_seq,p_runtime:rt,p_next:autoIso(Math.max(Date.now()+AUTO_MIN,next))});
+  return {ok:!failure,status:rt.lastStatus};
+ }finally{try{await db("rpc/intl_auto_release_v510",{p_key:"@auto-run",p_token:lock});}catch(e){console.warn("worker lease release failed");}}
+}
+
+Deno.serve(async req=>{if(req.method==="OPTIONS")return new Response(null,{headers:cors});if(req.method!=="POST")return reply({error:"Method not allowed"},405);try{const worker=req.headers.get("x-intl-worker");if(worker!==null){if(!/^[a-f0-9]{64}$/.test(worker)||await db("rpc/intl_auto_verify_v510",{p_token:worker})!==true)return reply({error:"Forbidden"},403);const raw=await req.text();if(raw.length>1000||JSON.parse(raw).action!=="auto_tick")return reply({error:"Forbidden"},403);return reply(await autoTick());}const auth=req.headers.get("authorization");if(!auth?.startsWith("Bearer "))return reply({error:"需要管理者登入"},403);const u=await fetch(BASE+"/auth/v1/user",{headers:{apikey:KEY,Authorization:auth},signal:AbortSignal.timeout(10000)});if(!u.ok)return reply({error:"需要管理者登入"},403);const user=await u.json();if(typeof user.id!=="string")return reply({error:"需要登入"},403);const access=await db("rpc/analysis_role_v500",{p_user:user.id});if(!["admin","member"].includes(access))return reply({error:"尚未取得網站授權"},403);const raw=await req.text();if(raw.length>50000)return reply({error:"Payload too large"},413);const p=JSON.parse(raw);if(access==="member"){if(!["tournaments","details","standings","decks","deck","round","print_resolve","player_search","player_profile","player_favorite"].includes(p.action)||p.archive===true)return reply({error:"資料管理僅限管理者"},403);p.refresh=false;p.archive=false;}
+if(p.action==="auto_status")return reply({data:await autoReadState()});if(p.action==="auto_control"){if(access!=="admin"||!["enable","disable","calendar","run"].includes(p.op))return reply({error:"資料管理僅限管理者"},403);await db("rpc/intl_auto_control_v510",{p_op:p.op});return reply({data:await autoReadState()});}
 if(p.action==="player_search"){const q=String(p.query??"").trim(),division=String(p.division??""),country=String(p.country??"").toUpperCase(),offset=Number(p.offset??0);if(q.length>120||!["","JR","SR","MA"].includes(division)||!/^([A-Z]{2})?$/.test(country)||!Number.isInteger(offset)||offset<0||offset>100000)return reply({error:"搜尋條件錯誤"},400);return reply({data:await db("rpc/intl_player_search_v410",{p_owner:user.id,p_query:q,p_div:division,p_country:country,p_fav:p.favorite===true,p_offset:offset})});}
 if(p.action==="player_profile"||p.action==="player_favorite"){const player=Number(p.player);if(!Number.isInteger(player)||player<1||player>999999999)return reply({error:"選手 ID 錯誤"},400);if(p.action==="player_profile")return reply({data:await db("rpc/intl_player_profile_v410",{p_owner:user.id,p_player:player})});const op=String(p.op),note=String(p.note??""),seen=String(p.seen??"");if(!["save","remove","seen"].includes(op)||note.length>500||!/^(\d{1,6}:(JR|SR|MA))?$/.test(seen))return reply({error:"收藏資料錯誤"},400);return reply({data:await db("rpc/intl_player_favorite_v410",{p_owner:user.id,p_player:player,p_op:op,p_note:note,p_seen:seen})});}
-if(p.action==="print_resolve")return reply({data:await printResolveCached(p)});if(p.action==="capacity")return reply({data:await db("rpc/intl_capacity_status",{})});if(p.action==="archive_missing"){const id=Number(p.id);if(!Number.isInteger(id)||id<1||id>999999||!["JR","SR"].includes(p.division))return reply({error:"收錄組別錯誤"},400);return reply({data:await db("rpc/intl_archive_missing",{event_id:id,division_code:p.division})});}if(p.archive===true&&(p.action==="round"||p.action==="deck"&&!["JR","SR"].includes(p.division)))return reply({error:"批次僅收錄孩童及少年組完整牌組"},400);const [key,path]=route(p),get=async(k:string)=>(await db("intl_labs_cache?cache_key=eq."+encodeURIComponent(k)+"&select=payload,fetched_at&limit=1"))?.[0];const old=await get(key);if(p.action==="deck"){const s=await get(Number(p.id)+":"+p.division+":standings");if(!s?.payload?.some(x=>String(x.tp_id)===String(p.player)&&Number(x.decklist)===1))return reply({error:"牌組尚未確認公開"},400);}const incompleteArchive=p.archive===true&&((["standings","decks"].includes(p.action)&&Array.isArray(old?.payload)&&old.payload.length===0)||(p.action==="details"&&Number(old?.payload?.decklists)!==1));if(old&&(!(p.refresh||incompleteArchive)||Date.now()-Date.parse(old.fetched_at)<600000))return reply({data:old.payload,fetched_at:old.fetched_at,cached:true});if(p.archive===true||access==="member"){const capacity=await db("rpc/intl_capacity_status",{});if(!Number.isFinite(Number(capacity?.db_bytes))||Number(capacity.db_bytes)>=400000000)return reply({error:"容量保護：資料庫達400 MB或無法確認容量，停止批次收錄"},409);}try{const r=await fetch("https://mew.limitlesstcg.com/labs/data/tcg/"+path,{headers:{Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(12000)});if(!r.ok){await r.body?.cancel();throw Error("來源 HTTP "+r.status+"；不自動重試");}const t=await r.text();if(t.length>12000000)throw Error("來源回應過大");const j=JSON.parse(t);if(j.ok!==true||!valid(p,j.message))throw Error("來源資料不完整或格式異常（"+({tournaments:"賽事清單",details:"賽事基本資料",standings:"排名",decks:"牌組分類",round:"對戰輪次",deck:"完整牌組"} as Record<string,string>)[p.action]+"）");const at=new Date().toISOString();if(p.action==="details"&&missingDivision(j.message)){if(old&&!missingDivision(old.payload))return reply({data:old.payload,fetched_at:old.fetched_at,cached:true,warning:"來源暫未提供本組資料，保留先前有效快取"});return reply({data:j.message,fetched_at:at,cached:false,division_metadata_missing:true});}if(["standings","decks"].includes(p.action)&&Array.isArray(j.message)&&!j.message.length&&Array.isArray(old?.payload)&&old.payload.length)return reply({data:old.payload,fetched_at:old.fetched_at,cached:true,warning:"來源暫回空資料，保留既有有效紀錄"});await db("intl_labs_cache",{cache_key:key,payload:j.message,fetched_at:at});return reply({data:j.message,fetched_at:at,cached:false});}catch(e){if(old)return reply({data:old.payload,fetched_at:old.fetched_at,cached:true,warning:"更新失敗，保留原快取："+(e instanceof Error?e.message:"未知錯誤")});throw e;}}catch(e){return reply({error:e instanceof Error?e.message:"查詢失敗"},400);}});
+if(p.action==="print_resolve")return reply({data:await printResolveCached(p)});if(p.action==="capacity")return reply({data:await db("rpc/intl_capacity_status",{})});if(p.action==="archive_missing"){const id=Number(p.id);if(!Number.isInteger(id)||id<1||id>999999||!["JR","SR"].includes(p.division))return reply({error:"收錄組別錯誤"},400);return reply({data:await db("rpc/intl_archive_missing",{event_id:id,division_code:p.division})});}if(p.archive===true&&(p.action==="round"||p.action==="deck"&&!["JR","SR"].includes(p.division)))return reply({error:"批次僅收錄孩童及少年組完整牌組"},400);return await intlFetch(p,access);}catch(e){return reply({error:e instanceof Error?e.message:"查詢失敗"},400);}});
