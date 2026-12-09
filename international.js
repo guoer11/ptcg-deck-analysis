@@ -32,7 +32,7 @@ function imatches(rounds,byId){const m=new Map();let valid=0,ignored=0;const pus
 async function intCall(action,p={}){await refreshCredential();if(!canResearch()||!credential?.Authorization)throw Error("需要授權會員登入");const r=await fetch(BASE+"/functions/v1/international-research",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json",...credential},body:JSON.stringify({action,...p}),signal:AbortSignal.timeout(40000)});const v=await r.json();if(!r.ok)throw Error(v.error||"HTTP "+r.status);return v;}
 function intLock(v){intBusy=v;for(const id of ["intReload","intSeason","intEvent","intDivision","intLoad","intRefresh","intRoundLoad","intAllRounds","intBrowsePrev","intBrowseNext","intBrowseBack","intBrowseRetry","intBrowseSearch"])$(id).disabled=v;intSyncBrowsePager();for(const b of $("intBrowseGrid").querySelectorAll("button[data-published]"))b.disabled=v||b.dataset.published!=="1";}
 function intClear(){intPreviewSerial++;$("intUnavailable").hidden=true;$("intUnavailableLinks").replaceChildren();$("intBrowseSearch").value="";$("intSearch").value="";intTicket++;intData=null;intRounds.clear();intNames=[];intRankLimit=100;intBrowse=null;intBrowsePage=0;intPreviewCache.clear();$("intBrowsePanel").hidden=true;$("intRankTable").hidden=false;$("intBrowseGrid").replaceChildren();$("intBrowseStatus").textContent="";$("intResult").hidden=true;$("intCardPanel").hidden=true;for(const id of ["intMetrics","intLinks","intMetaRows","intRankRows","intMatchRows","intCardRows","intRound","intDeck"])$(id).replaceChildren();$("intStatus").textContent="請讀取所選賽事。";}
-function intReset(){intClear();intEvents=[];$("intSeason").replaceChildren();$("intEvent").replaceChildren();$("intStatus").textContent="";intLock(false);}
+function intReset(){intZoomClose();intClear();intEvents=[];$("intSeason").replaceChildren();$("intEvent").replaceChildren();$("intStatus").textContent="";intLock(false);}
 function intOptions(prefer){const rows=intEvents.filter(x=>x.season===Number($("intSeason").value)).sort((a,b)=>String(b.utc_start).localeCompare(String(a.utc_start)));$("intEvent").replaceChildren(...rows.map(x=>new Option(intEventLabel(x)+" ｜ "+x.date,String(x.id))));if(rows.some(x=>x.id===Number(prefer)))$("intEvent").value=String(prefer);}
 async function intList(refresh=false){if(intBusy||!canResearch())return;const t=++intTicket,e=sessionEpoch,ok=()=>t===intTicket&&e===sessionEpoch&&canResearch();intLock(true);$("intStatus").textContent="讀取賽事清單…";try{const v=await intCall("tournaments",{refresh});if(!ok())return;const old=$("intEvent").value,season=$("intSeason").value;intEvents=v.data.filter(x=>Number(x.started)===1||Number(x.completed)===1);const ss=[...new Set(intEvents.map(x=>x.season))].sort((a,b)=>b-a);$("intSeason").replaceChildren(...ss.map(x=>new Option(x+" 賽季",String(x))));if(ss.includes(Number(season)))$("intSeason").value=season;intOptions(old||82);if(intData&&Number($("intEvent").value)!==intData.id)intClear();$("intStatus").textContent=(v.warning||"已收錄 "+intEvents.length+" 場")+"｜"+new Date(v.fetched_at).toLocaleString("zh-TW");}catch(e){if(ok())$("intStatus").textContent=e.message;}finally{if(ok())intLock(false);}}
 function internationalOnPage(){if(canResearch()&&!intEvents.length&&!intBusy)intList();}
@@ -69,19 +69,52 @@ function intBrowseRender(){
  $("intBrowseInfo").textContent="共 "+inum(count)+" 位選手，"+inum(published)+" 副已公布；依排名排列。每頁 "+INT_PREVIEW_PAGE+" 位。";
  const grid=$("intBrowseGrid");grid.replaceChildren();
  for(const x of rows){
-  const d=elem("article",undefined,"intl-deck-tile"),b=elem("button","查看完整牌組");
-  b.type="button";b.dataset.published=String(Number(x.decklist)===1?1:0);b.disabled=intBusy||b.dataset.published!=="1";b.onclick=()=>intCard(x);
+  const d=elem("article",undefined,"intl-deck-tile");
   const header=elem("div",undefined,"intl-deck-tile-header");header.append(elem("strong",intPlaceTitle(x)),elem("span",intDeckLabel(x.deck_name),"muted"));
   const identity=elem("div",undefined,"intl-player-identity"),name=elem("strong",intPlayerName(x),"intl-player-name"),country=elem("span",intPlayerCountry(x),"intl-player-country");
   country.title=intNorm(x.country)||"來源未提供國家";identity.append(name,country);
   d.append(header,identity,elem("div",iwlt(x)+"（勝／敗／和）","muted"));
-  const preview=elem("div",undefined,"intl-deck-mini");preview.dataset.player=String(x.tp_id);
-  const cards=intPreviewCache.get(String(x.tp_id));if(cards)intMiniFill(preview,cards);else preview.append(elem("small",Number(x.decklist)===1?"等待載入縮圖":"牌組尚未公布","muted"));
-  d.append(preview,b);if(typeof prAction==="function")d.append(prAction(x,{event_id:intData.id,division:intData.division,event:intEvents.find(e=>Number(e.id)===Number(intData.id))||intData.detail,standing:x}));grid.append(d);
+  const preview=elem("div",undefined,"intl-deck-mini");preview.dataset.player=String(x.tp_id);preview.dataset.zoomTitle=intPlaceTitle(x)+"｜"+intPlayerName(x)+"｜"+intDeckLabel(x.deck_name);
+  const cards=intPreviewCache.get(String(x.tp_id));if(cards)intMiniFill(preview,cards);else{preview.append(elem("small",Number(x.decklist)===1?"等待載入縮圖（可點擊讀取）":"牌組尚未公布","muted"));if(Number(x.decklist)===1)intBindZoom(preview,()=>intZoomPending(preview,x,intData));}
+  d.append(preview);if(typeof prAction==="function")d.append(prAction(x,{event_id:intData.id,division:intData.division,event:intEvents.find(e=>Number(e.id)===Number(intData.id))||intData.detail,standing:x}));grid.append(d);
  }
  if(!rows.length)grid.append(elem("p","沒有符合搜尋條件的選手","muted browser-empty"));return rows;
 }
-function intMiniFill(root,d){root.replaceChildren();for(const c of [...d.pokemon,...d.trainer,...d.energy])root.append(intCardImage(c,true));}
+let intZoomRequest=0;
+function intZoomClose(){intZoomRequest++;const dialog=$("intDeckZoom");if(dialog.open)dialog.close();intZoomClear();$("intDeckZoomTitle").textContent="牌組構圖";}
+function intZoomClear(){for(const id of ["intDeckZoomGrid","intDeckZoomActions","intDeckZoomRows"])$(id).replaceChildren();}
+function intBindZoom(root,action){root.classList.add("intl-zoom-trigger");root.setAttribute("role","button");root.tabIndex=0;root.setAttribute("aria-label","放大牌組構圖："+(root.dataset.zoomTitle||"完整牌組"));root.title="點擊放大整副牌組";root.onclick=action;root.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();action();}};}
+async function intZoomPending(root,x,s){
+ if(!s||s!==intData||!canResearch()||intBusy||Number(x.decklist)!==1||root.dataset.zoomPending==="1")return;
+ const ticket=++intZoomRequest,epoch=sessionEpoch;
+ const ok=()=>ticket===intZoomRequest&&epoch===sessionEpoch&&s===intData&&canResearch()&&activePage==="internationalDetail"&&root.isConnected;
+ root.dataset.zoomPending="1";root.replaceChildren(elem("small","讀取完整牌組…","muted"));
+ try{const d=await intFetchDeck(x,s);if(!ok())return;intMiniFill(root,d);intZoomOpen(d,root.dataset.zoomTitle);}
+ catch(e){if(ok())root.replaceChildren(elem("small","讀取失敗："+e.message+"；可再點擊讀取","muted"));}
+ finally{delete root.dataset.zoomPending;}
+}
+function intZoomOpen(d,label){
+ if(!canResearch()||!intCompleteDeck(d))return;
+ intZoomRequest++;const epoch=sessionEpoch,open=()=>{
+  if(epoch!==sessionEpoch||!canResearch())return;
+  const dialog=$("intDeckZoom"),grid=$("intDeckZoomGrid");
+  $("intDeckZoomTitle").textContent=label||"完整牌組構圖";
+  const cards=[...d.pokemon,...d.trainer,...d.energy];intZoomClear();
+  for(const c of cards){const art=intCardImage(c);art.title=intCardLabel(c.name)+"｜"+c.count+" 張";grid.append(art);intRow($("intDeckZoomRows"),[intCardLabel(c.name),[c.set,c.number].filter(Boolean).join(" "),c.count]);}
+  $("intDeckZoomDetails").open=false;
+  if(typeof liveSourceActions==="function")liveSourceActions($("intDeckZoomActions"),d,label||"國際賽事牌組");
+  $("intDeckZoomCount").textContent=cards.reduce((n,c)=>n+c.count,0)+"／60 張｜"+cards.length+" 種卡牌";
+  if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
+ };
+ return typeof navDialog==="function"?navDialog("intDeckZoom",open):open();
+}
+function intMiniFill(root,d){
+ root.replaceChildren();for(const c of [...d.pokemon,...d.trainer,...d.energy])root.append(intCardImage(c,true));
+ intBindZoom(root,()=>intZoomOpen(d,root.dataset.zoomTitle));
+}
+$("intDeckZoomClose").onclick=intZoomClose;
+$("intDeckZoom").addEventListener("click",e=>{if(e.target===$("intDeckZoom")){const r=$("intDeckZoom").getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)intZoomClose();}});
+$("intDeckZoom").addEventListener("close",()=>{if(!$("intDeckZoom").open){intZoomRequest++;intZoomClear();}});
 function intBrowseLoad(){
  if(intBusy||!intData||!intBrowse||activePage!=="internationalDetail")return;
  const s=intData,t=intTicket,g=intBrowse,p=intBrowsePage,e=sessionEpoch,serial=++intPreviewSerial;

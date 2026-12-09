@@ -393,3 +393,8 @@ International browsing fetches up to 16 existing, complete, published deck recor
 
 ### v5.1.2 follow-up: Japan deck browser and card search performance
 Private precomputed catalog and classification caches, generation invalidation on source-table writes, five-minute refresh and live-query fallback whenever stale. Existing query semantics and permissions preserved. Series and product queries run in parallel; card search does not wait for series loading. Apply migration and initialize with `select analysis_private.research_cache_refresh_v513();` before deploying jp-research.
+
+
+## v5.2.0: International deck layout zoom
+
+Click a loaded international deck thumbnail in event browsing or construction analysis to open a native dialog with the same ordered card grid and copy counts, loading larger card images on demand. Desktop uses eight columns; narrow portrait screens use four for readability. The thumbnail replaces the complete-deck button in event and construction card lists. Published decks awaiting loading can be clicked to fetch on demand. Player research remains separate. The dialog includes the existing English export, deck editing and Taiwan conversion actions and collapsible card details. Keyboard, backdrop, sticky close button and existing navigation history supported. No extra deck-data requests, database/schema or member permission changes.

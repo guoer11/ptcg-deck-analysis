@@ -83,7 +83,7 @@ function navDialogClosed(id){
  }
  navSyncBack();
 }
-for(const id of ["modal","researchModal","crossUsageDialog","cardPreview"])$(id).addEventListener("close",()=>navDialogClosed(id));
+for(const id of ["modal","researchModal","crossUsageDialog","cardPreview","intDeckZoom"])$(id).addEventListener("close",()=>navDialogClosed(id));
 // Existing functions are still the source of authorization, requests and rendering.
 showPage=function(page,options){return navTransition(()=>navBaseShow(page,options));};
 openEventDetail=function(e){return navTransition(()=>navBaseEvent(e));};
