@@ -82,7 +82,7 @@ function intBrowseRender(){
 }
 let intZoomRequest=0;
 function intZoomClose(){intZoomRequest++;const dialog=$("intDeckZoom");if(dialog.open)dialog.close();intZoomClear();$("intDeckZoomTitle").textContent="牌組構圖";}
-function intZoomClear(){for(const id of ["intDeckZoomGrid","intDeckZoomActions","intDeckZoomRows"])$(id).replaceChildren();}
+function intZoomClear(){for(const id of ["intDeckZoomGrid","intDeckZoomActions","intDeckZoomCards","intDeckZoomRows"])$(id).replaceChildren();}
 function intBindZoom(root,action){root.classList.add("intl-zoom-trigger");root.setAttribute("role","button");root.tabIndex=0;root.setAttribute("aria-label","放大牌組構圖："+(root.dataset.zoomTitle||"完整牌組"));root.title="點擊放大整副牌組";root.onclick=action;root.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();action();}};}
 async function intZoomPending(root,x,s){
  if(!s||s!==intData||!canResearch()||intBusy||Number(x.decklist)!==1||root.dataset.zoomPending==="1")return;
@@ -100,7 +100,15 @@ function intZoomOpen(d,label){
   const dialog=$("intDeckZoom"),grid=$("intDeckZoomGrid");
   $("intDeckZoomTitle").textContent=label||"完整牌組構圖";
   const cards=[...d.pokemon,...d.trainer,...d.energy];intZoomClear();
-  for(const c of cards){const art=intCardImage(c);art.title=intCardLabel(c.name)+"｜"+c.count+" 張";grid.append(art);intRow($("intDeckZoomRows"),[intCardLabel(c.name),[c.set,c.number].filter(Boolean).join(" "),c.count]);}
+  for(const c of cards){
+   const name=intCardLabel(c.name),print=[c.set,c.number].filter(Boolean).join(" ");
+   const art=intCardImage(c);art.title=name+"｜"+c.count+" 張";grid.append(art);
+   const tile=elem("div",undefined,"cardline intl-zoom-card"),individual=intCardImage(c);
+   const image=individual.querySelector("img");
+   if(image){image.title="放大卡圖";image.tabIndex=0;image.setAttribute("role","button");image.setAttribute("aria-label","放大 "+name);image.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();image.click();}};}
+   tile.append(individual,elem("strong",name,"card-name"),elem("span",print,"intl-zoom-print"));
+   $("intDeckZoomCards").append(tile);intRow($("intDeckZoomRows"),[name,print,c.count]);
+  }
   $("intDeckZoomDetails").open=false;
   if(typeof liveSourceActions==="function")liveSourceActions($("intDeckZoomActions"),d,label||"國際賽事牌組");
   $("intDeckZoomCount").textContent=cards.reduce((n,c)=>n+c.count,0)+"／60 張｜"+cards.length+" 種卡牌";

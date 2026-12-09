@@ -148,14 +148,14 @@ if(role&&!navCurrent)navRoot();
 
 // Image-only anchors open a shared native dialog; card selection buttons retain their own actions.
 let previewItems=[],previewIndex=0,previewStart=null;
-const previewPlain=".my-deck-art img,#ruleImagePreview img,#ruleSecondaryPreview img,.rule-picker-card:not(button) img";
+const previewPlain="#intDeckZoomCards img,.my-deck-art img,#ruleImagePreview img,#ruleSecondaryPreview img,.rule-picker-card:not(button) img";
 function previewCandidate(el){
  const a=el.closest("a[href]");if(a&&safeCardImage(a.href))return {node:a,url:a.href,name:a.querySelector("img")?.alt||"官方卡圖"};
  const img=el.closest("img");if(img&&img.matches(previewPlain)&&!img.closest("button,a")&&safeCardImage(img.getAttribute("src")))return {node:img,url:img.src,name:img.alt||"官方卡圖"};
  return null;
 }
 function previewGallery(clicked){
- const root=clicked.node.closest("#cardList,#crossRows,#researchModalBody,#editorCards,#myDeckList,#ruleImagePreview,#ruleSecondaryPreview,.rule-picker-grid")||clicked.node.parentElement;
+ const root=clicked.node.closest("#intDeckZoomCards,#cardList,#crossRows,#researchModalBody,#editorCards,#myDeckList,#ruleImagePreview,#ruleSecondaryPreview,.rule-picker-grid")||clicked.node.parentElement;
  const items=[...root.querySelectorAll("a[href],"+previewPlain)].map(previewCandidate).filter(Boolean);
  const idx=items.findIndex(x=>x.node===clicked.node);
  return idx<0?{items:[clicked],index:0}:{items,index:idx};

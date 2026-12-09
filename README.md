@@ -398,3 +398,7 @@ Private precomputed catalog and classification caches, generation invalidation o
 ## v5.2.0: International deck layout zoom
 
 Click a loaded international deck thumbnail in event browsing or construction analysis to open a native dialog with the same ordered card grid and copy counts, loading larger card images on demand. Desktop uses eight columns; narrow portrait screens use four for readability. The thumbnail replaces the complete-deck button in event and construction card lists. Published decks awaiting loading can be clicked to fetch on demand. Player research remains separate. The dialog includes the existing English export, deck editing and Taiwan conversion actions and collapsible card details. Keyboard, backdrop, sticky close button and existing navigation history supported. No extra deck-data requests, database/schema or member permission changes.
+
+
+### v5.2.0 follow-up: individual international card images
+International deck zoom displays the complete layout, followed by a separate individual-card image grid (six columns on desktop, three on narrow screens), with card names, print numbers, quantities and the shared card-image gallery. The optional text list and deck actions remain. Uses existing loaded deck data and lazy image loading; no backend or database change.
