@@ -70,12 +70,12 @@ function tierExportCardStack(ctx,main,secondary,x,top,w,h,distinct=true){
  else{tierExportRect(ctx,x+8,top+8,w-16,h-16,"#eef2f6",8);tierExportFitText(ctx,"卡圖暫無",x+w/2,top+h/2,w-20,17,12,500,"#657489","center");}
 }
 function tierExportWeightBar(ctx,g,s,x,y,w){
- const p=weightParts(g,s.weightArray);if(!p)return;
+ const p=weightParts(g,s.weightArray),active=weightActiveIndices(s.weightArray);if(!p||!active.length)return;
  const total=p.reduce((a,b)=>a+b,0),barH=14;let pos=x;
  ctx.save();ctx.beginPath();if(typeof ctx.roundRect==="function")ctx.roundRect(x,y,w,barH,5);else ctx.rect(x,y,w,barH);ctx.clip();ctx.fillStyle="#e9edf2";ctx.fillRect(x,y,w,barH);
  if(total>0)p.forEach((n,i)=>{const sw=w*n/total;if(sw>0){ctx.fillStyle=weightColors[i];ctx.fillRect(pos,y,sw,barH);pos+=sw;}});ctx.restore();
- const gap=5,boxW=(w-gap*4)/5,labels=["冠軍","亞軍","3–4名","5–8名","9–16名"];
- p.forEach((n,i)=>{const left=x+i*(boxW+gap);tierExportRect(ctx,left,y+20,boxW,53,"#f1f4f8",5);ctx.fillStyle=weightColors[i];ctx.fillRect(left+2,y+20,boxW-4,4);tierExportFitText(ctx,labels[i],left+boxW/2,y+35,boxW-5,15,12,500,"#526477","center");tierExportFitText(ctx,n.toLocaleString("zh-TW"),left+boxW/2,y+57,boxW-5,22,14,700,"#26374a","center");});
+ const gap=5,boxW=(w-gap*(active.length-1))/active.length,labels=["冠軍","亞軍","3–4名","5–8名","9–16名"];
+ active.forEach((i,j)=>{const n=p[i],left=x+j*(boxW+gap);tierExportRect(ctx,left,y+20,boxW,53,"#f1f4f8",5);ctx.fillStyle=weightColors[i];ctx.fillRect(left+2,y+20,boxW-4,4);tierExportFitText(ctx,labels[i],left+boxW/2,y+35,boxW-5,15,12,500,"#526477","center");tierExportFitText(ctx,n.toLocaleString("zh-TW"),left+boxW/2,y+57,boxW-5,22,14,700,"#26374a","center");});
 }
 function tierExportDraw(ctx,s,layout,art){
  const {width,height,margin,labelW,gap,cellW,cellH,cols,bands}=layout;
@@ -86,8 +86,8 @@ function tierExportDraw(ctx,s,layout,art){
  if(s.mode==="weighted"){
   tierExportRect(ctx,margin,174,width-2*margin,66,"#fff",10,"#dbe4ed");
   tierExportFitText(ctx,"加權分數圖例",margin+14,193,210,20,16,700);
-  tierExportFitText(ctx,"長條比例為各名次貢獻分數；下方固定列出全部五項。",margin+220,193,width-2*margin-240,18,14,500,"#526477");
-  const iw=(width-2*margin-28)/5;weightLabels.forEach((label,i)=>{const x=margin+14+i*iw;tierExportRect(ctx,x,214,16,16,weightColors[i],3);tierExportFitText(ctx,label+" × "+s.weightArray[i]+" 分／副",x+24,222,iw-30,19,14,600,"#26374a");});
+  tierExportFitText(ctx,"長條比例為各名次貢獻分數；權重為 0 的名次不顯示。",margin+220,193,width-2*margin-240,18,14,500,"#526477");
+  const active=weightActiveIndices(s.weightArray),iw=(width-2*margin-28)/Math.max(1,active.length);active.forEach((i,j)=>{const label=weightLabels[i],x=margin+14+j*iw;tierExportRect(ctx,x,214,16,16,weightColors[i],3);tierExportFitText(ctx,label+" × "+s.weightArray[i]+" 分／副",x+24,222,iw-30,19,14,600,"#26374a");});
  }
  const pales=["#f6c3bf","#f6d6b2","#f5e8b4","#cde5c4"];
  for(const band of bands){

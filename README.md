@@ -440,3 +440,7 @@ Tier and trend accept integer weights 0–100 in descending order, with at least
 
 ## v5.2.4: International thumbnail pagination responsiveness
 Run cache-only page batches immediately instead of waiting behind the serial external-source preview queue. Abort superseded cache batches where supported; stale results remain guarded by session/event/page tickets. Only actual missing decks use the existing paced queue, preserving external-source limits. No database, permissions, or visual changes.
+
+
+## v5.2.5: Hide disabled rank bands in weighted charts
+Hide zero-weight bands from the weighted chart legend, tooltip and score boxes in the Tier view and exported Tier image. Remaining boxes evenly fill the width. Active bands with a zero result still show 0 points. Settings, source ranking records, averages and calculations remain unchanged.
