@@ -389,3 +389,7 @@ Allow admin and authorized members to open shared Japanese deck detail cards fro
 ## v5.1.2: Faster international deck previews
 
 International browsing fetches up to 16 existing, complete, published deck records in one authenticated cache-only API call. The batch validates event/division/player IDs and current published standings before returning cached deck data. No source requests or writes are performed by the batch; actual cache misses retain sequential paced lookup and existing source restrictions. Both members and admin can read, unauthorized access remains blocked. Existing automatic archive, manual updates and capacity controls are unchanged.
+
+
+### v5.1.2 follow-up: Japan deck browser and card search performance
+Private precomputed catalog and classification caches, generation invalidation on source-table writes, five-minute refresh and live-query fallback whenever stale. Existing query semantics and permissions preserved. Series and product queries run in parallel; card search does not wait for series loading. Apply migration and initialize with `select analysis_private.research_cache_refresh_v513();` before deploying jp-research.

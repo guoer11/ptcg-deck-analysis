@@ -198,12 +198,12 @@ Deno.serve(async(req)=>{
    return new Response(data,{headers:{...cors,"Content-Type":type,"X-Content-Type-Options":"nosniff"}});
   }
   if(p.action==="series"){
-   return reply({series:await db("research_series?select=*&order=release_date.desc.nullslast,set_code.asc&limit=1000"),products:await db("catalog_product?select=market_code,series_code,product_name,release_date,image_url,source_url&source_system=eq.official&market_code=in.(JP,TW)&order=release_date.desc.nullslast&limit=1000")});
+   const [series,products]=await Promise.all([db("research_series?select=*&order=release_date.desc.nullslast,set_code.asc&limit=1000"),db("catalog_product?select=market_code,series_code,product_name,release_date,image_url,source_url&source_system=eq.official&market_code=in.(JP,TW)&order=release_date.desc.nullslast&limit=1000")]);return reply({series,products});
   }
   if(p.action==="search"){
    const market=p.market,query=str(p.query,120),series=str(p.series,40),category=str(p.category,12),family=p.family??null,offset=p.offset??0;
    if(!["JP","TW","ALL"].includes(market)||query===null||series===null||!["","pke","gds","tool","sup","sta","ene","unknown"].includes(category??"!")||family!==null&&(!Number.isInteger(family)||family<1||family>10000)||!Number.isInteger(offset)||offset<0||offset>100000)return reply({error:"查詢條件錯誤"},400);
-   return reply(await db("rpc/research_search",{p_market:market,p_query:query.trim(),p_series:series,p_family:family,p_category:category,p_offset:offset}));
+   return reply(await db("rpc/research_search_v513",{p_market:market,p_query:query.trim(),p_series:series,p_family:family,p_category:category,p_offset:offset}));
   }
   if(p.action==="usage"){
    if(!["JP","TW"].includes(p.market)||!idOK(p.card_id))return reply({error:"Invalid card"},400);
@@ -333,7 +333,7 @@ Deno.serve(async(req)=>{
    const division=p.division??"",type=p.type??0,group=str(p.group??"",40),offset=p.offset??0;
    if(!envOK(p.environment)||!["","ジュニア","シニア","オープン","マスター"].includes(division)||![0,1,2].includes(type)||group===null||!/^[a-z0-9-]*$/.test(group)||!Number.isInteger(offset)||offset<0||offset>100000)return reply({error:"查詢條件錯誤"},400);
    const sub=str(p.subgroup??"",40);if(sub===null||!/^[a-z0-9-]*$/.test(sub))return reply({error:"子類型錯誤"},400);
-   const [data,types]=await Promise.all([db("rpc/research_deck_browser_v130",{p_environment:p.environment,p_division:division,p_type:type,p_group:group,p_offset:offset,p_subgroup:sub}),db("research_deck_type?select=key,secondary_image_url&secondary_image_url=not.is.null&retired=eq.false&limit=1000")]);
+   const [data,types]=await Promise.all([db("rpc/research_deck_browser_v513",{p_environment:p.environment,p_division:division,p_type:type,p_group:group,p_offset:offset,p_subgroup:sub}),db("research_deck_type?select=key,secondary_image_url&secondary_image_url=not.is.null&retired=eq.false&limit=1000")]);
    const secondary=new Map(types.map((t:any)=>[t.key,t.secondary_image_url]));
    if(Array.isArray(data.groups))for(const g of data.groups)g.secondary_image=secondary.get(g.group_key)||null;
    return reply(data);
