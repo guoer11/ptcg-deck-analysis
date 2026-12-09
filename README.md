@@ -436,3 +436,7 @@ Combine the event, rankings and deck records into one read-only SQL snapshot RPC
 
 ## v5.2.3: Allow zero rank weights
 Tier and trend accept integer weights 0–100 in descending order, with at least one positive value. Zero contributes no weighted points, but the original placing records, CSP, and average denominator remain unchanged. Blank fields are invalid, and zero-total periods show an explicit unavailable-share message. Existing defaults and account-local persistence remain unchanged.
+
+
+## v5.2.4: International thumbnail pagination responsiveness
+Run cache-only page batches immediately instead of waiting behind the serial external-source preview queue. Abort superseded cache batches where supported; stale results remain guarded by session/event/page tickets. Only actual missing decks use the existing paced queue, preserving external-source limits. No database, permissions, or visual changes.
