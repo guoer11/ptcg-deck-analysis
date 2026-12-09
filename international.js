@@ -48,12 +48,13 @@ function intMeta(){if(!intData)return;const rows=igroups(intData.decks,$("intGro
 function intMembers(data,group){if(group.all)return [...data.standings].sort((a,b)=>intPlaceOrder(a)-intPlaceOrder(b));const ids=new Set(data.decks.filter(r=>String(group.main?(r.sup_identifier||r.identifier):r.identifier)===String(group.id)).map(r=>String(r.identifier)));return data.standings.filter(x=>ids.has(String(x.deck_id))).sort((a,b)=>intPlaceOrder(a)-intPlaceOrder(b));}
 function intImageURL(c,size=""){const set=String(c.set??"").toUpperCase(),number=String(c.number??"").trim();if(!/^[A-Z0-9]{2,10}$/.test(set)||!/^[A-Za-z0-9]{1,12}$/.test(number))return "";const n=/^\d+$/.test(number)?number.padStart(3,"0"):number;return "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/"+set+"/"+set+"_"+n+"_R_EN"+size+".png";}
 function intCardImage(c,small=false){const image=elem("img");image.alt=intCardLabel(c.name);image.loading="lazy";image.decoding="async";const u=intImageURL(c,small?"_XS":"");const holder=elem("div",undefined,"intl-image-wrap");if(u){image.src=u;image.onerror=()=>{if(!small&&image.dataset.tried!=="1"){image.dataset.tried="1";image.src=intImageURL(c,"_XS");return;}image.remove();holder.classList.add("intl-image-missing");holder.prepend(elem("small",intCardLabel(c.name)));};holder.append(image);}else{holder.classList.add("intl-image-missing");holder.append(elem("small",intCardLabel(c.name)));}holder.append(elem("span","×"+c.count,"intl-card-qty"));return holder;}
+function intCompleteDeck(d){const kinds=["pokemon","trainer","energy"];return kinds.every(k=>Array.isArray(d?.[k])&&d[k].every(c=>typeof c.name==="string"&&Number.isInteger(c.count)&&c.count>0))&&kinds.flatMap(k=>d[k]).reduce((n,c)=>n+c.count,0)===60;}
 async function intFetchDeck(x,s){
  const id=String(x.tp_id);if(s===intData&&intPreviewCache.has(id))return intPreviewCache.get(id);
  let pending=intPreviewInflight.get(s);if(!pending){pending=new Map();intPreviewInflight.set(s,pending);}
  if(pending.has(id))return pending.get(id);
- const job=(async()=>{const v=await intCall("deck",{id:s.id,division:s.division,player:Number(x.tp_id)}),d=v.data,kinds=["pokemon","trainer","energy"];
- if(!kinds.every(k=>Array.isArray(d?.[k])&&d[k].every(c=>typeof c.name==="string"&&Number.isInteger(c.count)&&c.count>0))||kinds.flatMap(k=>d[k]).reduce((n,c)=>n+c.count,0)!==60)throw Error("來源未提供完整60張牌組");
+ const job=(async()=>{const v=await intCall("deck",{id:s.id,division:s.division,player:Number(x.tp_id)}),d=v.data;
+ if(!intCompleteDeck(d))throw Error("來源未提供完整60張牌組");
  if(s===intData&&canResearch())intPreviewCache.set(id,d);return d;})();
  pending.set(id,job);try{return await job;}finally{if(pending.get(id)===job)pending.delete(id);}
 }
@@ -87,23 +88,44 @@ function intBrowseLoad(){
  const rows=intBrowseRender(),ok=()=>serial===intPreviewSerial&&s===intData&&t===intTicket&&g===intBrowse&&p===intBrowsePage&&e===sessionEpoch&&canResearch()&&activePage==="internationalDetail"&&!$("intBrowsePanel").hidden&&!$("intRankPanel").hidden;
  const wanted=rows.filter(x=>Number(x.decklist)===1),status=$("intBrowseStatus");
  if(!wanted.length){status.textContent="本頁沒有已公開牌組。";return;}
- status.textContent="牌組縮圖逐步載入中，可先查看選手或切換頁面。";
+ const previews=new Map([...$("intBrowseGrid").querySelectorAll("[data-player]")].map(el=>[el.dataset.player,el]));
+ const done=()=>wanted.filter(x=>intPreviewCache.has(String(x.tp_id))).length;
  const work=async()=>{
+  if(!ok())return;
   let failed=0,stopped=false;
-  for(const x of wanted){
-   if(!ok())return;
-   const preview=[...$("intBrowseGrid").querySelectorAll("[data-player]")].find(el=>el.dataset.player===String(x.tp_id));if(!preview)continue;
-   if(intPreviewCache.has(String(x.tp_id))){intMiniFill(preview,intPreviewCache.get(String(x.tp_id)));continue;}
+  const missing=wanted.filter(x=>!intPreviewCache.has(String(x.tp_id))),unpublished=new Set();
+  if(missing.length){
+   status.textContent="批次讀取已收錄牌組…";
    while(intBusy&&ok())await new Promise(r=>setTimeout(r,150));
    if(!ok())return;
-   preview.replaceChildren(elem("small","讀取牌組縮圖…","muted"));
-   try{const d=await intFetchDeck(x,s);if(!ok())return;intMiniFill(preview,d);}
-   catch(err){if(!ok())return;failed++;preview.replaceChildren(elem("small","縮圖讀取失敗："+err.message,"muted"));if(/429|timeout|aborted|逾時|HTTP 403|HTTP 503/i.test(err.message)){stopped=true;break;}}
-   if(!ok())return;
-   const done=wanted.filter(row=>intPreviewCache.has(String(row.tp_id))).length;status.textContent="已載入 "+done+"／"+wanted.length+" 副牌組"+(failed?"，"+failed+" 副失敗":"")+"。";
-   await new Promise(r=>setTimeout(r,900));
+   try{
+    const players=missing.map(x=>Number(x.tp_id)),allowed=new Set(players);
+    const v=await intCall("deck_batch_cached",{id:s.id,division:s.division,players});
+    if(!ok())return;
+    if(!Array.isArray(v.data)||!Array.isArray(v.missing)||!Array.isArray(v.unpublished))throw Error("批次回應格式異常");
+    for(const row of v.data){if(!allowed.has(row.player)||!intCompleteDeck(row.deck))continue;const key=String(row.player);intPreviewCache.set(key,row.deck);const preview=previews.get(key);if(preview)intMiniFill(preview,row.deck);}
+    for(const id of v.unpublished){if(!allowed.has(id))continue;const key=String(id);unpublished.add(key);const preview=previews.get(key);if(preview)preview.replaceChildren(elem("small","牌組尚未確認公開","muted"));}
+   }catch(err){if(ok())status.textContent="批次快取讀取失敗："+err.message+"；可按重新讀取縮圖。";return;}
   }
-  if(ok()){const done=wanted.filter(x=>intPreviewCache.has(String(x.tp_id))).length;status.textContent="本頁已載入 "+done+"／"+wanted.length+" 副牌組。"+(stopped?"來源暫時限制或逾時；":failed?"部分縮圖未能讀取；":"")+(done<wanted.length?"可按重新讀取縮圖。":"");}
+  if(!ok())return;
+  status.textContent="已載入 "+done()+"／"+wanted.length+" 副牌組；未收錄牌組逐步補讀。";
+  // Only actual cache misses reach the original paced source lookup.
+  const pending=wanted.filter(x=>!intPreviewCache.has(String(x.tp_id))&&!unpublished.has(String(x.tp_id)));
+  for(let i=0;i<pending.length;i++){
+   const x=pending[i],key=String(x.tp_id),preview=previews.get(key);
+   if(!ok())return;
+   if(!preview)continue;
+   if(intPreviewCache.has(key)){intMiniFill(preview,intPreviewCache.get(key));continue;}
+   while(intBusy&&ok())await new Promise(r=>setTimeout(r,150));
+   if(!ok())return;
+   preview.replaceChildren(elem("small","讀取未收錄牌組…","muted"));
+   try{const d=await intFetchDeck(x,s);if(!ok())return;intMiniFill(preview,d);}
+   catch(err){if(!ok())return;failed++;preview.replaceChildren(elem("small","縮圖讀取失敗："+err.message,"muted"));if(/429|timeout|aborted|逾時|HTTP 403|HTTP 503|正在更新|容量保護/i.test(err.message)){stopped=true;break;}}
+   if(!ok())return;
+   status.textContent="已載入 "+done()+"／"+wanted.length+" 副牌組"+(failed?"，"+failed+" 副失敗":"")+"。";
+   if(i<pending.length-1)await new Promise(r=>setTimeout(r,900));
+  }
+  if(ok())status.textContent="本頁已載入 "+done()+"／"+wanted.length+" 副牌組。"+(stopped?"來源暫時限制、更新中或逾時；":failed?"部分縮圖未能讀取；":"")+(done()<wanted.length?"可按重新讀取縮圖。":"");
  };
  intPreviewQueue=intPreviewQueue.catch(()=>{}).then(work).catch(err=>{if(ok())status.textContent="縮圖讀取失敗："+err.message;});
  return intPreviewQueue;

@@ -384,3 +384,8 @@ An administrator-only scheduler panel shows the next upcoming event, Taiwan-time
 ## v5.1.1: authorized member deck details
 
 Allow admin and authorized members to open shared Japanese deck detail cards from Tier, event deck browser and construction detail lists. Sample and unauthenticated roles remain blocked. Use indexed v5.0.1 mapping caches in deck_detail. Hide admin-only event backfill controls from members. Member imports/conversion needing uncatalogued cards show explicit administrator backfill instructions rather than attempting privileged catalog writes. No change to member allowlists, database permissions, or international automation.
+
+
+## v5.1.2: Faster international deck previews
+
+International browsing fetches up to 16 existing, complete, published deck records in one authenticated cache-only API call. The batch validates event/division/player IDs and current published standings before returning cached deck data. No source requests or writes are performed by the batch; actual cache misses retain sequential paced lookup and existing source restrictions. Both members and admin can read, unauthorized access remains blocked. Existing automatic archive, manual updates and capacity controls are unchanged.
