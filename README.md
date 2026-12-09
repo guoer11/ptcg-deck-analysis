@@ -420,3 +420,7 @@ Release correction: the Japanese layout and Chinese card image changes are a sep
 
 ### v5.2.1 follow-up: borderless Japanese event thumbnails
 Event-detail list previews are reconstructed from complete recorded card lists using lazy-loaded original print images, preserving card order and counts. The full deck dialog still handles language mapping. No extra deck-data API calls. Incomplete records or image errors use the original official composite. Other deck browser lists without full card data are unchanged.
+
+
+### v5.2.1 follow-up: restore official composite and crop margins only
+Replace the reconstructed event previews and modal composite with the original single official image. CSS trims approximately 4.5% of source width on both sides and a small top/bottom margin without changing the original artwork, counts, or image aspect ratio. Restore the original dialog dimensions and individual-card layout. Existing Chinese individual-card image mapping remains. The list needs one image per deck again; no extra backend calls or database changes. Other deck browser pages are unchanged.

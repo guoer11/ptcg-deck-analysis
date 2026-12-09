@@ -175,20 +175,10 @@ function bindEventDeckOpen(node,r,d){
  node.onclick=()=>openDeck(r,d);node.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openDeck(r,d);}};
 }
 function eventDeckPreview(r,d){
- const original=()=>{
-  const img=elem("img",undefined,"thumb event-deck-original");img.loading="lazy";img.alt="官方牌組縮圖";img.referrerPolicy="no-referrer";img.decoding="async";img.src=deckImage(r.deck_code);
-  img.onerror=()=>img.replaceWith(elem("p","官方縮圖暫時無法顯示"+(d?"，可點選名次查看卡表":""),"muted"));bindEventDeckOpen(img,r,d);return img;
- };
- if(!d||d.total_cards!==60||!Array.isArray(d.cards)||!d.cards.length||d.cards.some(c=>!safeCardImage(c.image_url)||!Number.isInteger(c.count)||c.count<=0)||d.cards.reduce((sum,c)=>sum+c.count,0)!==60)return original();
- const grid=elem("div",undefined,"jp-event-preview");
- // Use the recorded print images, not per-deck lookups. The dialog handles language alternatives.
- for(const c of d.cards){
-  const art=elem("div",undefined,"jp-event-preview-art"),img=elem("img",undefined,"jp-event-preview-image");
-  img.alt=displayCardText(c.name_jp);img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";
-  img.onerror=()=>{if(!grid.dataset.fallback){grid.dataset.fallback="1";grid.replaceWith(original());}};img.src=c.image_url;
-  art.append(img,elem("span","×"+c.count,"jp-event-preview-count"));grid.append(art);
- }
- bindEventDeckOpen(grid,r,d);return grid;
+ const crop=elem("div",undefined,"jp-composite-crop"),img=elem("img",undefined,"jp-composite-image");
+ img.loading="lazy";img.alt="官方牌組縮圖";img.referrerPolicy="no-referrer";img.decoding="async";
+ img.onerror=()=>crop.replaceChildren(elem("p","官方縮圖暫時無法顯示"+(d?"，可點選名次查看卡表":""),"muted"));
+ crop.append(img);bindEventDeckOpen(crop,r,d);img.src=deckImage(r.deck_code);return crop;
 }
 function renderDecks(){
  if(!current)return;const root=$("decks"),q=$("deckSearch").value.trim().toLowerCase(),map=new Map(current.decks.map(x=>[x.deck_code,x]));root.replaceChildren();
@@ -233,17 +223,17 @@ async function openBrowserDeck(r){
  }catch(e){if(valid()){$("modalCount").textContent="詳細卡表讀取失敗："+e.message;$("cardList").replaceChildren(btn("重新讀取這副牌組",()=>openBrowserDeck(r)));$("textDetails").querySelector("summary").textContent="卡牌明細（待重試）";}}
 }
 function renderDeckModalCards(r,d,mapping,alternatives=null,state=""){
- const root=$("cardList"),rows=$("textCardRows"),picture=$("deckPicture");root.replaceChildren();rows.replaceChildren();picture.replaceChildren();picture.classList.remove("zoom");picture.dataset.deckCode=r.deck_code;
+ const root=$("cardList"),rows=$("textCardRows");root.replaceChildren();rows.replaceChildren();
  $("textDetails").querySelector("summary").textContent="卡牌明細（"+d.total_cards+" 張）";
- const grid=elem("div",undefined,"jp-full-deck-grid");let unmapped=0,equivalent=0,exact=0;
- function makeArt(c,choice,name,individual){
+ let unmapped=0,equivalent=0,exact=0;
+ function makeArt(c,choice,name){
   const holder=elem("div",undefined,"jp-deck-art");
   const label=elem("span","×"+c.count,"card-count");
   if(!safeCardImage(choice.url)){holder.append(elem("span","卡圖暫時無法顯示","muted"),label);return holder;}
   const image=elem("img",undefined,"card-image");image.alt=displayCardText(name);image.loading="lazy";image.decoding="async";image.referrerPolicy="no-referrer";image.src=choice.url;
   const link=elem("a",undefined,"card-image-link");link.href=choice.url;link.title="放大卡圖";link.append(image,label);
   let fallback=false;image.onerror=()=>{
-   if(!fallback&&choice.kind!=="original"&&choice.kind!=="unmapped"&&safeCardImage(c.image_url)&&c.image_url!==choice.url){fallback=true;link.href=c.image_url;image.src=c.image_url;if(individual)holder.append(elem("span","繁中圖載入失敗・日文原圖","jp-card-language-note"));return;}
+   if(!fallback&&choice.kind!=="original"&&choice.kind!=="unmapped"&&safeCardImage(c.image_url)&&c.image_url!==choice.url){fallback=true;link.href=c.image_url;image.src=c.image_url;holder.append(elem("span","繁中圖載入失敗・日文原圖","jp-card-language-note"));return;}
    image.replaceWith(elem("span","卡圖暫時無法顯示","muted"));
   };
   holder.append(link);return holder;
@@ -251,16 +241,13 @@ function renderDeckModalCards(r,d,mapping,alternatives=null,state=""){
  for(const c of d.cards){
   const choice=cardDisplayChoice(c,mapping,alternatives),name=cardNameOf(c,mapping);
   if(choice.kind==="unmapped")unmapped++;else if(choice.kind==="equivalent")equivalent++;else if(choice.kind==="exact")exact++;
-  grid.append(makeArt(c,choice,name,false));
-  const a=elem("div",undefined,"cardline"),art=makeArt(c,choice,name,true);a.append(art,elem("strong",name,"card-name"));
+  const a=elem("div",undefined,"cardline"),art=makeArt(c,choice,name);a.append(art,elem("strong",name,"card-name"));
   if(cardLang==="zh"&&choice.kind==="unmapped")a.append(elem("span",state==="loading"?"繁中卡圖核對中":"尚無已確認繁中卡圖・日文原圖","jp-card-language-note"));
   else if(cardLang==="zh"&&choice.kind==="equivalent")a.append(elem("span","繁中同效果版本","jp-card-language-note"));
   root.append(a);const tr=elem("tr");tr.append(elem("td",name),elem("td",c.count));rows.append(tr);
  }
- picture.append(grid);
- if(codeOK(r.deck_code)){const source=elem("a","查看日本官方原始構圖","jp-original-deck-link");source.href=deckImage(r.deck_code);source.target="_blank";source.rel="noopener noreferrer";picture.append(source);}
  const summary=cardLang==="zh"?"｜繁中卡圖 "+(exact+equivalent)+"／"+d.cards.length+" 種"+(equivalent?"（含 "+equivalent+" 種同效果版本）":"")+(unmapped?"；"+unmapped+" 種保留日文原圖":"")+(state==="loading"?"；核對中…":state==="error"?"；補查失敗，可重新開啟牌組再試":""):"";
- $("modalCount").textContent="共 "+d.total_cards+" 張（原牌組順序及張數）"+summary+(mapping?.incomplete?"；部分卡名對照暫時無法取得":"");
+ $("modalCount").textContent="共 "+d.total_cards+" 張（上方官方原圖；下方個別卡牌依語言顯示）"+summary+(mapping?.incomplete?"；部分卡名對照暫時無法取得":"");
 }
 function openDeck(r,d,mapping=null){
  if(!d)return;const ticket=++deckModalTicket,epoch=sessionEpoch;activeDeck={r,d,mapping};prepareDeckModal(r);
@@ -786,7 +773,7 @@ async function loadAccount(){
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
 
-const SITE_RELEASE="5.2.1",SITE_BUILD="20261209-jp-deck-preview-v521";
+const SITE_RELEASE="5.2.1",SITE_BUILD="20261209-jp-composite-crop-v521";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);
