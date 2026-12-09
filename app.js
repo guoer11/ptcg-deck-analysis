@@ -174,12 +174,28 @@ function bindEventDeckOpen(node,r,d){
  node.classList.add("event-deck-open");node.tabIndex=0;node.setAttribute("role","button");node.setAttribute("aria-label",jpRankLabel(r.rank)+"：查看完整牌組");
  node.onclick=()=>openDeck(r,d);node.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openDeck(r,d);}};
 }
+function eventDeckPreview(r,d){
+ const original=()=>{
+  const img=elem("img",undefined,"thumb event-deck-original");img.loading="lazy";img.alt="官方牌組縮圖";img.referrerPolicy="no-referrer";img.decoding="async";img.src=deckImage(r.deck_code);
+  img.onerror=()=>img.replaceWith(elem("p","官方縮圖暫時無法顯示"+(d?"，可點選名次查看卡表":""),"muted"));bindEventDeckOpen(img,r,d);return img;
+ };
+ if(!d||d.total_cards!==60||!Array.isArray(d.cards)||!d.cards.length||d.cards.some(c=>!safeCardImage(c.image_url)||!Number.isInteger(c.count)||c.count<=0)||d.cards.reduce((sum,c)=>sum+c.count,0)!==60)return original();
+ const grid=elem("div",undefined,"jp-event-preview");
+ // Use the recorded print images, not per-deck lookups. The dialog handles language alternatives.
+ for(const c of d.cards){
+  const art=elem("div",undefined,"jp-event-preview-art"),img=elem("img",undefined,"jp-event-preview-image");
+  img.alt=displayCardText(c.name_jp);img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";
+  img.onerror=()=>{if(!grid.dataset.fallback){grid.dataset.fallback="1";grid.replaceWith(original());}};img.src=c.image_url;
+  art.append(img,elem("span","×"+c.count,"jp-event-preview-count"));grid.append(art);
+ }
+ bindEventDeckOpen(grid,r,d);return grid;
+}
 function renderDecks(){
  if(!current)return;const root=$("decks"),q=$("deckSearch").value.trim().toLowerCase(),map=new Map(current.decks.map(x=>[x.deck_code,x]));root.replaceChildren();
  for(const r of current.results){const d=map.get(r.deck_code),classification=current.deckLabels?.get(r.deck_code),labelText=eventDeckLabel(current,r.deck_code,d?.total_cards===60);if(q&&!String(r.deck_code||"").toLowerCase().includes(q)&&!labelText.toLowerCase().includes(q)&&!String(classification?.group_label||"").toLowerCase().includes(q)&&!d?.cards.some(c=>matchesName(c.name_jp,q)))continue;
  const a=elem("article",undefined,"deck");const rankHeading=elem("h3",jpRankLabel(r.rank));rankHeading.title=Number(r.rank)>0?"原始名次：第 "+r.rank+" 名":"";a.append(rankHeading);
  if(!r.deck_code){a.append(elem("p","官方未公開牌組","muted"));root.append(a);continue;}
- if(showThumbs&&codeOK(r.deck_code)){const img=elem("img",undefined,"thumb");img.loading="lazy";img.alt="官方牌組縮圖";img.referrerPolicy="no-referrer";img.src=deckImage(r.deck_code);img.decoding="async";img.onerror=()=>{img.replaceWith(elem("p","官方縮圖暫時無法顯示"+(d?"，可點選名次查看卡表":""),"muted"));};bindEventDeckOpen(img,r,d);a.append(img);}
+ if(showThumbs&&codeOK(r.deck_code))a.append(eventDeckPreview(r,d));
  if(d){bindEventDeckOpen(rankHeading,r,d);rankHeading.title+=(rankHeading.title?"｜":"")+"點擊查看完整牌組";}
  const label=elem("p",labelText,"event-deck-label");label.dataset.deckCode=r.deck_code;label.dataset.complete=String(d?.total_cards===60);label.classList.toggle("unclassified",!classification||["tie","unknown"].includes(classification.method));a.append(label);const row=elem("div",undefined,"row event-deck-actions");
  const copy=btn("複製代碼",async()=>{try{await navigator.clipboard.writeText(r.deck_code);copy.textContent="已複製";setTimeout(()=>{copy.textContent="複製代碼";},1500);}catch{window.prompt("請複製牌組代碼",r.deck_code);}});row.append(copy);
@@ -770,7 +786,7 @@ async function loadAccount(){
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
 
-const SITE_RELEASE="5.2.1",SITE_BUILD="20261209-jp-deck-full-art-v521";
+const SITE_RELEASE="5.2.1",SITE_BUILD="20261209-jp-deck-preview-v521";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);

@@ -416,3 +416,7 @@ On screens up to 700px, copy and edit buttons share one equal-width row with com
 Reconstruct the original recorded deck order/counts in a full-width grid, with a link to the Japanese official composite. Individual cards use a wider borderless layout. Chinese mode prefers exact Taiwan print art, then verified equal-effect reprints or same-type basic energy using the authenticated display-only lookup; unknown cards retain original art with a visible label. No deck composition, editor conversion or standard legality changes. Apply the display-image migration before deploying jp-research.
 
 Release correction: the Japanese layout and Chinese card image changes are a separate patch release, not a continuation of the international deck zoom feature. Earlier Japanese event button refinements are included in this release.
+
+
+### v5.2.1 follow-up: borderless Japanese event thumbnails
+Event-detail list previews are reconstructed from complete recorded card lists using lazy-loaded original print images, preserving card order and counts. The full deck dialog still handles language mapping. No extra deck-data API calls. Incomplete records or image errors use the original official composite. Other deck browser lists without full card data are unchanged.
