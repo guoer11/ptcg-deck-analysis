@@ -432,3 +432,7 @@ Restore a fixed 1.55 aspect-ratio preview slot to avoid zero-height lazy images 
 
 ## v5.2.2: Faster Japanese event detail loading
 Combine the event, rankings and deck records into one read-only SQL snapshot RPC, instead of three sequential REST queries. Existing authorization, data fields, missing-deck handling and live freshness remain unchanged. No client cache, image changes or UI changes. Apply migration before deploying jp-analysis.
+
+
+## v5.2.3: Allow zero rank weights
+Tier and trend accept integer weights 0–100 in descending order, with at least one positive value. Zero contributes no weighted points, but the original placing records, CSP, and average denominator remain unchanged. Blank fields are invalid, and zero-total periods show an explicit unavailable-share message. Existing defaults and account-local persistence remain unchanged.

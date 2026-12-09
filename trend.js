@@ -74,7 +74,7 @@ function trendCoverage(){
   const box=elem("div",undefined,"trend-sample");box.append(elem("strong","第"+(i===0?"一":"二")+"期"),elem("p",trendPeriodLabel(p)),elem("p",trendInteger(p.events)+" 場賽事 · "+trendInteger(p.total)+" 副完整入賞"),elem("p",trendInteger(p.total_csp)+" CSP · "+trendInteger(p.rankings)+" 筆排名"),elem("p",p.first_date?"實際收錄 "+p.first_date+" ～ "+p.last_date:"此期間尚無收錄資料","muted"));
   if($("trendMetric").value==="weighted")box.append(elem("p",(weightTotal(p)?.toLocaleString("zh-TW")??"—")+" 加權分"));root.append(box);
  }
- const warnings=[];if($("trendMetric").value==="weighted"&&[a,b].some(p=>p.total&&weightTotal(p)===null))warnings.push("名次統計不完整，請重新分析。");if(!a.total||!b.total)warnings.push("至少一期沒有完整入賞樣本，無法計算升降。");else if($("trendMetric").value==="csp"&&(!a.total_csp||!b.total_csp))warnings.push("至少一期沒有正值 CSP，無法比較 CSP 占比。");
+ const warnings=[];if($("trendMetric").value==="weighted"&&[a,b].some(p=>p.total&&weightTotal(p)===null))warnings.push("名次統計不完整，請重新分析。");if($("trendMetric").value==="weighted"&&[a,b].some(p=>p.total&&weightTotal(p)===0))warnings.push("至少一期依目前權重計算為 0 分，無法比較該期加權占比。");if(!a.total||!b.total)warnings.push("至少一期沒有完整入賞樣本，無法計算升降。");else if($("trendMetric").value==="csp"&&(!a.total_csp||!b.total_csp))warnings.push("至少一期沒有正值 CSP，無法比較 CSP 占比。");
  if(a.start<=b.end&&b.start<=a.end)warnings.push("兩段日期有重疊，請留意不是完全獨立樣本。");
  const cutoff=researchRetentionCutoff();if(cutoff&&[a,b].some(p=>p.start<cutoff))warnings.push("日期涵蓋已清理的舊環境，僅統計仍保留的資料。");
  if([a,b].some(p=>p.first_date&&(p.first_date>p.start||p.last_date<p.end)))warnings.push("實際收錄日期未涵蓋整段指定期間；可能尚未更新或期間內未舉辦賽事。");
