@@ -312,8 +312,8 @@ Deno.serve(async(req)=>{
    const names=[...new Set<string>(deck.cards.map((x:any)=>x.name_jp).filter((x:unknown)=>typeof x==="string"&&x.length>0&&x.length<=200))];
    const filter=encodeURIComponent("in.("+names.map(x=>'"'+x.replaceAll("\\","\\\\").replaceAll('"','\\"')+'"').join(",")+")");
    const results=await Promise.allSettled([
-    ids.length?db("card_name_mapping?jp_card_id=in.("+ids.join(",")+")&select=jp_card_id,jp_name,zh_name,tw_image_url"):Promise.resolve([]),
-    names.length?db("card_name_by_name?jp_name="+filter+"&select=jp_name,zh_name"):Promise.resolve([]),
+    ids.length?db("card_name_mapping_cache_v501?jp_card_id=in.("+ids.join(",")+")&select=jp_card_id,jp_name,zh_name,tw_image_url"):Promise.resolve([]),
+    names.length?db("card_name_by_name_cache_v501?jp_name="+filter+"&select=jp_name,zh_name"):Promise.resolve([]),
     names.length?db("card_name_overrides?jp_name="+filter+"&select=jp_name,zh_name"):Promise.resolve([])
    ]);
    const values=results.map(x=>x.status==="fulfilled"?x.value:[]);

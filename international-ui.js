@@ -13,7 +13,7 @@ function intRoute(page,restore=false){
  $(list?"intListMount":detail?"intDetailMount":"intAnalysisMount").append($("intWorkspace"));
  $("intWorkspace").hidden=false;
  $("intPageHeading").textContent=list?"國際賽事與牌組":detail?"國際賽事詳情":"國際版環境分析";
- $("intEventBack").hidden=!detail;$("intDetailDivisionField").hidden=!detail;$("intDetailDivision").value=$("intDivision").value;if(list)$("intUnavailable").hidden=true;$("intReload").hidden=detail;$("intFilterBox").hidden=detail;
+ $("intEventBack").hidden=!detail;$("intDetailDivisionField").hidden=!detail;$("intDetailDivision").value=$("intDivision").value;if(list)$("intUnavailable").hidden=true;$("intReload").hidden=detail;$("intReload").textContent=role==="admin"?"更新賽事清單":"重新讀取賽事清單";$("intFilterBox").hidden=detail;
  $("intEventField").hidden=!analysis;$("intTypeField").hidden=!list;$("intQueryField").hidden=!list;
  $("intLoad").hidden=!analysis;$("intRefresh").hidden=list||role!=="admin";
  $("intEventList").hidden=!list;$("intTabs").hidden=!analysis;$("intDetailTabs").hidden=!detail;

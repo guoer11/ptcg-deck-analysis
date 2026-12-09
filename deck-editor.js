@@ -100,7 +100,7 @@ function edImportInput(value,market){
 }
 async function edReadOfficial(market,code,valid,status){
  const payload={market,deck_code:code};let v=await researchCall("editor_import_official",payload);if(!valid())return null;
- if(v.missing?.length){for(const id of v.missing){if(!valid())return null;status("補讀官方卡牌 "+id+"…");await catalog("editor_source",{id,market,allow_partial:true});}if(!valid())return null;v=await researchCall("editor_import_official",payload);}
+ if(v.missing?.length){if(role!=="admin")throw Error("此牌組包含 "+v.missing.length+" 種尚未建檔的卡牌，請管理員補齊卡牌庫後再匯入。卡牌 ID："+v.missing.join("、"));for(const id of v.missing){if(!valid())return null;status("補讀官方卡牌 "+id+"…");await catalog("editor_source",{id,market,allow_partial:true});}if(!valid())return null;v=await researchCall("editor_import_official",payload);}
  if(!valid())return null;if(v.total!==60||!Array.isArray(v.cards)||v.market!==market||v.code!==code)throw Error("未能取得完整60張官方牌表");
  const cards=edMerge(v.cards);if(cards.reduce((n,c)=>n+c.count,0)!==60||cards.some(c=>c.market!==market))throw Error("官方牌組張數或市場不符");return cards;
 }
@@ -135,7 +135,7 @@ async function edConvert(issue=false){
   const original=ed.cards.map(edCard),work=await liveTaiwanWork(original,valid);if(!valid())return;const jp=work.filter(c=>c.market==="JP").map(c=>c.card_id),tw=work.filter(c=>c.market==="TW").map(c=>c.card_id),payload={jp,tw,preference:$("editorPreference").value};
   let v=await researchCall("editor_standard_mapping",payload);
   if(!valid())return;
-  if(v.missing?.length){for(const id of v.missing){if(!valid())return;$("editorStatus").textContent="補讀日本官方舊印刷卡牌 "+id+"…";await catalog("editor_source",{id});}if(!valid())return;v=await researchCall("editor_standard_mapping",payload);}
+  if(v.missing?.length){if(role!=="admin")throw Error("有 "+v.missing.length+" 種日本卡牌尚未建檔，請管理員補齊卡牌庫後再轉換；原始牌組已保留。卡牌 ID："+v.missing.join("、"));for(const id of v.missing){if(!valid())return;$("editorStatus").textContent="補讀日本官方舊印刷卡牌 "+id+"…";await catalog("editor_source",{id});}if(!valid())return;v=await researchCall("editor_standard_mapping",payload);}
   if(!valid())return;if(!Array.isArray(v.rows))throw Error("尚未取得完整的標準清單對照結果");
   const before=edTotal(),next=edMerge(work.map((c,i)=>{const mapped=edApplyMapping([c],v)[0];return edStandardOK(mapped)?mapped:original[i].market==="EN"?original[i]:mapped;}));if(next.reduce((n,c)=>n+c.count,0)!==before)throw Error("轉換張數不一致");ed.cards=next;edChanged();
   const verified=ed.cards.filter(edStandardOK).reduce((n,c)=>n+c.count,0);

@@ -130,7 +130,7 @@ function renderDetail(){
  eventSizeFill($("eventSizeDetail"),e);
 
  $("syncState").textContent=stateLabel(e.sync_state)+"｜最後同步 "+time(e.last_sync_at)+"｜未公開牌組 "+unpublished+(e.sync_error?"｜"+e.sync_error:"");
- $("syncState").className=missing.length?"warn":"ok";coverage();renderDecks();renderStats();
+ $("syncState").className=missing.length?"warn":"ok";$("resume").hidden=role!=="admin"||!missing.length;coverage();renderDecks();renderStats();
 }
 const deckTypeDisplayLabel=label=>label==="尚未分類"?"其他":label;
 function eventDeckLabel(snapshot,code,complete){
@@ -182,12 +182,12 @@ function prepareDeckModal(r){
 }
 function quickDeckMapping(v){return {byId:new Map((v.exact||[]).map(x=>[String(x.jp_card_id),x])),byName:new Map((v.officialNames||[]).map(x=>[x.jp_name,{zh:x.zh_name}])),manual:new Map((v.manual||[]).map(x=>[x.jp_name,x.zh_name])),incomplete:!!v.mappingIncomplete};}
 async function openBrowserDeck(r){
- if(role!=="admin"||!codeOK(r.deck_code))return;
+ if(!canResearch()||!codeOK(r.deck_code))return;
  const ticket=++deckModalTicket,epoch=sessionEpoch,code=r.deck_code;
  activeDeck=null; $("ruleModalActions").hidden=true;$("editorModalActions").hidden=true;$("modalCount").textContent="正在讀取這副牌組的卡表及繁中對照…";
  $("cardList").replaceChildren(elem("p","正在載入個別卡牌…","muted"));$("textCardRows").replaceChildren();$("textDetails").open=false;$("textDetails").querySelector("summary").textContent="卡牌明細（載入中）";
  prepareDeckModal(r);
- const valid=()=>ticket===deckModalTicket&&epoch===sessionEpoch&&$("modal").open;
+ const valid=()=>ticket===deckModalTicket&&epoch===sessionEpoch&&$("modal").open&&canResearch();
  try{
   let v=quickDeckCache.get(code);
   if(!v||Date.now()-v.at>60000){const data=await researchCall("deck_detail",{deck_code:code});if(!valid())return;if(!data.deck||data.deck.deck_code!==code||data.deck.total_cards!==60||!Array.isArray(data.deck.cards))throw Error("牌組資料不完整");
@@ -212,8 +212,8 @@ $("cardSearch").oninput=renderStats;$("category").onchange=renderStats;
 function tab(stats){if(stats)showPage("analysis");else showPage("eventDetail");}
 $("tabDeck").onclick=()=>tab(false);$("tabStats").onclick=()=>tab(true);
 async function complete(id,codes){$("progress").max=Math.max(1,codes.length);$("progress").value=0;let added=0,cached=0;for(const code of codes){await pause();const d=await edge("deck",{event_id:id,deck_code:code});d.cached?cached++:added++;$("progress").value=added+cached;log(code+"：60 張"+(d.cached?"（已有，未重新下載）":"（新增）"));}const s=await edge("finish",{event_id:id});log("新增 "+added+" 副，已存在 "+cached+" 副，待補 "+s.missing+" 副，未公開牌組 "+s.unpublished+" 筆。");await refresh();await loadEvent(id);}
-$("resume").onclick=()=>guarded(async()=>{if(!current)return;resetLog();await complete(current.event.event_id,current.missing);});
-$("verify").onclick=()=>guarded(async()=>{if(!current)return;resetLog();const id=current.event.event_id,codes=[...new Set(current.results.map(x=>x.deck_code).filter(codeOK))];if(current.missing.length)throw Error("尚有待補牌組，請先補齊");await complete(id,codes);});
+$("resume").onclick=()=>guarded(async()=>{if(role!=="admin"||!current)return;resetLog();await complete(current.event.event_id,current.missing);});
+$("verify").onclick=()=>guarded(async()=>{if(role!=="admin"||!current)return;resetLog();const id=current.event.event_id,codes=[...new Set(current.results.map(x=>x.deck_code).filter(codeOK))];if(current.missing.length)throw Error("尚有待補牌組，請先補齊");await complete(id,codes);});
 
 let eventStopRequested=false,eventBatchActive=false,eventKnown=new Map(),scanComplete=false,scanScope=null;
 const scanCache=new Map(),SCAN_CACHE_TTL=5*60*1000,SCAN_CACHE_MAX=8;
@@ -715,7 +715,7 @@ async function loadAccount(){
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
 
-const SITE_RELEASE="5.1.0",SITE_BUILD="20261209-international-auto";
+const SITE_RELEASE="5.1.1",SITE_BUILD="20261209-member-deck-detail";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);
