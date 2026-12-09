@@ -150,26 +150,39 @@ function intBrowseLoad(){
    }catch(err){if(ok())status.textContent="批次快取讀取失敗："+err.message+"；可按重新讀取縮圖。";return;}
   }
   if(!ok())return;
-  status.textContent="已載入 "+done()+"／"+wanted.length+" 副牌組；未收錄牌組逐步補讀。";
-  // Only actual cache misses reach the original paced source lookup.
+  status.textContent="已載入 "+done()+"／"+wanted.length+" 副牌組；未收錄牌組每批最多 4 副補讀。";
+  // Only actual cache misses reach the bounded, paced source lookup.
   const pending=wanted.filter(x=>!intPreviewCache.has(String(x.tp_id))&&!unpublished.has(String(x.tp_id)));
   if(!pending.length){status.textContent="本頁已載入 "+done()+"／"+wanted.length+" 副牌組。"+(done()<wanted.length?"可按重新讀取縮圖。":"");return;}
   const sourceWork=async()=>{
-  for(let i=0;i<pending.length;i++){
-   const x=pending[i],key=String(x.tp_id),preview=previews.get(key);
-   if(!ok())return;
-   if(!preview)continue;
-   if(intPreviewCache.has(key)){intMiniFill(preview,intPreviewCache.get(key));continue;}
-   while(intBusy&&ok())await new Promise(r=>setTimeout(r,150));
-   if(!ok())return;
-   preview.replaceChildren(elem("small","讀取未收錄牌組…","muted"));
-   try{const d=await intFetchDeck(x,s);if(!ok())return;intMiniFill(preview,d);}
-   catch(err){if(!ok())return;failed++;preview.replaceChildren(elem("small","縮圖讀取失敗："+err.message,"muted"));if(/429|timeout|aborted|逾時|HTTP 403|HTTP 503|正在更新|容量保護/i.test(err.message)){stopped=true;break;}}
-   if(!ok())return;
-   status.textContent="已載入 "+done()+"／"+wanted.length+" 副牌組"+(failed?"，"+failed+" 副失敗":"")+"。";
-   if(i<pending.length-1)await new Promise(r=>setTimeout(r,900));
-  }
-  if(ok())status.textContent="本頁已載入 "+done()+"／"+wanted.length+" 副牌組。"+(stopped?"來源暫時限制、更新中或逾時；":failed?"部分縮圖未能讀取；":"")+(done()<wanted.length?"可按重新讀取縮圖。":"");
+   const batchSize=4;
+   for(let i=0;i<pending.length;i+=batchSize){
+    if(!ok()||stopped)return;
+    while(intBusy&&ok())await new Promise(r=>setTimeout(r,150));
+    if(!ok())return;
+    const batch=pending.slice(i,i+batchSize);
+    // One row at a time: at most four automatic source requests in flight.
+    await Promise.all(batch.map(async x=>{
+     const key=String(x.tp_id),preview=previews.get(key);
+     if(!ok()||!preview||stopped)return;
+     if(intPreviewCache.has(key)){intMiniFill(preview,intPreviewCache.get(key));return;}
+     preview.replaceChildren(elem("small","讀取未收錄牌組…","muted"));
+     try{const d=await intFetchDeck(x,s);if(!ok())return;intMiniFill(preview,d);}
+     catch(err){
+      if(!ok())return;
+      failed++;const message=String(err?.message||err);
+      preview.replaceChildren(elem("small","縮圖讀取失敗："+message,"muted"));
+      if(/429|timeout|aborted|逾時|HTTP 403|HTTP 503|正在更新|容量保護|Too Many Requests|rate.limit|Forbidden|Service Unavailable/i.test(message))stopped=true;
+     }
+     if(ok())status.textContent="已載入 "+done()+"／"+wanted.length+" 副牌組"+(failed?"，"+failed+" 副失敗":"")+"。";
+    }));
+    if(!ok()||stopped)break;
+    if(i+batchSize<pending.length)await new Promise(r=>setTimeout(r,900));
+   }
+   if(ok()){
+    if(stopped)for(const x of pending){const key=String(x.tp_id),preview=previews.get(key);if(preview&&!intPreviewCache.has(key)&&preview.textContent.includes("等待載入縮圖"))preview.replaceChildren(elem("small","來源暫時限制，已暫停補讀","muted"));}
+    status.textContent="本頁已載入 "+done()+"／"+wanted.length+" 副牌組。"+(stopped?"來源暫時限制、更新中或逾時；已停止後續批次。":failed?"部分縮圖未能讀取；":"")+(done()<wanted.length?"可按重新讀取縮圖。":"");
+   }
   };
   // Only external/missing deck reads share the paced queue. Cache-only batches never wait behind them.
   intPreviewQueue=intPreviewQueue.catch(()=>{}).then(sourceWork);

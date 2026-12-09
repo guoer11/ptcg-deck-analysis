@@ -444,3 +444,7 @@ Run cache-only page batches immediately instead of waiting behind the serial ext
 
 ## v5.2.5: Hide disabled rank bands in weighted charts
 Hide zero-weight bands from the weighted chart legend, tooltip and score boxes in the Tier view and exported Tier image. Remaining boxes evenly fill the width. Active bands with a zero result still show 0 points. Settings, source ranking records, averages and calculations remain unchanged.
+
+
+## v5.2.6: Four-deck parallel first-load previews
+Keep the existing cache-only page batch (up to 16). For uncached published decks, fetch up to four simultaneously, render each as it completes, and pause 900 ms between groups. The existing source queue prevents overlapping automatic groups across pages. Stop subsequent batches on rate limits, access restrictions, timeouts, capacity protection or concurrent-update errors; no automatic retries. Existing in-flight per-deck deduplication, session/page guards, source leases and storage behavior remain unchanged. No historical prefetch or database migration.
