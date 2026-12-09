@@ -230,3 +230,6 @@ img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
 
 /* Japanese event deck cards: thumbnail and rank open the details; editor handles conversion. */
 .event-deck-open{cursor:pointer}.event-deck-open:focus-visible{outline:2px solid #316da6;outline-offset:2px}.deck h3.event-deck-open:hover{color:#19579b}
+
+/* Mobile Japanese event deck actions: two equal buttons, official link below. */
+@media(max-width:700px){#decks .event-deck-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:center}#decks .event-deck-actions>button{width:100%;min-width:0;min-height:44px;padding:6px 2px;font-size:12px;line-height:1.3;white-space:nowrap}#decks .event-deck-actions>a{grid-column:1/-1;font-size:13px;padding:3px 0}#decks .event-deck-actions>.warn{font-size:12px;text-align:center}}

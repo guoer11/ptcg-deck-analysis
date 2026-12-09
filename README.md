@@ -406,3 +406,7 @@ International deck zoom displays the complete layout, followed by a separate ind
 
 ### v5.2.0 follow-up: simplify Japanese event deck cards
 Remove redundant detail and direct conversion buttons from the event deck list. Thumbnail or rank opens the existing deck dialog, including when thumbnails are hidden/unavailable. Keep copy code, editor and official list; conversion remains in the editor. Dialog controls and other pages are unchanged.
+
+
+### v5.2.0 follow-up: mobile Japanese event card actions
+On screens up to 700px, copy and edit buttons share one equal-width row with compact labels and a 44px minimum touch height; the official link remains below. Desktop and other pages are unchanged.
