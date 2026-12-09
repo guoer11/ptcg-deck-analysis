@@ -241,10 +241,10 @@ Deno.serve(async(req)=>{
   const raw=await req.text();if(raw.length>50000)return reply({error:"Payload too large"},413);const p=JSON.parse(raw);
   if(p.action==="lookup"){
    if(!Array.isArray(p.ids)||p.ids.length>500||p.ids.some((x:any)=>!idOK(x)))return reply({error:"Invalid ids"},400);
-   const ids=[...new Set<string>(p.ids)];const exact=ids.length?await db("card_name_mapping?jp_card_id=in.("+ids.join(",")+")&select=jp_card_id,jp_name,zh_name,tw_image_url"):[];const names=p.names??[];
+   const ids=[...new Set<string>(p.ids)];const exact=ids.length?await db("card_name_mapping_cache_v501?jp_card_id=in.("+ids.join(",")+")&select=jp_card_id,jp_name,zh_name,tw_image_url"):[];const names=p.names??[];
    if(!Array.isArray(names)||names.length>200||names.some((x:any)=>typeof x!=="string"||!x||x.length>200))return reply({error:"Invalid names"},400);
    const filter=encodeURIComponent("in.("+names.map((x:string)=>'"'+x.replaceAll("\\","\\\\").replaceAll('"','\\"')+'"').join(",")+")");
-   const officialNames=names.length?await db("card_name_by_name?jp_name="+filter+"&select=jp_name,zh_name"):[];
+   const officialNames=names.length?await db("card_name_by_name_cache_v501?jp_name="+filter+"&select=jp_name,zh_name"):[];
    const manual=names.length?await db("card_name_overrides?jp_name="+filter+"&select=jp_name,zh_name"):[];
    return reply({exact,officialNames,manual});
   }
@@ -262,7 +262,7 @@ Deno.serve(async(req)=>{
   if(p.action==="detail_status"){const [jp,tw]=await Promise.all(["jp","tw"].map(async region=>({region,total:await count(table(region)),ready:await count(table(region),"&effect_key=not.is.null"),pending:await count(table(region),"&detail_checked_at=is.null"),partial:await count(table(region),"&detail_checked_at=not.is.null&effect_key=is.null")})));return reply({jp,tw});}
   if(p.action==="detail_list"){const {region}=regionScope(p),after=p.after??"",retry=p.retry===true;if(after!==""&&!idOK(after))return reply({error:"Invalid cursor"},400);return reply({rows:await db(table(region)+"?select=card_id,name&"+(retry?"effect_key=is.null":"detail_checked_at=is.null")+(after?"&card_id=gt."+after:"")+"&order=card_id.asc&limit=30")});}
   if(p.action==="detail_card"){const {region}=regionScope(p),id=p.id;if(!idOK(id))return reply({error:"Invalid id"},400);const rows=await db(table(region)+"?card_id=eq."+id+"&select=card_id,name,hp,effect_key");if(rows.length!==1)return reply({error:"Unknown card"},404);if(rows[0].effect_key)return reply({cached:true,complete:true});const source=region==="jp"?JP+"/card-search/details.php/card/"+id:TW+"/tw/card-search/detail/"+id+"/";const html=await official(source),card=parseCard(region,id,html,source);if(card.name!==rows[0].name)throw Error("官方卡名與原資料不同，未覆蓋");const details=await detailPayload(region,id,html,card.name,card.hp);await patchCatalog(region,"card_id=eq."+id,{...details,...(rows[0].hp==null&&card.hp!=null?{hp:card.hp}:{})});return reply({complete:details.gameplay.complete,name:card.name});}
-  if(p.action==="status")return reply({jp:await count("jp_card_catalog"),tw:await count("tw_card_catalog"),matched:await count("card_name_mapping"),nameMatched:await count("card_name_by_name"),repairPending:await count("card_catalog_repair_pending"),sync:await db("card_catalog_sync?select=*&order=last_sync_at.desc.nullslast&limit=100")});
+  if(p.action==="status")return reply({jp:await count("jp_card_catalog"),tw:await count("tw_card_catalog"),matched:await count("card_name_mapping_cache_v501"),nameMatched:await count("card_name_by_name_cache_v501"),repairPending:await count("card_catalog_repair_pending"),sync:await db("card_catalog_sync?select=*&order=last_sync_at.desc.nullslast&limit=100")});
   if(p.action==="repair_list"){
    return reply({pending:await db("card_catalog_repair_pending?select=card_id,name,set_code&order=card_id.asc&limit=40")});
   }

@@ -446,7 +446,7 @@ async function loadCatalogMapping(){
  const n=Math.max(Math.ceil(ids.length/300),Math.ceil(names.length/40));
  for(let i=0;i<n;i++)tasks.push({ids:ids.slice(i*300,(i+1)*300),names:names.slice(i*40,(i+1)*40)});
  let next=0,failed=0;
- async function worker(){while(valid()&&next<tasks.length){const task=tasks[next++];try{const v=await catalog("lookup",task);if(!valid())return;for(const m of v.exact||[])byId.set(String(m.jp_card_id),m);for(const m of v.officialNames||[])byName.set(m.jp_name,{zh:m.zh_name});for(const m of v.manual||[])manual.set(m.jp_name,m.zh_name);}catch(e){if(valid()){failed++;log("卡牌對照部分讀取失敗："+e.message);}}}}
+ async function worker(){while(valid()&&next<tasks.length){const task=tasks[next++];try{let v;try{v=await catalog("lookup",task);}catch(e){if(!valid()||(![500,502,503,504,408].includes(e.status)&&!catalogRetryable(e)))throw e;await new Promise(r=>setTimeout(r,1000));if(!valid())return;v=await catalog("lookup",task);}if(!valid())return;for(const m of v.exact||[])byId.set(String(m.jp_card_id),m);for(const m of v.officialNames||[])byName.set(m.jp_name,{zh:m.zh_name});for(const m of v.manual||[])manual.set(m.jp_name,m.zh_name);}catch(e){if(valid()){failed++;log("卡牌對照部分讀取失敗："+e.message);}}}}
  $("eventMappingStatus").textContent="繁中對照載入中…";
  await Promise.all(Array.from({length:Math.min(3,tasks.length)},()=>worker()));
  if(!valid())return;
@@ -645,7 +645,7 @@ async function loadAccount(){
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
 
-const SITE_RELEASE="5.0.0",SITE_BUILD="20261208-role-division";
+const SITE_RELEASE="5.0.1",SITE_BUILD="20261209-card-mapping-cache";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);
