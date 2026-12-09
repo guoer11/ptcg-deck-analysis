@@ -227,3 +227,6 @@ img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
 
 /* Individual cards in the international deck dialog, matching Japanese deck details. */
 .intl-zoom-individual{padding:12px 16px 6px}.intl-zoom-individual h3{margin:8px 0 14px;font-size:18px}#intDeckZoomCards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}#intDeckZoomCards .cardline{padding:6px;min-width:0;text-align:center}#intDeckZoomCards .intl-card-qty{font-size:14px;border:1px solid #fff;border-radius:7px;box-shadow:0 1px 3px #0005}#intDeckZoomCards img{cursor:zoom-in}#intDeckZoomCards img:focus-visible{outline:2px solid #316da6;outline-offset:-2px}.intl-zoom-print{display:block;color:#64748b;font-size:11px;overflow-wrap:anywhere}@media(max-width:700px){.intl-zoom-individual{padding:10px}#intDeckZoomCards{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#intDeckZoomCards .intl-card-qty{font-size:12px}}
+
+/* Japanese event deck cards: thumbnail and rank open the details; editor handles conversion. */
+.event-deck-open{cursor:pointer}.event-deck-open:focus-visible{outline:2px solid #316da6;outline-offset:2px}.deck h3.event-deck-open:hover{color:#19579b}

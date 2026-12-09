@@ -156,15 +156,21 @@ async function loadEventDeckLabels(snapshot){
  else for(const label of $("decks").querySelectorAll(".event-deck-label")){const code=label.dataset.deckCode;label.textContent=eventDeckLabel(snapshot,code,label.dataset.complete==="true");label.classList.toggle("unclassified",!snapshot.deckLabels.has(code)||["tie","unknown"].includes(snapshot.deckLabels.get(code)?.method));}
 }
 function jpRankLabel(rank){const n=Number(rank);if(!Number.isSafeInteger(n)||n<1)return "名次未提供";if(n===1)return "冠軍";if(n===2)return "亞軍";if(n<=4)return "四強";if(n<=8)return "8強";if(n<=16)return "16強";return "第 "+n+" 名";}
+function bindEventDeckOpen(node,r,d){
+ if(!d)return;
+ node.classList.add("event-deck-open");node.tabIndex=0;node.setAttribute("role","button");node.setAttribute("aria-label",jpRankLabel(r.rank)+"：查看完整牌組");
+ node.onclick=()=>openDeck(r,d);node.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openDeck(r,d);}};
+}
 function renderDecks(){
  if(!current)return;const root=$("decks"),q=$("deckSearch").value.trim().toLowerCase(),map=new Map(current.decks.map(x=>[x.deck_code,x]));root.replaceChildren();
  for(const r of current.results){const d=map.get(r.deck_code),classification=current.deckLabels?.get(r.deck_code),labelText=eventDeckLabel(current,r.deck_code,d?.total_cards===60);if(q&&!String(r.deck_code||"").toLowerCase().includes(q)&&!labelText.toLowerCase().includes(q)&&!String(classification?.group_label||"").toLowerCase().includes(q)&&!d?.cards.some(c=>matchesName(c.name_jp,q)))continue;
  const a=elem("article",undefined,"deck");const rankHeading=elem("h3",jpRankLabel(r.rank));rankHeading.title=Number(r.rank)>0?"原始名次：第 "+r.rank+" 名":"";a.append(rankHeading);
  if(!r.deck_code){a.append(elem("p","官方未公開牌組","muted"));root.append(a);continue;}
- if(showThumbs&&codeOK(r.deck_code)){const img=elem("img",undefined,"thumb");img.loading="lazy";img.alt="官方牌組縮圖";img.referrerPolicy="no-referrer";img.src=deckImage(r.deck_code);img.decoding="async";img.onerror=()=>{img.replaceWith(elem("p","官方縮圖暫時無法顯示","muted"));};img.onclick=()=>openDeck(r,d);a.append(img);}
+ if(showThumbs&&codeOK(r.deck_code)){const img=elem("img",undefined,"thumb");img.loading="lazy";img.alt="官方牌組縮圖";img.referrerPolicy="no-referrer";img.src=deckImage(r.deck_code);img.decoding="async";img.onerror=()=>{img.replaceWith(elem("p","官方縮圖暫時無法顯示"+(d?"，可點選名次查看卡表":""),"muted"));};bindEventDeckOpen(img,r,d);a.append(img);}
+ if(d){bindEventDeckOpen(rankHeading,r,d);rankHeading.title+=(rankHeading.title?"｜":"")+"點擊查看完整牌組";}
  const label=elem("p",labelText,"event-deck-label");label.dataset.deckCode=r.deck_code;label.dataset.complete=String(d?.total_cards===60);label.classList.toggle("unclassified",!classification||["tie","unknown"].includes(classification.method));a.append(label);const row=elem("div",undefined,"row");
  const copy=btn("複製代碼",async()=>{try{await navigator.clipboard.writeText(r.deck_code);copy.textContent="已複製";setTimeout(()=>{copy.textContent="複製代碼";},1500);}catch{window.prompt("請複製牌組代碼",r.deck_code);}});row.append(copy);
- if(d){row.append(btn("牌組詳情",()=>openDeck(r,d)));if(canResearch()&&d.total_cards===60&&typeof editorImport==="function"){row.append(btn("轉換台灣牌組",()=>editorImport(r.deck_code,true,labelText)),btn("編輯牌組",()=>editorImport(r.deck_code,false,labelText)));}}else row.append(elem("span","待補","warn"));
+ if(d){if(canResearch()&&d.total_cards===60&&typeof editorImport==="function")row.append(btn("編輯牌組",()=>editorImport(r.deck_code,false,labelText)));}else row.append(elem("span","待補","warn"));
  if(codeOK(r.deck_code)){const link=elem("a","官方卡表");link.href="https://www.pokemon-card.com/deck/confirm.html/deckID/"+r.deck_code;link.target="_blank";link.rel="noopener noreferrer";row.append(link);}a.append(row);root.append(a);
  }
 }
@@ -715,7 +721,7 @@ async function loadAccount(){
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
 
-const SITE_RELEASE="5.2.0",SITE_BUILD="20261209-international-deck-individual";
+const SITE_RELEASE="5.2.0",SITE_BUILD="20261209-event-deck-actions";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);

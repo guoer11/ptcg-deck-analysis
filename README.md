@@ -402,3 +402,7 @@ Click a loaded international deck thumbnail in event browsing or construction an
 
 ### v5.2.0 follow-up: individual international card images
 International deck zoom displays the complete layout, followed by a separate individual-card image grid (six columns on desktop, three on narrow screens), with card names, print numbers, quantities and the shared card-image gallery. The optional text list and deck actions remain. Uses existing loaded deck data and lazy image loading; no backend or database change.
+
+
+### v5.2.0 follow-up: simplify Japanese event deck cards
+Remove redundant detail and direct conversion buttons from the event deck list. Thumbnail or rank opens the existing deck dialog, including when thumbnails are hidden/unavailable. Keep copy code, editor and official list; conversion remains in the editor. Dialog controls and other pages are unchanged.
