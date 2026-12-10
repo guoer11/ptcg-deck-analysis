@@ -181,8 +181,8 @@ function edPreviewLayout(n){
 }
 function edPreviewPosition(layout,i){return {x:layout.pad+(i%layout.cols)*(layout.cardW+layout.gap),y:layout.pad+Math.floor(i/layout.cols)*layout.pitchY};}
 function edPreviewFitWidth(layout,panelHeight,headHeight,toolbarHeight){
- const available=panelHeight-Math.max(60,headHeight)-toolbarHeight-76;
- return Math.min(920,Math.max(1,Math.floor(Math.max(0,available)*layout.width/layout.height)));
+ const available=panelHeight-Math.max(60,headHeight)-toolbarHeight-28;
+ return Math.min(1020,Math.max(1,Math.floor(Math.max(0,available)*layout.width/layout.height)));
 }
 function edFitPreview(){
  const root=$("editorDeckPreview"),panel=$("editorPanel");

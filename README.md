@@ -455,3 +455,6 @@ Keep the existing editable card groups, controls and drag order. Add a read-only
 
 ### v5.2.7 follow-up: fit the editor composite on desktop
 Cap preview width at 920 CSS pixels and reduce further based on actual editor viewport and sticky header/toolbar height, preserving card proportions and all rows. Refit on card-count and responsive size changes. Mobile preview and PNG export geometry/resolution remain unchanged.
+
+### v5.2.7 follow-up: slightly enlarge desktop composite
+Raise desktop cap to 1020 CSS pixels, reduce the height reserve from 76 to 28 pixels and trim the preview section's vertical padding. Preserve fit-to-viewport sizing, mobile behavior and PNG rendering.
