@@ -462,3 +462,7 @@ Raise desktop cap to 1020 CSS pixels, reduce the height reserve from 76 to 28 pi
 
 ## v5.2.8: Main-category editor opens separately
 New and Edit open a dedicated nested dialog instead of an inline form below the family list. Keep list scroll position, use visible editor title and sticky save/cancel controls, show validation/errors inside the editor and prevent closing while saving. Existing grouping, card art, authorization and data logic remain unchanged.
+
+
+## v5.3.0: Delegated administrator roles
+The existing protected app_metadata administrator is the highest administrator. Authorized verified Google members can be assigned member/admin via the owner-only membership API. All existing member records default to member. Delegated admins keep existing data management capabilities but cannot list, change, or remove membership. Owner capability is checked server-side independently of admin status. Deploy preparation migration, then jp-analysis, then role activation migration; do not activate before the owner gate is deployed. Personal decks and favorites remain account-isolated. New delegates default to Masters, owner retains Juniors.

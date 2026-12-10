@@ -48,13 +48,13 @@ async function authenticate(req:Request){
  const bearer=req.headers.get("authorization");
  if(bearer?.startsWith("Bearer ")){
   const res=await fetch(url+"/auth/v1/user",{headers:{apikey:key,Authorization:bearer},signal:AbortSignal.timeout(10000)});
-  if(res.ok){const user=await res.json();const role=await db("rpc/analysis_role_v500",{p_user:user.id});if(["admin","member"].includes(role))return {role,id:user.id};}
+  if(res.ok){const user=await res.json();const access=await db("rpc/analysis_access_v530",{p_user:user.id});if(["admin","member"].includes(access?.role))return {role:access.role,id:user.id,owner:access.owner===true};}
   return null;
  }
  const token=req.headers.get("x-test-token")??"";
  if(!token||token.length>128||Date.now()>EXPIRES)return null;
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token)))).map(x=>x.toString(16).padStart(2,"0")).join("");
- return hash===HASH?{role:"sample",id:null}:null;
+ return hash===HASH?{role:"sample",id:null,owner:false}:null;
 }
 Deno.serve(async(req)=>{
  const origin=req.headers.get("origin");
@@ -64,10 +64,10 @@ Deno.serve(async(req)=>{
   const access=await authenticate(req);if(!access)return reply({error:"尚未取得網站授權，請聯絡管理者"},401);const role=access.role;
   const text=await req.text();if(text.length>50000)return reply({error:"Payload too large"},413);
   const p=JSON.parse(text);
-  if(p.action==="access")return reply({role,user_id:access.id});
+  if(p.action==="access")return reply({role,user_id:access.id,can_manage_members:access.owner===true});
   if(["member_list","member_save","member_remove","member_note"].includes(p.action)){
-   if(role!=="admin")return reply({error:"僅管理者可管理會員"},403);
-   if(p.action==="member_list")return reply({rows:await db("analysis_members?select=email,note,enabled,created_at,updated_at&order=created_at.desc&limit=1000")});
+   if(role!=="admin"||access.owner!==true)return reply({error:"僅最高管理者可管理會員"},403);
+   if(p.action==="member_list")return reply({rows:await db("analysis_members?select=email,note,enabled,member_role,created_at,updated_at&order=created_at.desc&limit=1000")});
    const email=String(p.email??"").trim().toLowerCase();
    if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return reply({error:"電子郵件格式錯誤"},400);
    const filter=url+"/rest/v1/analysis_members?"+new URLSearchParams({email:"eq."+email});
@@ -85,7 +85,8 @@ Deno.serve(async(req)=>{
      if(!(await r.json()).length)return reply({error:"找不到該會員"},404);
     }else{
      if(typeof p.enabled!=="boolean")return reply({error:"授權狀態錯誤"},400);
-     await db("analysis_members?on_conflict=email",{email,enabled:p.enabled,updated_at:new Date().toISOString(),...(hasNote?{note}:{})},"resolution=merge-duplicates,return=minimal");
+     if(Object.hasOwn(p,"member_role")&&!["member","admin"].includes(p.member_role))return reply({error:"權限設定錯誤"},400);
+     await db("analysis_members?on_conflict=email",{email,enabled:p.enabled,updated_at:new Date().toISOString(),...(hasNote?{note}:{}),...(Object.hasOwn(p,"member_role")?{member_role:p.member_role}:{})},"resolution=merge-duplicates,return=minimal");
     }
    }
    return reply({ok:true});
@@ -93,7 +94,7 @@ Deno.serve(async(req)=>{
   if(role==="member"&&!["events","event"].includes(p.action))return reply({error:"資料管理僅限管理者"},403);
   if(p.action==="events"){
    const offset=p.offset??0;if(!Number.isInteger(offset)||offset<0||offset>10000)return reply({error:"Invalid offset"},400);
-   return reply({role,user_id:access.id,events:await db("jp_events?select=*&order=event_date.desc,event_id.desc&limit=100&offset="+offset+(role==="sample"?"&event_id=eq."+EVENT:""))});
+   return reply({role,user_id:access.id,can_manage_members:access.owner===true,events:await db("jp_events?select=*&order=event_date.desc,event_id.desc&limit=100&offset="+offset+(role==="sample"?"&event_id=eq."+EVENT:""))});
   }
   const id=p.event_id;if(!validId(id)||(role==="sample"&&id!==EVENT))return reply({error:"Not authorized for event"},403);
   if(p.action==="event")return reply(await getEvent(id));
