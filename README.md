@@ -466,3 +466,7 @@ New and Edit open a dedicated nested dialog instead of an inline form below the 
 
 ## v5.3.0: Delegated administrator roles
 The existing protected app_metadata administrator is the highest administrator. Authorized verified Google members can be assigned member/admin via the owner-only membership API. All existing member records default to member. Delegated admins keep existing data management capabilities but cannot list, change, or remove membership. Owner capability is checked server-side independently of admin status. Deploy preparation migration, then jp-analysis, then role activation migration; do not activate before the owner gate is deployed. Personal decks and favorites remain account-isolated. New delegates default to Masters, owner retains Juniors.
+
+
+## v5.3.1: Navigation order
+Move International events above Taiwan events in the shared sidebar. All existing navigation destinations and access restrictions remain unchanged.
