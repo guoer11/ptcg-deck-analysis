@@ -448,3 +448,7 @@ Hide zero-weight bands from the weighted chart legend, tooltip and score boxes i
 
 ## v5.2.6: Four-deck parallel first-load previews
 Keep the existing cache-only page batch (up to 16). For uncached published decks, fetch up to four simultaneously, render each as it completes, and pause 900 ms between groups. The existing source queue prevents overlapping automatic groups across pages. Stop subsequent batches on rate limits, access restrictions, timeouts, capacity protection or concurrent-update errors; no automatic retries. Existing in-flight per-deck deduplication, session/page guards, source leases and storage behavior remain unchanged. No historical prefetch or database migration.
+
+
+## v5.2.7: Deck editor composite preview and PNG
+Keep the existing editable card groups, controls and drag order. Add a read-only nine-column white-background deck composite below the editor, with centered white circular quantity badges and no title banner. Preview and PNG share the same logical card geometry and current editor order/counts, including distinct printings; missing images retain card name and count. Move copy list, PNG export and official deck builder link into the sticky editor toolbar; remove the Taiwan card ID copy button. No database or mapping changes.
