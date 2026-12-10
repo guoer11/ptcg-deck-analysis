@@ -126,7 +126,7 @@ window.addEventListener("popstate",async e=>{
  const here=navEntries.get(navCurrent);
  if(!target||!here){navPending=false;if(e.state?.ptcgNav){navRestoring=true;try{navBaseShow("jp");}finally{navRestoring=false;navRoot();}}return;}
  // Editing dialogs keep their existing cancel/dirty checks. Never silently discard a draft.
- const protectedId=["editorPicker","editorImportDialog","rulePicker","tierExportDialog","trendExportDialog","tierFamilyDialog","editorPanel"].find(id=>$(id).open);
+ const protectedId=["editorPicker","editorImportDialog","rulePicker","tierExportDialog","trendExportDialog","tierFamilyEditDialog","tierFamilyDialog","editorPanel"].find(id=>$(id).open);
  const currentTop=here.s.dialogs.at(-1);
  if(protectedId&&!currentTop&&target.depth<here.depth){navBounce=true;history.go(here.depth-target.depth);const d=$(protectedId);if(protectedId==="editorPanel"){edClosePanel();}else if(!d.dispatchEvent(new Event("cancel",{cancelable:true}))){}else d.close();return;}
  const before=navCapture();

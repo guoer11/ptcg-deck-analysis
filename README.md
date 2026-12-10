@@ -458,3 +458,7 @@ Cap preview width at 920 CSS pixels and reduce further based on actual editor vi
 
 ### v5.2.7 follow-up: slightly enlarge desktop composite
 Raise desktop cap to 1020 CSS pixels, reduce the height reserve from 76 to 28 pixels and trim the preview section's vertical padding. Preserve fit-to-viewport sizing, mobile behavior and PNG rendering.
+
+
+## v5.2.8: Main-category editor opens separately
+New and Edit open a dedicated nested dialog instead of an inline form below the family list. Keep list scroll position, use visible editor title and sticky save/cancel controls, show validation/errors inside the editor and prevent closing while saving. Existing grouping, card art, authorization and data logic remain unchanged.
