@@ -21,7 +21,7 @@ function edApplyMapping(cards,v){
 function edFromSource(v){const m=new Map((v.exact||[]).map(x=>[String(x.jp_card_id),x])),n=new Map((v.officialNames||[]).map(x=>[x.jp_name,x.zh_name]));if(v.deck?.total_cards!==60||!Array.isArray(v.deck.cards))throw Error("尚未收錄完整60張牌表");const cards=edMerge(v.deck.cards.map(c=>({market:"JP",card_id:String(c.card_id),name:c.name_jp,zh:m.get(String(c.card_id))?.zh_name||n.get(c.name_jp)||"",category:c.category,image_url:c.image_url,count:c.count,ace:/ACE\s*SPEC/i.test(c.name_jp)})));if(cards.reduce((n,c)=>n+c.count,0)!==60)throw Error("原始牌組張數不符");return cards;}
 function edConfirmReplace(){return !edDirty||confirm("目前牌組尚未儲存，要放棄這次修改嗎？");}
 function edSetBusy(b){edBusy=b;for(const id of ["myDeckImport","editorImport","editorImportGo","editorImportClose","editorImportCode","editorImportMarket","editorName","editorAdd","editorConvert","editorIssue","editorSave","editorRestore","editorCopy","editorCopyLive","editorPng","editorClose","myDeckNew","myDeckReload"])$(id).disabled=b;edRender();}
-function edBegin(deck){$("editorOfficialResult").hidden=true;$("editorLiveResult").hidden=true;ed={...deck,cards:edOrdered(deck.cards),source_cards:Array.isArray(deck.source_cards)?deck.source_cards.map(edCard):null};edDirty=!deck.id;$("editorName").value=deck.name;$("editorStatus").textContent="";edRender();const panel=$("editorPanel");if(!panel.open)panel.showModal();panel.scrollTop=0;}
+function edBegin(deck){$("editorOfficialResult").hidden=true;$("editorLiveResult").hidden=true;ed={...deck,cards:edOrdered(deck.cards),source_cards:Array.isArray(deck.source_cards)?deck.source_cards.map(edCard):null};edDirty=!deck.id;$("editorName").value=deck.name;$("editorStatus").textContent="";edRender();const panel=$("editorPanel");if(!panel.open)panel.showModal();panel.scrollTop=0;edQueueFitPreview();}
 function edChanged(){$("editorLiveResult").hidden=true;if(ed)ed.cards=edOrdered(ed.cards);$("editorOfficialResult").hidden=true;edDirty=true;edRender();}
 function edImg(c){const img=elem("img");img.alt=edName(c);img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";if(safeCardImage(c.image_url))img.src=c.image_url;else img.alt="卡圖暫無："+edName(c);img.onerror=()=>{img.removeAttribute("src");img.alt="卡圖暫無："+edName(c);};return img;}
 // Fit the full card name on one line when space permits; keep a readable minimum.
@@ -180,12 +180,26 @@ function edPreviewLayout(n){
  return {cols,cardW,cardH,gap,pitchY,pad,badge,badgeCenterY,width:2*pad+cols*cardW+(cols-1)*gap,height:2*pad+Math.max(1,Math.ceil(n/cols))*pitchY};
 }
 function edPreviewPosition(layout,i){return {x:layout.pad+(i%layout.cols)*(layout.cardW+layout.gap),y:layout.pad+Math.floor(i/layout.cols)*layout.pitchY};}
-function edClearPreview(){const root=$("editorDeckPreview");root.replaceChildren();delete root.dataset.renderKey;root.style.removeProperty("aspect-ratio");$("editorDeckPreviewEmpty").hidden=false;root.hidden=true;}
+function edPreviewFitWidth(layout,panelHeight,headHeight,toolbarHeight){
+ const available=panelHeight-Math.max(60,headHeight)-toolbarHeight-76;
+ return Math.min(920,Math.max(1,Math.floor(Math.max(0,available)*layout.width/layout.height)));
+}
+function edFitPreview(){
+ const root=$("editorDeckPreview"),panel=$("editorPanel");
+ if(!ed?.cards.length||root.hidden||!panel.open||!panel.clientHeight)return;
+ if(window.matchMedia("(max-width:700px)").matches){root.style.removeProperty("max-width");return;}
+ const layout=edPreviewLayout(ed.cards.length),head=panel.querySelector(".editor-window-head"),toolbar=panel.querySelector(".editor-sticky");
+ const width=edPreviewFitWidth(layout,panel.clientHeight,head?.offsetHeight||60,toolbar?.offsetHeight||0);
+ root.style.maxWidth=width+"px";
+}
+let edPreviewFitFrame=0;
+function edQueueFitPreview(){cancelAnimationFrame(edPreviewFitFrame);edPreviewFitFrame=requestAnimationFrame(edFitPreview);}
+function edClearPreview(){const root=$("editorDeckPreview");root.replaceChildren();delete root.dataset.renderKey;root.style.removeProperty("aspect-ratio");root.style.removeProperty("max-width");$("editorDeckPreviewEmpty").hidden=false;root.hidden=true;}
 function edRenderPreview(cards){
  const root=$("editorDeckPreview"),empty=$("editorDeckPreviewEmpty");
  if(!cards.length){edClearPreview();return;}
  const key=JSON.stringify(cards.map(c=>[c.market,c.card_id,c.image_url,edName(c),c.count]));
- if(root.dataset.renderKey===key)return;
+ if(root.dataset.renderKey===key){edQueueFitPreview();return;}
  const layout=edPreviewLayout(cards.length);root.replaceChildren();root.dataset.renderKey=key;
  root.style.aspectRatio=layout.width+"/"+layout.height;root.hidden=false;empty.hidden=true;
  cards.forEach((c,i)=>{
@@ -200,6 +214,7 @@ function edRenderPreview(cards){
   count.style.width=(100*layout.badge/layout.cardW)+"%";count.style.top=(100*layout.badgeCenterY/layout.cardH)+"%";
   tile.append(art,count);root.append(tile);
  });
+ edQueueFitPreview();
 }
 function edPaintPreview(ctx,cards,images,layout){
  ctx.fillStyle="#ffffff";ctx.fillRect(0,0,layout.width,layout.height);
@@ -255,3 +270,7 @@ window.addEventListener("beforeunload",e=>{if(edDirty){e.preventDefault();e.retu
 
 // Refit when responsive columns change or the previously hidden editor becomes visible.
 if(typeof ResizeObserver==="function"){let edLastFitWidth=-1;const edFitObserver=new ResizeObserver(entries=>{const w=entries[0]?.contentRect.width;if(w!==edLastFitWidth){edLastFitWidth=w;edQueueFitNames();}});edFitObserver.observe($("editorCards"));}window.addEventListener("resize",edQueueFitNames);
+
+// Refit the read-only composite on viewport or sticky toolbar size changes.
+if(typeof ResizeObserver==="function"){const observer=new ResizeObserver(edQueueFitPreview);const panel=$("editorPanel");observer.observe(panel);for(const selector of [".editor-window-head",".editor-sticky"]){const node=panel.querySelector(selector);if(node)observer.observe(node);}}
+window.addEventListener("resize",edQueueFitPreview);

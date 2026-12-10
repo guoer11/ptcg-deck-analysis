@@ -452,3 +452,6 @@ Keep the existing cache-only page batch (up to 16). For uncached published decks
 
 ## v5.2.7: Deck editor composite preview and PNG
 Keep the existing editable card groups, controls and drag order. Add a read-only nine-column white-background deck composite below the editor, with centered white circular quantity badges and no title banner. Preview and PNG share the same logical card geometry and current editor order/counts, including distinct printings; missing images retain card name and count. Move copy list, PNG export and official deck builder link into the sticky editor toolbar; remove the Taiwan card ID copy button. No database or mapping changes.
+
+### v5.2.7 follow-up: fit the editor composite on desktop
+Cap preview width at 920 CSS pixels and reduce further based on actual editor viewport and sticky header/toolbar height, preserving card proportions and all rows. Refit on card-count and responsive size changes. Mobile preview and PNG export geometry/resolution remain unchanged.
