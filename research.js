@@ -103,7 +103,7 @@ $("researchClear").onclick=()=>{delete $("researchQuery").dataset.rawName;$("res
 $("familyClear").onclick=()=>{researchFamily=null;updateFamilyUI();researchNewSearch();};
 $("researchPrev").onclick=()=>{researchOffset=Math.max(0,researchOffset-researchPageSize);searchResearchCards();};$("researchNext").onclick=()=>{if(researchOffset+researchPageSize<researchTotal){researchOffset+=researchPageSize;searchResearchCards();}};
 function officialCardLink(card){if(card.market==="JP"&&/^\d{1,10}$/.test(card.card_id))return "https://www.pokemon-card.com/card-search/details.php/card/"+card.card_id;if(card.market==="TW"&&/^\d{1,10}$/.test(card.card_id))return "https://asia.pokemon-card.com/tw/card-search/detail/"+card.card_id+"/";return "";}
-function researchLink(label,url){const a=elem("a",label);a.href=url;a.target="_blank";a.rel="noopener noreferrer";return a;}
+function researchLink(label,url){const a=elem("a",label);try{const u=new URL(url);if(u.protocol==="https:"&&!u.username&&!u.password&&["www.pokemon-card.com","asia.pokemon-card.com","players.pokemon-card.com"].includes(u.hostname))a.href=u.href;}catch{}a.target="_blank";a.rel="noopener noreferrer";return a;}
 function openResearchCard(card){
  const ticket=++researchDetailLoading,epoch=sessionEpoch,root=$("researchModalBody");root.replaceChildren();$("researchModalTitle").textContent=displayCardText(card.name);
  const left=elem("aside",undefined,"research-detail-left");

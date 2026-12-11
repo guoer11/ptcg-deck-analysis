@@ -1,0 +1,3 @@
+# Phase 3 security hardening (2026-12-11)
+
+The application uses a self-only script CSP, blocks inline JavaScript, inline handlers, eval and plugins, and validates international/research link hosts. Existing inline styles, HTTPS card images, exports and network requests remain allowed for compatibility. No database, user authorization, card conversion or background importer was modified. Weekly GitHub history scans are read-only and redacted, with no reports uploaded. Dependabot checks GitHub Actions, and existing probe Actions use verified commit SHA pins. Browser compatibility and actual authenticated workflows still require testing.
