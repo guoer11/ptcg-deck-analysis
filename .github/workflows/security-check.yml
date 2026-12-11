@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/security-check.yml'
       - 'tests/security-hardening.test.cjs'
+      - 'tests/event-card-stats.test.cjs'
       - 'scripts/security-scan-summary.py'
       - 'index.html'
       - 'app.js'
@@ -27,6 +28,7 @@ jobs:
         with:
           persist-credentials: false
       - run: node tests/security-hardening.test.cjs
+      - run: node tests/event-card-stats.test.cjs
   history-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 15
