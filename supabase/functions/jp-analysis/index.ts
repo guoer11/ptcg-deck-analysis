@@ -1,6 +1,6 @@
 // v0.1.0: private operator dashboard. No official list requests from server.
-const ORIGIN="https://guoer11.github.io", HASH="eeeeb292dc22c454247e7ba3c4f636134eb213d4512c0b37ddf65cff06aa9a59";
-const EXPIRES=Date.parse("2026-12-02T23:59:59+08:00"), EVENT=1115633;
+const ORIGIN="https://guoer11.github.io";
+const EVENT=1115633;
 const cors={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Headers":"content-type,x-test-token,authorization","Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin","Cache-Control":"no-store"};
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:cors});
 const codeOK=(v:unknown)=>typeof v==="string"&&/^[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2}$/.test(v);
@@ -51,10 +51,7 @@ async function authenticate(req:Request){
   if(res.ok){const user=await res.json();const access=await db("rpc/analysis_access_v530",{p_user:user.id});if(["admin","member"].includes(access?.role))return {role:access.role,id:user.id,owner:access.owner===true};}
   return null;
  }
- const token=req.headers.get("x-test-token")??"";
- if(!token||token.length>128||Date.now()>EXPIRES)return null;
- const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token)))).map(x=>x.toString(16).padStart(2,"0")).join("");
- return hash===HASH?{role:"sample",id:null,owner:false}:null;
+ return null;
 }
 Deno.serve(async(req)=>{
  const origin=req.headers.get("origin");
@@ -64,6 +61,7 @@ Deno.serve(async(req)=>{
   const access=await authenticate(req);if(!access)return reply({error:"尚未取得網站授權，請聯絡管理者"},401);const role=access.role;
   const text=await req.text();if(text.length>50000)return reply({error:"Payload too large"},413);
   const p=JSON.parse(text);
+  if(!access.id||await db("rpc/analysis_api_rate_allow",{p_user:access.id,p_scope:"jp-analysis",p_cost:1})!==true)return reply({error:"查詢頻率過高，請稍後再試"},429);
   if(p.action==="access")return reply({role,user_id:access.id,can_manage_members:access.owner===true});
   if(["member_list","member_save","member_remove","member_note"].includes(p.action)){
    if(role!=="admin"||access.owner!==true)return reply({error:"僅最高管理者可管理會員"},403);

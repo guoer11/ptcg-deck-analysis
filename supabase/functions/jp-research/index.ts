@@ -13,7 +13,7 @@ async function db(path:string,body?:unknown,prefer?:string){
 async function admin(req:Request){
  const auth=req.headers.get("authorization");if(!auth?.startsWith("Bearer "))return false;
  const r=await fetch(BASE+"/auth/v1/user",{headers:{apikey:KEY,Authorization:auth},signal:AbortSignal.timeout(10000)});
- if(!r.ok)return false;const u=await r.json();return await db("rpc/analysis_role_v500",{p_user:u.id});
+ if(!r.ok)return false;const u=await r.json();const role=await db("rpc/analysis_role_v500",{p_user:u.id});return {role,id:u.id};
 }
 
 // Official product discovery is intentionally conservative: never invent a date or use card collection time.
@@ -180,9 +180,10 @@ Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return reply({error:"Forbidden"},403);
  try{
-  const access=await admin(req);if(!["admin","member"].includes(access))return reply({error:"尚未取得網站授權"},401);
+  const account=await admin(req);const access=account&&account.role;if(!["admin","member"].includes(access))return reply({error:"尚未取得網站授權"},401);
   const body=await req.text();if(body.length>10000)return reply({error:"Payload too large"},413);
   const p=JSON.parse(body);
+  if(await db("rpc/analysis_api_rate_allow",{p_user:account.id,p_scope:"jp-research",p_cost:["tier","usage","card_trend","environment_trend","deck_usage","deck_usage_details","tier_export_art"].includes(p.action)?5:1})!==true)return reply({error:"查詢頻率過高，請稍後再試"},429);
   if(access==="member"&&!["tier_export_art","series","search","usage","environments","event_deck_labels","card_gameplay","effect_versions","editor_import_official","editor_standard_mapping","editor_issue_official","deck_detail","deck_display_images","deck_browser","environment_trend","tier","card_trend","deck_usage","deck_usage_details","stats"].includes(p.action))return reply({error:"此功能僅限管理者"},403);
   // Authenticated, narrowly allowlisted public card art for canvas export.
   if(p.action==="tier_export_art"){

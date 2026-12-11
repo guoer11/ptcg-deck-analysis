@@ -1,6 +1,6 @@
 // v0.1.0: private operator dashboard. No official list requests from server.
-const ORIGIN="https://guoer11.github.io", HASH="eeeeb292dc22c454247e7ba3c4f636134eb213d4512c0b37ddf65cff06aa9a59";
-const EXPIRES=Date.parse("2026-12-02T23:59:59+08:00"), EVENT=1115633;
+const ORIGIN="https://guoer11.github.io";
+const EVENT=1115633;
 const cors={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Headers":"content-type,x-test-token,authorization","Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin","Cache-Control":"no-store"};
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:cors});
 const codeOK=(v:unknown)=>typeof v==="string"&&/^[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2}$/.test(v);
@@ -14,13 +14,10 @@ async function authenticate(req:Request){
  const bearer=req.headers.get("authorization");
  if(bearer?.startsWith("Bearer ")){
   const res=await fetch(url+"/auth/v1/user",{headers:{apikey:key,Authorization:bearer},signal:AbortSignal.timeout(10000)});
-  if(res.ok){const user=await res.json();const role=await db("rpc/analysis_role_v500",{p_user:user.id});if(["admin","member"].includes(role))return role;}
+  if(res.ok){const user=await res.json();const role=await db("rpc/analysis_role_v500",{p_user:user.id});if(["admin","member"].includes(role))return {role,id:user.id};}
   return null;
  }
- const token=req.headers.get("x-test-token")??"";
- if(!token||token.length>128||Date.now()>EXPIRES)return null;
- const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token)))).map(x=>x.toString(16).padStart(2,"0")).join("");
- return hash===HASH?"sample":null;
+ return null;
 }
 
 const JP="https://www.pokemon-card.com",TW="https://asia.pokemon-card.com";
@@ -237,8 +234,9 @@ Deno.serve(async(req)=>{
  const origin=req.headers.get("origin");if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST"||(origin&&origin!==ORIGIN))return reply({error:"Forbidden"},403);
  try{
-  const role=await authenticate(req);if(!role)return reply({error:"需要管理者登入"},401);
+  const account=await authenticate(req);const role=account?.role;if(!role)return reply({error:"需要管理者登入"},401);
   const raw=await req.text();if(raw.length>50000)return reply({error:"Payload too large"},413);const p=JSON.parse(raw);
+  if(await db("rpc/analysis_api_rate_allow",{p_user:account.id,p_scope:"jp-card-catalog",p_cost:1})!==true)return reply({error:"查詢頻率過高，請稍後再試"},429);
   if(p.action==="lookup"){
    if(!Array.isArray(p.ids)||p.ids.length>500||p.ids.some((x:any)=>!idOK(x)))return reply({error:"Invalid ids"},400);
    const ids=[...new Set<string>(p.ids)];const exact=ids.length?await db("card_name_mapping_cache_v501?jp_card_id=in.("+ids.join(",")+")&select=jp_card_id,jp_name,zh_name,tw_image_url"):[];const names=p.names??[];
