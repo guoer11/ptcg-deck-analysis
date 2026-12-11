@@ -9,6 +9,8 @@ on:
       - '.github/workflows/security-check.yml'
       - 'tests/security-hardening.test.cjs'
       - 'tests/event-card-stats.test.cjs'
+      - 'tests/promo-mapping.test.cjs'
+      - 'supabase/migrations/20261211074342_verified_mp_promo_mapping_v535.sql'
       - 'scripts/security-scan-summary.py'
       - 'index.html'
       - 'app.js'
@@ -29,6 +31,7 @@ jobs:
           persist-credentials: false
       - run: node tests/security-hardening.test.cjs
       - run: node tests/event-card-stats.test.cjs
+      - run: node tests/promo-mapping.test.cjs
   history-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 15

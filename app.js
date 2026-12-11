@@ -16,7 +16,7 @@ function cardNameOf(c,mapping=null){const exact=(mapping?.byId||catalogById).get
 function cardDisplayChoice(c,mapping=null,alternatives=null){
  const id=String(c.card_id),exact=(mapping?.byId||catalogById).get(id),alt=alternatives?.get(id);
  if(cardLang!=="zh")return {url:c.image_url,kind:"original"};
- for(const row of [exact,alt])if(row&&safeCardImage(row.tw_image_url)&&row.tw_image_url.startsWith("https://asia.pokemon-card.com/tw/card-img/"))return {url:row.tw_image_url,kind:row.image_match&&row.image_match!=="exact"?"equivalent":"exact"};
+ for(const row of [exact,alt])if(row&&safeCardImage(row.tw_image_url)&&row.tw_image_url.startsWith("https://asia.pokemon-card.com/tw/card-img/"))return {url:row.tw_image_url,kind:(row.image_match&&row.image_match!=="exact")||["48258","48318","48479","50491","50969"].includes(id)?"equivalent":"exact"};
  return {url:c.image_url,kind:"unmapped"};
 }
 function cardImageOf(c,mapping=null){return cardDisplayChoice(c,mapping).url;}
@@ -838,7 +838,7 @@ async function loadAccount(){
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
 
-const SITE_RELEASE="5.3.4",SITE_BUILD="20261211-event-card-stats-v534";
+const SITE_RELEASE="5.3.5",SITE_BUILD="20261211-promo-mapping-v535";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);
