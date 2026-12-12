@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const read=p=>fs.readFileSync(p,'utf8'),browser=read('event-browser.js'),html=read('index.html'),nav=read('navigation.js'),edge=read('supabase/functions/jp-research/index.ts');
+const ids=['','1','2','4','8','16','other'];const select=html.match(/<select id="filterRank"[^>]*>([\s\S]*?)<\/select>/);assert(select);assert.deepEqual([...select[1].matchAll(/<option value="([^"]*)"/g)].map(m=>m[1]),ids);
+const a=browser.indexOf('function browserRank()'),b=browser.indexOf('function renderBrowserGroups()',a);assert(a>=0&&b>a);
+const nodes={filterRank:{value:'4'},filterEnv:{value:'env'},filterDivision:{value:'open'},filterType:{value:'2'}};
+const ctx={$:id=>nodes[id],browserMode:'decks',browserGroup:'group',browserSubgroup:'',browserOffset:0};vm.createContext(ctx);vm.runInContext(browser.slice(a,b),ctx);
+assert.equal(ctx.browserRank(),'4');const k=ctx.browserRequestKey();nodes.filterRank.value='1';assert.notEqual(k,ctx.browserRequestKey());ctx.browserMode='events';assert.equal(ctx.browserRank(),'');ctx.browserMode='decks';ctx.browserGroup='';assert.equal(ctx.browserRank(),'');
+assert.match(browser,/offset:browserOffset,rank:browserRank\(\)/);assert.match(browser,/\["filterType","filterDivision","filterEnv","filterRank"\]\)\$\(id\)\.onchange=\(\)=>\{browserOffset=0/);
+assert.match(nav,/navBrowserInputs=\[[^\]]*"filterRank"/);assert.match(edge,/p_rank:rank/);assert.match(edge,/名次篩選錯誤/);
+console.log('PASS: rank options, request/cache key, pagination reset, navigation state, API wiring');

@@ -21,6 +21,7 @@ jobs:
       - run: node tests/security-hardening.test.cjs
       - run: node tests/event-card-stats.test.cjs
       - run: node tests/promo-mapping.test.cjs
+      - run: node tests/deck-browser-rank.test.cjs
   incremental-scan:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest

@@ -339,7 +339,8 @@ Deno.serve(async(req)=>{
    const division=p.division??"",type=p.type??0,group=str(p.group??"",40),offset=p.offset??0;
    if(!envOK(p.environment)||!["","ジュニア","シニア","オープン","マスター"].includes(division)||![0,1,2].includes(type)||group===null||!/^[a-z0-9-]*$/.test(group)||!Number.isInteger(offset)||offset<0||offset>100000)return reply({error:"查詢條件錯誤"},400);
    const sub=str(p.subgroup??"",40);if(sub===null||!/^[a-z0-9-]*$/.test(sub))return reply({error:"子類型錯誤"},400);
-   const [data,types]=await Promise.all([db("rpc/research_deck_browser_v513",{p_environment:p.environment,p_division:division,p_type:type,p_group:group,p_offset:offset,p_subgroup:sub}),db("research_deck_type?select=key,secondary_image_url&secondary_image_url=not.is.null&retired=eq.false&limit=1000")]);
+   const rank=p.rank??"";if(typeof rank!=="string"||!["","1","2","4","8","16","other"].includes(rank))return reply({error:"名次篩選錯誤"},400);
+   const [data,types]=await Promise.all([db("rpc/research_deck_browser_rank_v540",{p_environment:p.environment,p_division:division,p_type:type,p_group:group,p_offset:offset,p_subgroup:sub,p_rank:rank}),db("research_deck_type?select=key,secondary_image_url&secondary_image_url=not.is.null&retired=eq.false&limit=1000")]);
    const secondary=new Map(types.map((t:any)=>[t.key,t.secondary_image_url]));
    if(Array.isArray(data.groups))for(const g of data.groups)g.secondary_image=secondary.get(g.group_key)||null;
    return reply(data);

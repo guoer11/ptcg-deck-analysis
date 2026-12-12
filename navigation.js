@@ -12,7 +12,7 @@ const navOptions=id=>Array.from($(id).options,o=>[o.value,o.textContent]);
 function navRestoreOptions(id,options){$(id).replaceChildren(...options.map(([value,label])=>new Option(label,value)));}
 const navTexts=ids=>Object.fromEntries(ids.map(id=>[id,$(id).textContent]));
 function navTextsRestore(values){for(const [id,value] of Object.entries(values||{}))$(id).textContent=value;}
-const navBrowserInputs=["filter","filterEnv","filterType","filterDivision"];
+const navBrowserInputs=["filter","filterEnv","filterType","filterDivision","filterRank"];
 const navTierInputs=["tierEnv","tierDays","tierDivision","tierStart","tierEnd"];
 const navCrossInputs=["crossEnv","crossDays","crossStart","crossEnd","crossDivision","crossType","crossDeck","crossPrint","crossQuery","crossCategory"];
 const navTierTexts=["tierEvents","tierDecks","tierPoints","tierDP","tierStatus","tierDetailTitle","tierDetailStatus","tierPage"];
