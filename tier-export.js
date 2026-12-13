@@ -16,7 +16,7 @@ function tierExportLayout(groups,mode){
 function tierExportSnapshot(){
  const data=tierData,mode=tierMode,filter={...tierFilterSnapshot};
  const env=researchEnvs.find(e=>e.id===filter.environment);
- return {groups:tierExportGroups(data,mode),mode,environment:env?researchEnvironmentLabel(env):filter.environment==="unassigned"?"尚未設定環境":"全部日本環境",division:$("tierDivision").selectedOptions[0]?.textContent||"全部組別",actualFrom:data.first_date||"無資料",actualTo:data.last_date||"無資料",total:Number(data.total),events:Number(data.events),points:Number(data.total_csp),weighted:weightTotal(data),weights:weightText(),weightArray:weightValues.slice(),weightRevision,epoch:sessionEpoch,ticket:tierTicket};
+ return {groups:tierExportGroups(data,mode),mode,environment:env?researchEnvironmentLabel(env):filter.environment==="unassigned"?"尚未設定環境":"全部日本環境",division:$("tierDivision").selectedOptions[0]?.textContent||"全部組別",scope:tierScopeLabel(filter.top),top:filter.top||16,actualFrom:data.first_date||"無資料",actualTo:data.last_date||"無資料",total:Number(data.total),events:Number(data.events),points:Number(data.total_csp),weighted:weightTotal(data),weights:weightText(),weightArray:weightValues.slice(),weightRevision,epoch:sessionEpoch,ticket:tierTicket};
 }
 // Reuse only canvas-safe loaded art; displayed cross-origin images can taint a canvas.
 function tierExportLoadedArt(){
@@ -81,7 +81,7 @@ function tierExportDraw(ctx,s,layout,art){
  const {width,height,margin,labelW,gap,cellW,cellH,cols,bands}=layout;
  ctx.fillStyle="#f4f6fa";ctx.fillRect(0,0,width,height);ctx.fillStyle="#10243c";ctx.fillRect(0,0,width,158);
  tierExportFitText(ctx,"日本 PTCG 環境 Tier 排行榜",margin,42,width-2*margin,40,28,750,"#ffffff");
- tierExportFitText(ctx,s.environment+" ｜ "+s.division+" ｜ "+(s.mode==="weighted"?"加權積分排行 ｜ "+s.weights:s.mode==="csp"?"CSP 積分排行":"入賞占比排行"),margin,94,width-2*margin,28,18,650,"#e6edf7");
+ tierExportFitText(ctx,s.environment+" ｜ "+s.division+" ｜ "+s.scope+" ｜ "+(s.mode==="weighted"?"加權積分排行 ｜ "+s.weights:s.mode==="csp"?"CSP 積分排行":"入賞占比排行"),margin,94,width-2*margin,28,18,650,"#e6edf7");
  tierExportFitText(ctx,"實際資料 "+s.actualFrom+" ～ "+s.actualTo+"　｜　"+s.events.toLocaleString("zh-TW")+" 場　｜　"+s.total.toLocaleString("zh-TW")+" 副完整牌組"+(s.mode==="weighted"?"　｜　"+s.weighted.toLocaleString("zh-TW")+" 加權分":s.mode==="csp"?"　｜　"+s.points.toLocaleString("zh-TW")+" CSP":""),margin,131,width-2*margin,22,15,500,"#d4e2f5");
  if(s.mode==="weighted"){
   tierExportRect(ctx,margin,174,width-2*margin,66,"#fff",10,"#dbe4ed");
@@ -123,7 +123,7 @@ async function tierExportMake(){
  canvas.width=Math.floor(layout.width*scale);canvas.height=Math.floor(layout.height*scale);const ctx=canvas.getContext("2d");if(!ctx)throw Error("瀏覽器無法建立圖片");ctx.scale(scale,scale);tierExportDraw(ctx,s,layout,images);
  const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("PNG 產生失敗")),"image/png"));if(!valid())return;
  const failed=urls.filter(u=>!images.get(u)).length,missing=s.groups.filter(g=>!safeCardImage(g.image)&&!safeCardImage(g.secondary_image)).length,affected=s.groups.filter(g=>[g.image,g.secondary_image].some(u=>safeCardImage(u)&&!images.get(u))).map(g=>deckTypeDisplayLabel(g.label));
- tierExportUrl=URL.createObjectURL(blob);const preview=$("tierExportPreview"),download=$("tierExportDownload");preview.src=tierExportUrl;preview.hidden=false;download.href=tierExportUrl;download.download="tier-"+s.mode+"-"+s.actualFrom+"-"+s.actualTo+".png";download.hidden=false;
+ tierExportUrl=URL.createObjectURL(blob);const preview=$("tierExportPreview"),download=$("tierExportDownload");preview.src=tierExportUrl;preview.hidden=false;download.href=tierExportUrl;download.download="tier-"+s.mode+"-top"+s.top+"-"+s.actualFrom+"-"+s.actualTo+".png";download.hidden=false;
  $("tierExportNote").textContent="Tier 1–4，共 "+s.groups.length+" 種牌組｜"+canvas.width+" × "+canvas.height+" PNG"+(failed||missing?"；"+failed+" 張卡圖補讀後仍失敗、"+missing+" 種牌組未設定卡圖（以文字保留）"+(affected.length?"。缺圖牌組："+affected.join("、")+"。可按「重新匯出」再次嘗試。":""):"。全部已設定卡圖讀取完成。");
  }catch(e){if(run===tierExportRun)$("tierExportNote").textContent="匯出失敗："+e.message;}
  finally{for(const img of images.values())img?.close?.();if(run===tierExportRun){tierExportBusy=false;$("tierExportRetry").disabled=false;tierExportSync();}}

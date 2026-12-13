@@ -23,6 +23,7 @@ jobs:
       - run: node tests/promo-mapping.test.cjs
       - run: node tests/deck-browser-rank.test.cjs
       - run: node tests/tier-mobile-toolbar.test.cjs
+      - run: node tests/tier-top-scope.test.cjs
   incremental-scan:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest

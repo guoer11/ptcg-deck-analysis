@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const read=p=>fs.readFileSync(p,'utf8'),html=read('index.html'),tier=read('tier.js'),ex=read('tier-export.js'),nav=read('navigation.js'),edge=read('supabase/functions/jp-research/index.ts');
+const sel=html.match(/<select id="tierTop"[^>]*>([\s\S]*?)<\/select>/);assert(sel);assert.deepEqual([...sel[1].matchAll(/value="(\d+)"/g)].map(m=>m[1]),['16','8','4']);
+const nodes={tierDays:{value:'0'},tierEnv:{value:'test'},tierDivision:{value:'open'},tierTop:{value:'4'},tierRank:{options:['','1','2','3-4','5-8','9-16'].map(value=>({value}))},tierAnalyzeDeck:{}};
+const ctx={$:id=>nodes[id],tierFilterSnapshot:{top:4}};vm.createContext(ctx);
+vm.runInContext(tier.slice(tier.indexOf('function tierScopeLabel'),tier.indexOf('function tierDateUI')),ctx);
+assert.equal(ctx.tierFilters().top,4);ctx.tierScopeDetailUI();assert.equal(nodes.tierRank.options[4].disabled,true);assert.equal(nodes.tierRank.options[3].disabled,false);assert.match(nodes.tierAnalyzeDeck.textContent,/全部名次/);
+ctx.tierFilterSnapshot={top:16};ctx.tierScopeDetailUI();assert.equal(nodes.tierRank.options[4].disabled,false);
+assert.match(tier,/researchCall\("tier",\{\.\.\.tierFilterSnapshot,group:key/);assert.match(tier,/\["tierEnv","tierDivision","tierTop"\]/);
+assert.match(ex,/scope:tierScopeLabel\(filter.top\)/);assert.match(ex,/s\.scope/);assert.match(nav,/navTierInputs=\[[^\]]*"tierTop"/);assert.match(edge,/p_top:top/);
+const sql=read('supabase/migrations/20261213144624_tier_top_finish_scope_v550.sql');assert.match(sql,/r\.rank between 1 and p_top/);assert.match(sql,/FROM PUBLIC,anon,authenticated/i);
+console.log('PASS: Tier top 4/8/16 filters, rank detail, export scope, navigation and backend authorization');
