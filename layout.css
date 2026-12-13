@@ -260,3 +260,13 @@ img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
 
 /* v5.4.0: fourth mobile filter; only visible within a Japanese deck group. */
 #filterRank[hidden]{display:none!important}
+
+/* v5.4.1: keep the Tier detail title independent of mobile controls. */
+@media (max-width:700px){
+ #tierDetail>.tier-detail-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;margin:14px 0;}
+ #tierDetailTitle{grid-column:1/-1;min-width:0;margin:0 0 4px;font-size:18px;line-height:1.45;overflow-wrap:anywhere;}
+ #tierLeaf{grid-column:1/-1;}
+ #tierDetail>.tier-detail-toolbar>select,#tierDetail>.tier-detail-toolbar>button{width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:44px;font-size:14px;padding:8px;}
+ #tierDetail>.tier-detail-toolbar>button{white-space:normal;overflow-wrap:anywhere;line-height:1.4;}
+ #tierDetailBack{grid-column:1/-1;justify-self:start;width:auto!important;padding-inline:14px!important;}
+}

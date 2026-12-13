@@ -22,6 +22,7 @@ jobs:
       - run: node tests/event-card-stats.test.cjs
       - run: node tests/promo-mapping.test.cjs
       - run: node tests/deck-browser-rank.test.cjs
+      - run: node tests/tier-mobile-toolbar.test.cjs
   incremental-scan:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest

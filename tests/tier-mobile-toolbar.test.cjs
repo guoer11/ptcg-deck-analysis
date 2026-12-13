@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const html=fs.readFileSync('index.html','utf8'),css=fs.readFileSync('layout.css','utf8'),app=fs.readFileSync('app.js','utf8');
+const toolbar=html.match(/<div id="tierDetail" hidden><div class="row tier-detail-toolbar">([\s\S]*?)<\/div>/)?.[1];
+assert(toolbar,'Tier detail toolbar not found');
+for(const id of ['tierDetailTitle','tierLeaf','tierRank','tierAnalyzeDeck','tierDetailBack'])assert(toolbar.includes('id="'+id+'"'),id);
+const mobile=css.slice(css.indexOf('/* v5.4.1: keep the Tier detail title'));
+assert.match(mobile,/@media\s*\(max-width:700px\)/);
+assert.match(mobile,/#tierDetail>\.tier-detail-toolbar\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+assert.match(mobile,/#tierDetailTitle\{grid-column:1\/-1;min-width:0/);
+assert.match(mobile,/#tierLeaf\{grid-column:1\/-1;/);
+assert.match(mobile,/#tierDetailBack\{grid-column:1\/-1/);
+assert.match(css,/#tierLeaf\[hidden\]/);
+assert.match(html,/layout\.css\?v=5\.4\.1"/);assert.match(app,/SITE_RELEASE="5\.4\.1"/);
+console.log('PASS: Tier mobile toolbar full-width heading, responsive controls, unchanged selectors and cache revision');
