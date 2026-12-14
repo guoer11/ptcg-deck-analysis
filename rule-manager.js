@@ -4,6 +4,33 @@ const ruleMethod={manual:"手動指定",custom:"自訂規則",builtin:"系統預
 function ruleError(e){$("ruleStatus").textContent=e.message||String(e);}
 const ruleType=key=>ruleData?.types.find(x=>x.key===key);
 function ruleTypeLabel(t){return t.parent_key?(ruleType(t.parent_key)?.label||t.parent_key)+" ／ "+t.label:t.label;}
+function ruleCategorySearch(select,save){
+ const box=elem("div"),input=elem("input"),results=elem("div",undefined,"row"),note=elem("small",undefined,"muted");
+ input.type="search";input.autocomplete="off";input.placeholder="搜尋分類，例如多龍、BOX";
+ input.setAttribute("aria-label","搜尋要指定的牌組分類");
+ input.style.cssText="width:100%;max-width:420px";
+ results.style.cssText="max-height:190px;overflow:auto;margin:6px 0;flex-wrap:wrap";
+ note.setAttribute("role","status");
+ const norm=value=>value.normalize("NFKC").toLowerCase().replace(/\s+/g,"");
+ function filter(){
+  const query=norm(input.value);
+  results.replaceChildren();save.disabled=!!query;
+  results.hidden=!query;note.textContent="";
+  if(!query)return;
+  const matches=Array.from(select.options).filter(o=>o.value&&norm(o.textContent).includes(query));
+  note.textContent=matches.length?"找到 "+matches.length+" 個分類，請點選後再按「手動指定」。":"找不到符合的分類，請換個關鍵字。";
+  for(const option of matches){
+   const choice=elem("button",option.textContent);choice.type="button";
+   choice.onclick=()=>{select.value=option.value;reset();select.focus();};
+   results.append(choice);
+  }
+ }
+ function reset(){input.value="";filter();}
+ input.oninput=filter;
+ input.onkeydown=e=>{if(e.isComposing)return;if(e.key==="Enter")e.preventDefault();if(e.key==="Escape"&&input.value){e.preventDefault();e.stopPropagation();reset();}};
+ select.addEventListener("change",reset);
+ box.append(input,note,results);filter();return box;
+}
 function ruleOptions(select,empty,rootOnly=false){select.replaceChildren(researchOption("",empty));for(const t of ruleData?.types||[])if(!t.retired&&(!rootOnly||!t.parent_key))select.append(researchOption(t.key,ruleTypeLabel(t)));}
 let ruleNames={byName:new Map(),byId:new Map(),manual:new Map()},ruleLoadPending=null,ruleNamesIncomplete=false;
 async function ruleLookupNames(data){
@@ -94,7 +121,7 @@ async function rulePendingLoad(){const ticket=++rulePendingTicket,epoch=sessionE
 $("rulePendingPrev").onclick=()=>{rulePendingOffset=Math.max(0,rulePendingOffset-36);rulePendingLoad();};$("rulePendingNext").onclick=()=>{if(rulePendingOffset+36<rulePendingTotal){rulePendingOffset+=36;rulePendingLoad();}};
 async function ruleRunTest(){const code=$("ruleTestCode").value.trim();if(!codeOK(code)){$("ruleTestResult").textContent="請輸入完整的日本官方 Deck Code";return;}const ticket=++ruleTestTicket,epoch=sessionEpoch,root=$("ruleTestResult");root.textContent="正在辨識…";$("ruleTestRun").disabled=true;
  try{await ruleLoad();const cached=quickDeckCache.get(code);const mappingTask=cached&&Date.now()-cached.at<=60000?Promise.resolve(cached.mapping):researchCall("deck_detail",{deck_code:code}).then(quickDeckMapping).catch(()=>ruleMappingSnapshot());const [v,mapping]=await Promise.all([researchCall("deck_test",{deck_code:code}),mappingTask]);if(ticket!==ruleTestTicket||epoch!==sessionEpoch)return;ruleTestData=v;const c=v.classification;root.replaceChildren();const box=elem("div",undefined,"rule-test-summary");box.append(elem("h3",deckTypeDisplayLabel(c.group_label)+(c.group_key!==c.leaf_key?" ／ "+deckTypeDisplayLabel(c.leaf_label):"")),elem("p","辨識原因："+(ruleMethod[c.method]||c.method),"muted"));if(c.candidates.length){const candidates=elem("div",undefined,"rule-match-list");for(const x of c.candidates)candidates.append(elem("p",x.label+" ｜ "+(x.method==="custom"?"自訂優先度 ":"預設分數 ")+x.score+(x.top?" ｜ 最高候選":"")));box.append(candidates);}else box.append(elem("p","沒有符合的規則","muted"));
- const line=elem("div",undefined,"row"),select=elem("select");ruleOptions(select,"選擇要指定的分類");if(ruleType(c.leaf_key)&&!ruleType(c.leaf_key).retired)select.value=c.leaf_key;const status=elem("span",undefined,"muted");const save=btn("手動指定",async()=>{if(!select.value){status.textContent="請先選擇類型";return;}await ruleSetOverride(code,select.value,status);});const clear=btn("取消手動指定",()=>ruleSetOverride(code,null,status));clear.disabled=c.method!=="manual";line.append(select,save,clear,btn("從此牌組建立規則",()=>ruleEdit("",{cards:v.cards,mapping})),status);box.append(line);root.append(box);
+ const line=elem("div",undefined,"row"),select=elem("select");ruleOptions(select,"選擇要指定的分類");if(ruleType(c.leaf_key)&&!ruleType(c.leaf_key).retired)select.value=c.leaf_key;const status=elem("span",undefined,"muted");const save=btn("手動指定",async()=>{if(!select.value){status.textContent="請先選擇類型";return;}await ruleSetOverride(code,select.value,status);});const clear=btn("取消手動指定",()=>ruleSetOverride(code,null,status));clear.disabled=c.method!=="manual";line.append(select,save,clear,btn("從此牌組建立規則",()=>ruleEdit("",{cards:v.cards,mapping})),status);box.append(ruleCategorySearch(select,save),line);root.append(box);
  const image=elem("img",undefined,"rule-deck-preview");image.src=deckImage(code);image.alt="官方完整牌組";image.loading="lazy";image.referrerPolicy="no-referrer";root.append(image);const table=elem("div",undefined,"rule-picker-grid");for(const card of v.cards){const item=elem("div",undefined,"rule-picker-card");const url=cardImageOf(card,mapping);if(safeCardImage(url)){const img=elem("img");img.src=url;img.alt=displayCardText(cardNameOf(card,mapping));img.loading="lazy";img.referrerPolicy="no-referrer";item.append(img);}item.append(elem("strong",cardNameOf(card,mapping)+" ×"+card.count));table.append(item);}root.append(table);
  }catch(e){if(ticket===ruleTestTicket)root.textContent=e.message;}finally{if(ticket===ruleTestTicket)$("ruleTestRun").disabled=false;}}
 async function ruleSetOverride(code,key,status){if(!confirm(key?"將這副牌組（含相同 Deck Code 的歷史紀錄）指定為 "+ruleTypeLabel(ruleType(key))+"？":"取消這副牌組的手動分類，恢復自動辨識？"))return;const epoch=sessionEpoch;try{status.textContent="儲存中…";await researchCall("override_save",{deck_code:code,key});if(epoch!==sessionEpoch)return;browserInvalidate();await ruleRunTest();$("ruleStatus").textContent=key?"手動分類已儲存":"已恢復自動辨識";}catch(e){status.textContent=e.message;}}
