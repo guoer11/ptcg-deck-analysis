@@ -53,7 +53,7 @@ async function tierExportFetch(url,valid=()=>true,retry=false){
 }
 function tierExportFitText(ctx,text,x,y,max,fontSize=24,min=14,weight=600,color="#14243a",align="left"){
  text=String(text??"");ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillStyle=color;
- const font=n=>weight+" "+n+'px "Noto Sans TC","Microsoft JhengHei","PingFang TC","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';let size=fontSize;ctx.font=font(size);while(size>min&&ctx.measureText(text).width>max)ctx.font=font(--size);
+ const font=n=>weight==="bold"?'bold '+n+'px "Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei","PingFang TC",sans-serif':weight+" "+n+'px "Noto Sans TC","Microsoft JhengHei","PingFang TC","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';let size=fontSize;ctx.font=font(size);while(size>min&&ctx.measureText(text).width>max)ctx.font=font(--size);
  if(ctx.measureText(text).width>max){const chars=Array.from(text);while(chars.length&&ctx.measureText(chars.join("")+"…").width>max)chars.pop();text=chars.join("")+"…";}ctx.fillText(text,x,y);
 }
 function tierExportArt(ctx,img,x,y,w,h){if(!img)return;const iw0=img.naturalWidth||img.width,ih0=img.naturalHeight||img.height,scale=Math.min(w/iw0,h/ih0),iw=iw0*scale,ih=ih0*scale;ctx.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);}
@@ -111,21 +111,101 @@ function tierExportDraw(ctx,s,layout,art){
  }
  tierExportFitText(ctx,"僅呈現 Tier 1–4；其他與待確認仍納入占比分母。統計為已收錄入賞牌組，非全場使用率。",margin,height-38,width-2*margin,20,14,500,"#52637a");
 }
+
+// Share the same ranked groups, denominator and DP as the full export.
+function tierShareLayout(groups){
+ const levels=[1,2,3,4].map(level=>groups.filter(g=>g.level===level));
+ const cols=Math.min(8,Math.max(5,...levels.map(items=>items.length)));
+ const bands=[];let y=174;
+ levels.forEach((items,i)=>{
+  if(!items.length)return;
+  const height=Math.ceil(items.length/cols)*318+12;
+  bands.push({items,level:i+1,y,height});y+=height+8;
+ });
+ return {bands,cols,width:166+cols*208,height:y+64};
+}
+function tierShareArt(ctx,img,x,y,w,h){
+ const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;
+ const sw=Math.min(iw*.92,ih*w/h),sh=sw*h/w;
+ // Focus on the illustration above the card's attack text.
+ ctx.drawImage(img,(iw-sw)/2,Math.max(0,ih*.31-sh/2),sw,sh,x,y,w,h);
+}
+function tierShareDraw(ctx,s,layout,art,icon){
+ const {width,height,bands,cols}=layout;
+ const text=(str,x,y,max,size,color="#172c46",align="center",min=20)=>
+  tierExportFitText(ctx,str,x,y,max,size,min,"bold",color,align);
+ const rect=(x,y,w,h,c,r=0)=>tierExportRect(ctx,x,y,w,h,c,r);
+ const mode=s.mode==="weighted"?"加權積分占比":s.mode==="csp"?"CSP 占比":"入賞牌組占比";
+ rect(0,0,width,height,"#fff");rect(0,0,width,164,"#102844");
+ if(icon)ctx.drawImage(icon,22,20,86,86);
+ const start=icon?128:30;
+ text("日本 PTCG 環境分析",start,44,width-start-505,43,"#fff","left");
+ text(s.environment+"  /  "+s.division+"  /  "+s.scope,start,94,width-start-490,30,"#b9dcff","left");
+ text(s.actualFrom+" ～ "+s.actualTo,width-28,44,460,32,"#fff","right");
+ text(s.events+" 場  ·  "+s.total.toLocaleString("zh-TW")+" 副牌組",width-28,94,460,31,"#fff","right");
+ text("百分比＝"+mode+"     /     DP＝平均 CSP",30,137,width-60,27,"#ffda86","left");
+ const colors=[["#ffecec","#ad374c"],["#fff1dd","#a64a12"],["#fff8d9","#865d00"],["#e3f6ef","#126959"]];
+ for(const {items,level,y,height:h} of bands){
+  const [pale,ink]=colors[level-1];
+  rect(12,y,width-24,h,pale,16);rect(12,y,130,h,ink,16);
+  text("SABC"[level-1],77,y+h/2-21,110,78,"white");
+  text("Tier "+level,77,y+h/2+43,116,29,"white");
+  items.forEach((g,i)=>{
+   const x=158+i%cols*208,t=y+12+Math.floor(i/cols)*318,c=x+98;
+   const pics=[...new Set([art.get(g.image),art.get(g.secondary_image)].filter(Boolean))];
+   const label=deckTypeDisplayLabel(g.label).replace(/\s+/g," ").trim();
+   rect(x,t,196,306,"white",12);
+   ctx.save();ctx.beginPath();ctx.rect(x,t+42,196,168);ctx.clip();
+   if(pics.length===2){
+    tierShareArt(ctx,pics[0],x,t+42,196,83);
+    tierShareArt(ctx,pics[1],x,t+127,196,83);
+   }else if(pics.length)tierShareArt(ctx,pics[0],x,t+42,196,168);
+   else {rect(x,t+42,196,168,"#e6edf5");text("無卡圖",c,t+126,180,26,"#526477");}
+   ctx.restore();
+   text(label,c,t+22,186,29,"#102844","center",17);
+   rect(x,t+210,196,96,"#182c42",10);rect(x,t+210,196,52,"#0069b5");
+   text(g.percent.toFixed(1)+"%",c,t+237,184,44,"white");
+   text("DP "+deckPowerText(g),c,t+284,184,33,"#ffdb83");
+  });
+ }
+ text("僅列 Tier 1–4，其他與待確認仍計入分母。統計依已收錄入賞牌組，非全場使用率。",width/2,height-34,width-48,24,"#465e77");
+}
+
+let tierShareMode=false;
+function tierChooseFormat(share){
+ if(tierExportBusy)return;
+ tierShareMode=share;
+ for(const [id,on] of [["tierFull",!share],["tierShare",share]]){
+  $(id).classList.toggle("primary",on);
+  $(id).setAttribute("aria-pressed",String(on));
+ }
+ tierExportMake();
+}
 async function tierExportMake(){
+ const share=tierShareMode;
  if(tierExportBusy||!tierData||!tierFilterSnapshot||!canResearch())return;const s=tierExportSnapshot();if(!s.groups.length)return;
  const run=++tierExportRun,valid=()=>run===tierExportRun&&s.epoch===sessionEpoch&&s.ticket===tierTicket&&s.mode===tierMode&&s.weightRevision===weightRevision&&canResearch();
+ $("tierFull").disabled=$("tierShare").disabled=true;
  tierExportBusy=true;tierExportSync();tierExportRelease();$("tierExportNote").textContent="正在準備官方卡圖…";if(!$("tierExportDialog").open)$("tierExportDialog").showModal();$("tierExportRetry").disabled=true;const images=new Map();
  try{const urls=[...new Set(s.groups.flatMap(g=>[g.image,g.secondary_image]).filter(safeCardImage))],loaded=tierExportLoadedArt();for(const url of urls)if(loaded.has(url))images.set(url,loaded.get(url));
  async function batch(queue,retry=false){let next=0,done=0;const already=urls.length-queue.length;async function worker(){while(valid()&&next<queue.length){const url=queue[next++],img=await tierExportFetch(url,valid,retry);if(!valid()){img?.close?.();return;}images.set(url,img);done++;$("tierExportNote").textContent=(retry?"補讀缺少卡圖 ":"讀取卡圖 ")+(retry?done:already+done)+" / "+(retry?queue.length:urls.length)+"…";}}await Promise.all(Array.from({length:Math.min(retry?1:3,queue.length)},()=>worker()));}
  await batch(urls.filter(u=>!images.has(u)));if(!valid())return;
  for(let attempt=0;attempt<2;attempt++){const pending=urls.filter(u=>!images.get(u));if(!pending.length)break;$("tierExportNote").textContent="有 "+pending.length+" 張卡圖尚未取得，自動補讀（"+(attempt+1)+"/2）…";await new Promise(r=>setTimeout(r,900*(attempt+1)));if(!valid())return;await batch(pending,true);if(!valid())return;}
- if(document.fonts?.ready)await document.fonts.ready;if(!valid())return;const layout=tierExportLayout(s.groups,s.mode),canvas=document.createElement("canvas"),scale=Math.min(1,4096/layout.height,Math.sqrt(15000000/(layout.width*layout.height)));
- canvas.width=Math.floor(layout.width*scale);canvas.height=Math.floor(layout.height*scale);const ctx=canvas.getContext("2d");if(!ctx)throw Error("瀏覽器無法建立圖片");ctx.scale(scale,scale);tierExportDraw(ctx,s,layout,images);
+ if(document.fonts?.ready)await document.fonts.ready;if(!valid())return;let icon=null;
+ if(share){
+  const img=new Image();img.src="./analysis-icon-v401.png";
+  try{await img.decode();icon=img;}catch{}
+  if(!valid())return;
+ }
+ const layout=share?tierShareLayout(s.groups):tierExportLayout(s.groups,s.mode),canvas=document.createElement("canvas"),scale=Math.min(1,4096/layout.height,Math.sqrt(15000000/(layout.width*layout.height)));
+ canvas.width=Math.floor(layout.width*scale);canvas.height=Math.floor(layout.height*scale);const ctx=canvas.getContext("2d");if(!ctx)throw Error("瀏覽器無法建立圖片");ctx.scale(scale,scale);if(share)tierShareDraw(ctx,s,layout,images,icon);else tierExportDraw(ctx,s,layout,images);
  const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("PNG 產生失敗")),"image/png"));if(!valid())return;
  const failed=urls.filter(u=>!images.get(u)).length,missing=s.groups.filter(g=>!safeCardImage(g.image)&&!safeCardImage(g.secondary_image)).length,affected=s.groups.filter(g=>[g.image,g.secondary_image].some(u=>safeCardImage(u)&&!images.get(u))).map(g=>deckTypeDisplayLabel(g.label));
- tierExportUrl=URL.createObjectURL(blob);const preview=$("tierExportPreview"),download=$("tierExportDownload");preview.src=tierExportUrl;preview.hidden=false;download.href=tierExportUrl;download.download="tier-"+s.mode+"-top"+s.top+"-"+s.actualFrom+"-"+s.actualTo+".png";download.hidden=false;
+ tierExportUrl=URL.createObjectURL(blob);const preview=$("tierExportPreview"),download=$("tierExportDownload");preview.src=tierExportUrl;preview.hidden=false;download.href=tierExportUrl;download.download=(share?"tier-share-":"tier-")+s.mode+"-top"+s.top+"-"+s.actualFrom+"-"+s.actualTo+".png";download.hidden=false;
  $("tierExportNote").textContent="Tier 1–4，共 "+s.groups.length+" 種牌組｜"+canvas.width+" × "+canvas.height+" PNG"+(failed||missing?"；"+failed+" 張卡圖補讀後仍失敗、"+missing+" 種牌組未設定卡圖（以文字保留）"+(affected.length?"。缺圖牌組："+affected.join("、")+"。可按「重新匯出」再次嘗試。":""):"。全部已設定卡圖讀取完成。");
  }catch(e){if(run===tierExportRun)$("tierExportNote").textContent="匯出失敗："+e.message;}
- finally{for(const img of images.values())img?.close?.();if(run===tierExportRun){tierExportBusy=false;$("tierExportRetry").disabled=false;tierExportSync();}}
+ finally{for(const img of images.values())img?.close?.();if(run===tierExportRun){tierExportBusy=false;$("tierFull").disabled=$("tierShare").disabled=false;$("tierExportRetry").disabled=false;tierExportSync();}}
 }
-$("tierExport").onclick=tierExportMake;$("tierExportRetry").onclick=tierExportMake;$("tierExportClose").onclick=()=>$("tierExportDialog").close();$("tierExportDialog").addEventListener("close",()=>{tierExportRun++;tierExportBusy=false;tierExportRelease();tierExportSync();});tierExportSync();
+$("tierFull").onclick=()=>tierChooseFormat(false);
+$("tierShare").onclick=()=>tierChooseFormat(true);
+$("tierExport").onclick=()=>tierChooseFormat(false);$("tierExportRetry").onclick=tierExportMake;$("tierExportClose").onclick=()=>$("tierExportDialog").close();$("tierExportDialog").addEventListener("close",()=>{tierExportRun++;tierExportBusy=false;tierExportRelease();tierExportSync();});tierExportSync();
