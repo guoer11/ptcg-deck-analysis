@@ -22,7 +22,7 @@ async function memberLoad(){
    });
    const toggle=btn(m.enabled?"停用":"啟用",()=>memberWrite("member_save",m.email,!m.enabled));
    const remove=btn("移除",()=>{if(confirm("移除 "+m.email+" 的授權？其備註也將移除，私人牌組及收藏仍保留。"))memberWrite("member_remove",m.email);});
-   actions.append(edit,toggle,remove);tr.append(email,note,permission,status,actions);root.append(tr);
+   tr.dataset.enabled=String(m.enabled);actions.append(edit,toggle,remove);tr.append(email,note,permission,status,actions);root.append(tr);
   }
   $("memberStatus").textContent="共 "+v.rows.length+" 位授權名單；啟用 "+v.rows.filter(x=>x.enabled).length+" 位。";
  }catch(e){if(ok())$("memberStatus").textContent=e.message;}
