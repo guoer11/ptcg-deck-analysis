@@ -25,7 +25,7 @@ function trendSortRows(rows,sort){
 }
 function trendWeekPeriods(end,count){return Array.from({length:count},(_,i)=>{const last=scanShiftDate(end,-7*(count-1-i));return {start:scanShiftDate(last,-6),end:last};});}
 function trendDateRange(start,end,today){if(!scanValidDate(start)||!scanValidDate(end)||start>end||end>today||start<"2000-01-01"||(Date.parse(end)-Date.parse(start))/86400000>366)throw Error("請確認日期：起日不得晚於迄日、迄日不得超過日本今日，單期最多 367 天。");return {start,end};}
-function trendDates(a,b){$("trendAStart").value=a.start;$("trendAEnd").value=a.end;$("trendBStart").value=b.start;$("trendBEnd").value=b.end;}
+function trendDates(a,b){$("trendWeeks").value="0";$("trendAStart").value=a.start;$("trendAEnd").value=a.end;$("trendBStart").value=b.start;$("trendBEnd").value=b.end;}
 function trendPreset(mode,load=true){
  const today=scanJapanToday();let a,b;
  if(mode==="day"){const yesterday=scanShiftDate(today,-1);a={start:yesterday,end:yesterday};b={start:today,end:today};}
@@ -37,7 +37,7 @@ function trendGetFilter(){
  const today=scanJapanToday();for(const id of ["trendAStart","trendAEnd","trendBStart","trendBEnd"])$(id).max=today;
  if(!$("trendAStart").value&&!$("trendBStart").value)trendPreset("week",false);
  const a=trendDateRange($("trendAStart").value,$("trendAEnd").value,today),b=trendDateRange($("trendBStart").value,$("trendBEnd").value,today),weeks=Number($("trendWeeks").value);
- if(![4,6,8].includes(weeks))throw Error("請選擇有效週數");
+ if(![0,4,6,8].includes(weeks))throw Error("請選擇有效週數");
  return {environment:$("trendEnv").value,division:$("trendDivision").value,level:$("trendLevel").value,periods:[a,b,...trendWeekPeriods(b.end,weeks)],envLabel:$("trendEnv").selectedOptions[0]?.textContent||"全部環境",divisionLabel:$("trendDivision").selectedOptions[0]?.textContent||"全部組別"};
 }
 function trendInvalidate(clearHistory=false){
@@ -46,8 +46,8 @@ function trendInvalidate(clearHistory=false){
  $("trendStatus").textContent="";trendExportReset();if(typeof insightInvalidate==="function")insightInvalidate();
  if(clearHistory&&typeof navEntries!=="undefined")for(const e of navEntries.values())if(e.s?.analysis?.trend)e.s.analysis.trend.data=null;
 }
-function trendReset(){trendInvalidate();for(const id of ["trendAStart","trendAEnd","trendBStart","trendBEnd","trendQuery"])$(id).value="";$("insightDeck").replaceChildren();$("insightPeriod").value="b";$("trendDivision").value="";$("trendLevel").value="group";$("trendMetric").value="share";$("trendWeightSettings").hidden=true;$("trendWeeks").value="4";$("trendSort").value="second";$("trendChartDeck").replaceChildren(researchOption("","第二期前 5 名"));}
-function trendChanged(){trendInvalidate();$("trendStatus").textContent="條件已變更，請按重新分析。";}
+function trendReset(){trendInvalidate();for(const id of ["trendAStart","trendAEnd","trendBStart","trendBEnd","trendQuery"])$(id).value="";$("insightDeck").replaceChildren();$("insightPeriod").value="b";$("trendDivision").value="";$("trendLevel").value="group";$("trendMetric").value="share";$("trendWeightSettings").hidden=true;$("trendWeeks").value="0";$("trendSort").value="second";$("trendChartDeck").replaceChildren(researchOption("","第二期前 5 名"));}
+function trendChanged(event){if(/^trend[AB](Start|End)$/.test(event?.target?.id||""))$("trendWeeks").value="0";trendInvalidate();$("trendStatus").textContent="條件已變更，請按重新分析。";}
 async function trendLoad(){
  if(!canResearch())return;const chosen=$("trendChartDeck").value;
  trendInvalidate();const ticket=++trendTicket,epoch=sessionEpoch;const valid=()=>ticket===trendTicket&&epoch===sessionEpoch&&canResearch();
@@ -113,23 +113,28 @@ function trendRenderRows(rows){
  }
  if(!root.children.length){const tr=elem("tr"),td=elem("td","沒有符合的牌組。","muted");td.colSpan=13;tr.append(td);root.append(tr);}
 }
+function trendChartPeriods(data){return data.periods.length===2?data.periods:data.periods.slice(2);}
+function trendAxisDate(p,paired){
+ const md=d=>d.slice(5).replace("-","/");
+ return paired&&p.start!==p.end?md(p.start)+"～"+md(p.end):md(p.end);
+}
 function trendChartSeries(data,key,mode){
- const [a,b,...weeks]=data.periods,all=new Map();for(const p of data.periods)for(const g of p.groups)all.set(g.group_key,g);
+ const [a,b]=data.periods,weeks=trendChartPeriods(data),all=new Map();for(const p of data.periods)for(const g of p.groups)all.set(g.group_key,g);
  const keys=key&&all.has(key)?[key]:(b.groups.length?b.groups:a.groups).filter(tierEligible).slice().sort((x,y)=>tierMetric(y,mode)-tierMetric(x,mode)).slice(0,5).map(g=>g.group_key);
  return keys.map((k,i)=>({key:k,label:trendLabel(all.get(k)),color:trendColors[i%trendColors.length],values:weeks.map(p=>trendShare(p.groups.find(g=>g.group_key===k),p,mode))}));
 }
 function trendChartDraw(ctx,x,y,w,h,weeks,series){
- const padL=45,padR=12,padT=18,padB=39,plotW=Math.max(1,w-padL-padR),plotH=Math.max(1,h-padT-padB),max=Math.max(0,...series.flatMap(s=>s.values.filter(v=>v!==null))),ceiling=Math.max(1,Math.ceil(max/4)*4);
+ const padL=weeks.length===2?56:45,padR=weeks.length===2?56:24,padT=18,padB=39,plotW=Math.max(1,w-padL-padR),plotH=Math.max(1,h-padT-padB),max=Math.max(0,...series.flatMap(s=>s.values.filter(v=>v!==null))),ceiling=Math.max(1,Math.ceil(max/4)*4);
  const xx=i=>x+padL+(weeks.length===1?plotW/2:i*plotW/Math.max(1,weeks.length-1)),yy=v=>y+padT+plotH-v/ceiling*plotH;
  ctx.save();ctx.fillStyle="#fff";ctx.fillRect(x,y,w,h);ctx.font='12px "Noto Sans TC",sans-serif';ctx.textAlign="right";ctx.textBaseline="middle";
  for(let i=0;i<=4;i++){const v=ceiling*i/4,py=yy(v);ctx.strokeStyle="#dce4ed";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+padL,py);ctx.lineTo(x+w-padR,py);ctx.stroke();ctx.fillStyle="#63758b";ctx.fillText(Number(v.toFixed(1))+"%",x+padL-5,py);}
- ctx.textAlign="center";ctx.textBaseline="top";weeks.forEach((p,i)=>{if(weeks.length>4&&w<520&&i%2&&i!==weeks.length-1)return;ctx.fillStyle="#63758b";ctx.fillText(p.end.slice(5).replace("-","/"),xx(i),y+h-padB+8);});
+ ctx.textAlign="center";ctx.textBaseline="top";weeks.forEach((p,i)=>{if(weeks.length>4&&w<520&&i%2&&i!==weeks.length-1)return;ctx.fillStyle="#63758b";ctx.fillText(trendAxisDate(p,weeks.length===2),xx(i),y+h-padB+8,105);});
  for(const s of series){ctx.strokeStyle=s.color;ctx.fillStyle=s.color;ctx.lineWidth=2.5;let open=false;ctx.beginPath();s.values.forEach((v,i)=>{if(v==null){open=false;return;}if(open)ctx.lineTo(xx(i),yy(v));else{ctx.moveTo(xx(i),yy(v));open=true;}});ctx.stroke();s.values.forEach((v,i)=>{if(v==null)return;ctx.beginPath();ctx.arc(xx(i),yy(v),3.8,0,Math.PI*2);ctx.fill();});}
  if(!series.some(s=>s.values.some(v=>v!==null))){ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#63758b";ctx.fillText("所選週期尚無有效資料",x+w/2,y+h/2);}
  ctx.restore();
 }
 function trendRenderChart(){
- if(!trendData)return;const weeks=trendData.periods.slice(2),mode=$("trendMetric").value,key=$("trendChartDeck").value,series=trendChartSeries(trendData,key,mode),canvas=$("trendChart"),width=Math.max(270,Math.floor($("trendChartWrap").clientWidth||700)),height=width<500?245:320,scale=Math.min(2,window.devicePixelRatio||1);
+ if(!trendData)return;const weeks=trendChartPeriods(trendData),mode=$("trendMetric").value,key=$("trendChartDeck").value,series=trendChartSeries(trendData,key,mode),canvas=$("trendChart"),width=Math.max(270,Math.floor($("trendChartWrap").clientWidth||700)),height=width<500?245:320,scale=Math.min(2,window.devicePixelRatio||1);
  canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);const ctx=canvas.getContext("2d");if(ctx){ctx.scale(scale,scale);trendChartDraw(ctx,0,0,width,height,weeks,series);}
  const legend=$("trendLegend"),head=$("trendWeekHead"),body=$("trendWeekRows");legend.replaceChildren();head.replaceChildren();body.replaceChildren();
  const tr=elem("tr");tr.append(elem("th","牌組"));for(const p of weeks)tr.append(elem("th",p.start.slice(5)+"～"+p.end.slice(5)));head.append(tr);
@@ -147,7 +152,7 @@ function trendExportReset(){
 }
 async function trendExportMake(){
  if(!trendData||!trendFilter||trendExportBusy||!canResearch())return;
- const data=trendData,filter=trendFilter,mode=$("trendMetric").value,key=$("trendChartDeck").value,[a,b,...weeks]=data.periods,rows=trendSortRows(trendComparison(a,b,mode),"second"),selected=key?rows.find(r=>r.key===key):null,series=trendChartSeries(data,key,mode);
+ const data=trendData,filter=trendFilter,mode=$("trendMetric").value,key=$("trendChartDeck").value,[a,b]=data.periods,weeks=trendChartPeriods(data),rows=trendSortRows(trendComparison(a,b,mode),"second"),selected=key?rows.find(r=>r.key===key):null,series=trendChartSeries(data,key,mode);
  if(key&&!selected){$("trendStatus").textContent="所選牌組在兩期皆無入賞，請選擇其他牌組匯出。";return;}
  trendExportReset();const run=++trendExportTicket,epoch=sessionEpoch,revision=weightRevision,valid=()=>run===trendExportTicket&&epoch===sessionEpoch&&canResearch()&&trendData===data&&revision===weightRevision;
  trendExportBusy=true;$("trendExport").disabled=true;$("trendExportNote").textContent="正在製作 PNG…";$("trendExportDialog").showModal();
@@ -172,7 +177,7 @@ async function trendExportMake(){
    ctx.fillStyle="#fff";ctx.fillRect(36,262,1128,465);text((b.groups.length?"第二期前 8 名":"第一期前 8 名")+"｜牌組／前期／後期／變化／🔥 DP（平均 CSP）",56,292,1088,26);
    rows.slice(0,8).forEach((r,i)=>{const y=338+i*47;ctx.fillStyle=i%2?"#f1f5f9":"#fff";ctx.fillRect(48,y-21,1104,42);text(trendLabel(r),62,y,310,25);text(trendFmt(r.pa),390,y,125,22);text(trendFmt(r.pb),525,y,125,22);text(deckPowerText(r.a)+" → "+deckPowerText(r.b),845,y,290,22);text(trendDelta(r.delta),665,y,165,24,r.delta==null?"#63758b":r.delta>0?"#19764f":r.delta<0?"#aa4051":"#63758b");});
   }
-  const chartY=selected?648:755;text("多週走勢｜每 7 天",36,chartY,1128,24);trendChartDraw(ctx,36,chartY+25,1128,220,weeks,series);let lx=50,ly=chartY+265;
+  const chartY=selected?648:755;text(weeks.length===2?"兩期走勢｜依所選日期":"多週走勢｜每 7 天",36,chartY,1128,24);trendChartDraw(ctx,36,chartY+25,1128,220,weeks,series);let lx=50,ly=chartY+265;
   for(const s of series){const w=Math.min(220,Math.max(120,Array.from(s.label).length*16+28));if(lx+w>1160){lx=50;ly+=22;}ctx.fillStyle=s.color;ctx.fillRect(lx,ly-6,12,12);text(s.label,lx+18,ly,w-18,17);lx+=w;}
   text("依已收錄完整 TOP16 牌組；非全體參賽者使用率。無資料期間顯示 —。",36,height-25,1128,19,"#52637a");
   const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("PNG 產生失敗")),"image/png"));if(!valid())return;
