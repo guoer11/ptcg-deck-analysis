@@ -175,7 +175,7 @@ let tierShareMode=false;
 function tierChooseFormat(share){
  if(tierExportBusy)return;
  tierShareMode=share;
- for(const [id,on] of [["tierFull",!share],["tierShare",share]]){
+ for(const [id,on] of [["tierFull",!share],["tierExportShare",share]]){
   $(id).classList.toggle("primary",on);
   $(id).setAttribute("aria-pressed",String(on));
  }
@@ -185,7 +185,7 @@ async function tierExportMake(){
  const share=tierShareMode;
  if(tierExportBusy||!tierData||!tierFilterSnapshot||!canResearch())return;const s=tierExportSnapshot();if(!s.groups.length)return;
  const run=++tierExportRun,valid=()=>run===tierExportRun&&s.epoch===sessionEpoch&&s.ticket===tierTicket&&s.mode===tierMode&&s.weightRevision===weightRevision&&canResearch();
- $("tierFull").disabled=$("tierShare").disabled=true;
+ $("tierFull").disabled=$("tierExportShare").disabled=true;
  tierExportBusy=true;tierExportSync();tierExportRelease();$("tierExportNote").textContent="正在準備官方卡圖…";if(!$("tierExportDialog").open)$("tierExportDialog").showModal();$("tierExportRetry").disabled=true;const images=new Map();
  try{const urls=[...new Set(s.groups.flatMap(g=>[g.image,g.secondary_image]).filter(safeCardImage))],loaded=tierExportLoadedArt();for(const url of urls)if(loaded.has(url))images.set(url,loaded.get(url));
  async function batch(queue,retry=false){let next=0,done=0;const already=urls.length-queue.length;async function worker(){while(valid()&&next<queue.length){const url=queue[next++],img=await tierExportFetch(url,valid,retry);if(!valid()){img?.close?.();return;}images.set(url,img);done++;$("tierExportNote").textContent=(retry?"補讀缺少卡圖 ":"讀取卡圖 ")+(retry?done:already+done)+" / "+(retry?queue.length:urls.length)+"…";}}await Promise.all(Array.from({length:Math.min(retry?1:3,queue.length)},()=>worker()));}
@@ -204,8 +204,8 @@ async function tierExportMake(){
  tierExportUrl=URL.createObjectURL(blob);const preview=$("tierExportPreview"),download=$("tierExportDownload");preview.src=tierExportUrl;preview.hidden=false;download.href=tierExportUrl;download.download=(share?"tier-share-":"tier-")+s.mode+"-top"+s.top+"-"+s.actualFrom+"-"+s.actualTo+".png";download.hidden=false;
  $("tierExportNote").textContent="Tier 1–4，共 "+s.groups.length+" 種牌組｜"+canvas.width+" × "+canvas.height+" PNG"+(failed||missing?"；"+failed+" 張卡圖補讀後仍失敗、"+missing+" 種牌組未設定卡圖（以文字保留）"+(affected.length?"。缺圖牌組："+affected.join("、")+"。可按「重新匯出」再次嘗試。":""):"。全部已設定卡圖讀取完成。");
  }catch(e){if(run===tierExportRun)$("tierExportNote").textContent="匯出失敗："+e.message;}
- finally{for(const img of images.values())img?.close?.();if(run===tierExportRun){tierExportBusy=false;$("tierFull").disabled=$("tierShare").disabled=false;$("tierExportRetry").disabled=false;tierExportSync();}}
+ finally{for(const img of images.values())img?.close?.();if(run===tierExportRun){tierExportBusy=false;$("tierFull").disabled=$("tierExportShare").disabled=false;$("tierExportRetry").disabled=false;tierExportSync();}}
 }
 $("tierFull").onclick=()=>tierChooseFormat(false);
-$("tierShare").onclick=()=>tierChooseFormat(true);
+$("tierExportShare").onclick=()=>tierChooseFormat(true);
 $("tierExport").onclick=()=>tierChooseFormat(false);$("tierExportRetry").onclick=tierExportMake;$("tierExportClose").onclick=()=>$("tierExportDialog").close();$("tierExportDialog").addEventListener("close",()=>{tierExportRun++;tierExportBusy=false;tierExportRelease();tierExportSync();});tierExportSync();
