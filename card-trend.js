@@ -38,7 +38,7 @@ function ctAdvice(m,z){
  if(!s.length)s.push("目前未達明顯變動的提示門檻，可持續觀察。");
  return s.join(" ");
 }
-function ctResetDates(mode="weekend"){
+function ctResetDates(mode="weekend"){$("ctChartPeriod").value="pair";
  const end0=scanShiftDate(scanJapanToday(),-1),day=new Date(end0+"T00:00:00Z").getUTCDay(),end=mode==="weekend"?scanShiftDate(end0,-day):end0;
  const v=mode==="day"?[scanShiftDate(end,-1),scanShiftDate(end,-1),end,end]:mode==="weekend"?[scanShiftDate(end,-8),scanShiftDate(end,-7),scanShiftDate(end,-1),end]:[scanShiftDate(end,-13),scanShiftDate(end,-7),scanShiftDate(end,-6),end];
  ctInputs.forEach((id,i)=>{$(id).value=v[i];$(id).max=scanJapanToday();});
@@ -46,8 +46,8 @@ function ctResetDates(mode="weekend"){
 function ctCloseExport(){if(ctExportUrl)URL.revokeObjectURL(ctExportUrl);ctExportUrl=null;$("ctExportImage").hidden=true;$("ctExportImage").removeAttribute("src");$("ctDownload").hidden=true;$("ctDownload").removeAttribute("href");if($("ctExportDialog").open)$("ctExportDialog").close();}
 function ctClear(history=false){ctTicket++;ctBusy=false;ctData=null;ctFilter=null;ctLimit=60;$("ctRun").disabled=false;$("ctResults").hidden=true;$("ctExport").disabled=true;$("ctStatus").textContent="";for(const id of ["ctSamples","ctHighlights","ctDetail","ctAce","ctRows","ctWeekValues","ctCard"])$(id).replaceChildren();ctCloseExport();if(history&&typeof navEntries!=="undefined")for(const e of navEntries.values())if(e.s?.analysis?.cross)e.s.analysis.cross.cardTrend=null;}
 function ctReset(){ctClear(true);ctSelected="";ctResetDates();$("ctSort").value="rise";}
-function ctCapture(){return {data:ctData,filter:ctFilter,selected:ctSelected,dates:ctInputs.map(id=>$(id).value),sort:$("ctSort").value,limit:ctLimit};}
-async function ctRestore(s){ctClear();if(s){ctInputs.forEach((id,i)=>$(id).value=s.dates?.[i]||"");ctData=s.data;ctFilter=s.filter;ctSelected=s.selected||"";ctLimit=s.limit||60;$("ctSort").value=s.sort||"rise";}if(ctData)ctRender();else await ctLoad();}
+function ctCapture(){return {chartPeriod:$("ctChartPeriod").value,data:ctData,filter:ctFilter,selected:ctSelected,dates:ctInputs.map(id=>$(id).value),sort:$("ctSort").value,limit:ctLimit};}
+async function ctRestore(s){ctClear();$("ctChartPeriod").value=s?.chartPeriod||"pair";if(s){ctInputs.forEach((id,i)=>$(id).value=s.dates?.[i]||"");ctData=s.data;ctFilter=s.filter;ctSelected=s.selected||"";ctLimit=s.limit||60;$("ctSort").value=s.sort||"rise";}if(ctData)ctRender();else await ctLoad();}
 async function ctLoad(){
  if(!canResearch()||crossView!=="trend"||ctBusy)return;
  ctClear();const ticket=++ctTicket,epoch=sessionEpoch,valid=()=>ticket===ctTicket&&epoch===sessionEpoch&&canResearch();ctBusy=true;$("ctRun").disabled=true;$("ctStatus").textContent="正在分析單卡採用與名次差異…";
@@ -89,7 +89,21 @@ function ctRender(){
  const tbody=$("ctRows");tbody.replaceChildren();for(const z of ordered.slice(0,ctLimit)){const tr=elem("tr"),td=elem("td");td.append(btn(ctName(z),()=>ctSelect(z)));tr.append(td,elem("td",ctPct(z.x.share)),elem("td",ctPct(z.y.share)),elem("td",ctSigned(z.delta),z.delta>0?"ct-up":z.delta<0?"ct-down":""),elem("td",ctPair(z.x.mean,z.y.mean,ctAvg)),elem("td",ctPair(z.x.conditional,z.y.conditional,ctAvg)),elem("td",ctPct(z.h.share)),elem("td",ctPct(z.l.share)),elem("td",z.tags.join("、")||"—"));tbody.append(tr);}
  $("ctMore").hidden=ordered.length<=ctLimit;ctChartRender(m,sel);
 }
-function ctChartRender(m,z){const canvas=$("ctChart"),width=Math.max(280,Math.floor(canvas.parentElement.clientWidth-24)),height=250,scale=Math.min(2,window.devicePixelRatio||1);canvas.width=width*scale;canvas.height=height*scale;const ctx=canvas.getContext("2d");if(ctx){ctx.scale(scale,scale);trendChartDraw(ctx,0,0,width,height,m.weeks,z?[{label:ctName(z),color:"#245c9b",values:z.w.map(v=>v.share)}]:[]);}const w=$("ctWeekValues");w.replaceChildren();if(z)m.weeks.forEach((p,i)=>{const div=elem("div");div.append(elem("small",p.start.slice(5)+"～"+p.end.slice(5)),elem("strong",ctPct(z.w[i].share)),elem("small",(z.w[i].used??"—")+"/"+p.decks+" 副"));w.append(div);});}
+function ctChartView(m,z){
+ const weekly=$("ctChartPeriod").value==="weeks";
+ const periods=weekly?m.weeks:[m.a,m.b],facts=z?(weekly?z.w:[z.x,z.y]):[];
+ return {periods,facts,title:weekly?"最近四週採用率":"前期與本期採用率",series:z?[{label:ctName(z),color:"#245c9b",values:facts.map(v=>v.share)}]:[]};
+}
+function ctChartRender(m,z){
+ const {periods,facts,series}=ctChartView(m,z);
+ const canvas=$("ctChart"),width=Math.max(280,Math.floor(canvas.parentElement.clientWidth-24)),height=250,scale=Math.min(2,window.devicePixelRatio||1);canvas.width=width*scale;canvas.height=height*scale;const ctx=canvas.getContext("2d");if(ctx){ctx.scale(scale,scale);
+ trendChartDraw(ctx,0,0,width,height,periods,series);}
+ const w=$("ctWeekValues");w.replaceChildren();
+ if(z)periods.forEach((p,i)=>{
+  const div=elem("div"),dates=p.start===p.end?p.start:p.start+" ～ "+p.end;
+  div.append(elem("small",dates),elem("strong",ctPct(facts[i].share)),elem("small",(facts[i].used??"—")+"/"+p.decks+" 副"));w.append(div);
+ });
+}
 async function ctExport(){
  if(!ctData||!ctFilter||!canResearch())return;const m=ctModel(ctData),z=m.rows.find(r=>r.key===ctSelected);if(!z)return;ctCloseExport();const ticket=ctTicket,epoch=sessionEpoch,data=ctData,valid=()=>ticket===ctTicket&&epoch===sessionEpoch&&ctData===data&&$("ctExportDialog").open;
  $("ctExportDialog").showModal();$("ctExportNote").textContent="正在製作 PNG…";let art=null;
@@ -97,11 +111,12 @@ async function ctExport(){
  tx("PTCG 牌組分析｜單卡採用趨勢",40,45,1520,34);tx(ctFilter.label+" ｜ "+ctFilter.env+" ｜ "+ctFilter.divisionLabel+" ｜ "+ctFilter.typeLabel,40,91,1520,23,"#dce8f9");tx(ctName(z),40,150,1200,40);tx(m.a.start+"～"+m.a.end+"（"+m.a.decks+"副） → "+m.b.start+"～"+m.b.end+"（"+m.b.decks+"副）",40,198,1200,24,"#dce8f9");if(art)tierExportArt(ctx,art,1320,112,220,300);
  const metrics=[["採用率",ctPair(z.x.share,z.y.share)],["採用差距",ctSigned(z.delta)+" 百分點"],["平均投入",ctPair(z.x.mean,z.y.mean,ctAvg)+" 張"],["有使用時平均",ctPair(z.x.conditional,z.y.conditional,ctAvg)+" 張"],["TOP4（"+z.h.n+"副）",ctPct(z.h.share)],["第5–16名（"+z.l.n+"副）",ctPct(z.l.share)]];
  metrics.forEach(([label,value],i)=>{const x=40+i%3*420,y=245+Math.floor(i/3)*100;rect(x,y,405,88);tx(label,x+12,y+24,380,21,"#c9d9ee");tx(value,x+12,y+61,380,30);});
- tx("四週採用率",40,486,1520,27);trendChartDraw(ctx,40,510,1520,250,m.weeks,[{label:ctName(z),color:"#245c9b",values:z.w.map(v=>v.share)}]);tx("研究建議",40,803,1520,27,"#a7e7df");const advice=ctAdvice(m,z);ctx.font='24px "Noto Sans TC",sans-serif';let line="",y=848;for(const ch of Array.from(advice)){if(line&&ctx.measureText(line+ch).width>1500){tx(line,40,y,1520,24);y+=34;line=ch;}else line+=ch;}if(line)tx(line,40,y,1520,24);
+ const chart=ctChartView(m,z);tx(chart.title,40,486,1520,27);trendChartDraw(ctx,40,510,1520,250,chart.periods,chart.series);tx("研究建議",40,803,1520,27,"#a7e7df");const advice=ctAdvice(m,z);ctx.font='24px "Noto Sans TC",sans-serif';let line="",y=848;for(const ch of Array.from(advice)){if(line&&ctx.measureText(line+ch).width>1500){tx(line,40,y,1520,24);y+=34;line=ch;}else line+=ch;}if(line)tx(line,40,y,1520,24);
  tx("依完整入賞樣本｜非全體使用率或勝率｜小樣本不作因果判斷",40,1062,1520,22,"#c9d9ee");
  const blob=await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error("PNG 產生失敗")),"image/png"));if(!valid())return;ctExportUrl=URL.createObjectURL(blob);$("ctExportImage").src=ctExportUrl;$("ctExportImage").hidden=false;$("ctDownload").href=ctExportUrl;$("ctDownload").download="ptcg-card-trend-"+m.b.end+".png";$("ctDownload").hidden=false;$("ctExportNote").textContent="PNG 已產生"+(!art?"（無卡圖，統計仍完整）":"");
  }catch(e){if(valid())$("ctExportNote").textContent="匯出失敗："+e.message;}finally{art?.close?.();}
 }
 $("crossTrendMode").onclick=()=>{crossSetView("trend");if(!ctData&&!ctBusy&&!$("crossRun").disabled)ctLoad();};
-$("ctRun").onclick=ctLoad;$("ctWeekend").onclick=()=>{ctResetDates();ctLoad();};$("ctWeek").onclick=()=>{ctResetDates("week");ctLoad();};$("ctDay").onclick=()=>{ctResetDates("day");ctLoad();};for(const id of ctInputs)$(id).onchange=()=>{ctClear();$("ctStatus").textContent="日期已變更，請分析單卡趨勢。";};
+$("ctRun").onclick=ctLoad;$("ctWeekend").onclick=()=>{ctResetDates();ctLoad();};$("ctWeek").onclick=()=>{ctResetDates("week");ctLoad();};$("ctDay").onclick=()=>{ctResetDates("day");ctLoad();};for(const id of ctInputs)$(id).onchange=()=>{$("ctChartPeriod").value="pair";ctClear();$("ctStatus").textContent="日期已變更，請分析單卡趨勢。";};
+$("ctChartPeriod").onchange=()=>{if(ctData)ctRender();};
 $("ctCard").onchange=()=>{ctSelected=$("ctCard").value;ctRender();};$("ctSort").onchange=()=>{ctLimit=60;ctRender();};$("ctMore").onclick=()=>{ctLimit+=60;ctRender();};$("ctExport").onclick=ctExport;$("ctExportClose").onclick=()=>$("ctExportDialog").close();$("ctExportDialog").addEventListener("close",()=>{if(!$("ctExportDialog").open)ctCloseExport();});ctResetDates();
