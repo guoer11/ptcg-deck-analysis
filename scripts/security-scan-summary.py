@@ -21,6 +21,16 @@ PUBLIC_STORAGE_IDENTIFIERS = {
     ("app.js", "PKCE_KEY", "jp-analysis-pkce-v1"),
 }
 
+# Public PokeAPI source revision, verified in the upstream PokeAPI/pokeapi commit.
+POKE_SOURCE_REVISION = "de6760be38b60a3024f1d9054330ff265f0dc619"
+# Exact SHA-256 fingerprints of public card gameplay data, not credentials.
+# The catalog function computes these from canonical gameplay via SHA-256.
+CARD_EFFECT_FINGERPRINTS = {
+    "425830e41cbc8c5b1b050624c2bde88249c5b1a1db018c732934ce31410b0ea3",
+    "eca26a5566484f02fdb80d19eec761e67930752464dec3395cc920848e11a2d3",
+}
+CARD_EFFECT_COMPARISON_FILE = "supabase/migrations/20261204024807_verified_crushing_hammer_wording_v220.sql"
+
 def classify(item):
     secret = str(item.get("Secret", "")).strip().strip("'\"")
     match = str(item.get("Match", ""))
@@ -43,6 +53,15 @@ def classify(item):
                 pattern = re.escape(variable) + r"\s*=\s*(['\"])" + re.escape(value) + r"\1[;\s]?"
                 if re.fullmatch(pattern, match.strip()):
                     return "public_browser_storage_identifier"
+    if item.get("RuleID") == "generic-api-key":
+        if (item.get("File") == "supabase/schema/v110_research_seed.sql"
+                and secret == POKE_SOURCE_REVISION
+                and re.fullmatch(r"PokeAPI\s*:\s*" + re.escape(secret) + r"['\"]?", match.strip())):
+            return "public_source_revision"
+        if (item.get("File") == CARD_EFFECT_COMPARISON_FILE
+                and secret in CARD_EFFECT_FINGERPRINTS
+                and re.fullmatch(r"(?:j|k)\.effect_key\s*=\s*'" + re.escape(secret) + r"'", match.strip())):
+            return "public_card_effect_digest"
     return "unreviewed"
 
 def diagnostic_shape(item):

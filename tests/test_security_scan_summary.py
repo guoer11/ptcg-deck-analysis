@@ -20,6 +20,18 @@ class ScanSummaryTest(unittest.TestCase):
             for change in ({"File": "unreviewed.js"}, {"RuleID": "another-rule"}, {"Secret": value + "x"}, {"Match": 'secret="' + value + '"'}):
                 self.assertEqual(summary.classify({**row, **change}), "unreviewed")
 
+    def test_public_catalog_fingerprints(self):
+        row = {"RuleID": "generic-api-key", "File": "supabase/schema/v110_research_seed.sql", "Secret": summary.POKE_SOURCE_REVISION, "Match": "PokeAPI:" + summary.POKE_SOURCE_REVISION + "'"}
+        self.assertEqual(summary.classify(row), "public_source_revision")
+        self.assertEqual(summary.classify({**row, "File": "another.sql"}), "unreviewed")
+        self.assertEqual(summary.classify({**row, "Match": "secret=" + summary.POKE_SOURCE_REVISION}), "unreviewed")
+        for value in summary.CARD_EFFECT_FINGERPRINTS:
+            row = {"RuleID": "generic-api-key", "File": summary.CARD_EFFECT_COMPARISON_FILE, "Secret": value, "Match": "j.effect_key='" + value + "'"}
+            self.assertEqual(summary.classify(row), "public_card_effect_digest")
+            self.assertEqual(summary.classify({**row, "File": "another.sql"}), "unreviewed")
+            self.assertEqual(summary.classify({**row, "Match": "service_key='" + value + "'"}), "unreviewed")
+            self.assertEqual(summary.classify({**row, "Secret": "f" * 64, "Match": "j.effect_key='" + "f" * 64 + "'"}), "unreviewed")
+
     def test_unknown_still_fails_and_is_not_printed(self):
         unknown = "synthetic_test_unknown_123456789"
         rows = [{"RuleID": "generic-api-key", "File": "private-name.js", "Secret": unknown, "Match": 'key="' + unknown + '"'}]
