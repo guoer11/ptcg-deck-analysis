@@ -19,6 +19,7 @@ jobs:
         with:
           persist-credentials: false
       - run: node tests/security-hardening.test.cjs
+      - run: python3 -m unittest discover -s tests -p 'test_security_scan_summary.py'
       - run: node tests/event-card-stats.test.cjs
       - run: node tests/promo-mapping.test.cjs
       - run: node tests/deck-browser-rank.test.cjs
@@ -68,7 +69,7 @@ jobs:
           echo "::error::Incremental scan did not complete successfully; inspect configuration."
           exit 1
   history-scan:
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[security-history-review]')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

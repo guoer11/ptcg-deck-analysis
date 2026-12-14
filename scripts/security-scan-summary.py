@@ -14,6 +14,13 @@ PUBLIC_SRI = {
     "ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H",
 }
 
+# Exact public browser-storage names, verified at their declaration and
+# localStorage/sessionStorage call sites. These are not stored credentials.
+# Scope to rule, file, variable, and complete literal; never exclude a prefix.
+PUBLIC_STORAGE_IDENTIFIERS = {
+    ("app.js", "PKCE_KEY", "jp-analysis-pkce-v1"),
+}
+
 def classify(item):
     secret = str(item.get("Secret", "")).strip().strip("'\"")
     match = str(item.get("Match", ""))
@@ -29,7 +36,42 @@ def classify(item):
             pass
     if secret.removeprefix("sha384-") in PUBLIC_SRI and re.search(r"(?:integrity|SRI|sha384-)", match, re.I):
         return "public_sri_digest"
+    if item.get("RuleID") == "generic-api-key":
+        for file_name, variable, value in PUBLIC_STORAGE_IDENTIFIERS:
+            if item.get("File") == file_name and secret == value:
+                # Only a complete assignment to the reviewed storage variable.
+                pattern = re.escape(variable) + r"\s*=\s*(['\"])" + re.escape(value) + r"\1[;\s]?"
+                if re.fullmatch(pattern, match.strip()):
+                    return "public_browser_storage_identifier"
     return "unreviewed"
+
+def diagnostic_shape(item):
+    """Fixed aggregate categories only; never output a path, match or value."""
+    secret = str(item.get("Secret", "")).strip()
+    if re.fullmatch(r"[A-Za-z0-9]{6}-[A-Za-z0-9]{6}-[A-Za-z0-9]{6}", secret):
+        shape = "deck_code_shape"
+    elif re.fullmatch(r"[a-fA-F0-9]{40}", secret):
+        shape = "hex40"
+    elif re.fullmatch(r"[a-fA-F0-9]{64}", secret):
+        shape = "hex64"
+    elif secret.startswith("eyJ"):
+        shape = "jwt_like"
+    elif secret.startswith("sb_"):
+        shape = "supabase_like"
+    else:
+        shape = "other"
+    path = str(item.get("File", ""))
+    if path.startswith("baseball"):
+        scope = "baseball"
+    elif path.startswith("supabase/") or path.endswith(".sql"):
+        scope = "database"
+    elif path.startswith(".github/"):
+        scope = "workflow"
+    elif path.endswith((".js", ".html", ".ts")):
+        scope = "web_code"
+    else:
+        scope = "other"
+    return scope + "_" + shape
 
 def main(path):
     with open(path, encoding="utf-8") as f:
@@ -39,6 +81,7 @@ def main(path):
     category = collections.Counter()
     unresolved = collections.Counter()
     distinct = set()
+    diagnostic = collections.defaultdict(set)
     # Report only counts by controlled categories or scanner rule names.
     for item in rows:
         label = classify(item)
@@ -51,6 +94,7 @@ def main(path):
             secret = str(item.get("Secret", ""))
             if secret:
                 distinct.add(secret)
+                diagnostic[diagnostic_shape(item)].add(secret)
     print("Security scan summary (counts only):")
     print("TOTAL_MATCHES=" + str(len(rows)))
     for label, n in sorted(category.items()):
@@ -58,6 +102,8 @@ def main(path):
     print("UNREVIEWED_DISTINCT_VALUES=" + str(len(distinct)))
     for rule, n in sorted(unresolved.items()):
         print("UNREVIEWED_RULE " + rule + "=" + str(n))
+    for label, values in sorted(diagnostic.items()):
+        print("UNREVIEWED_SHAPE " + label + "=" + str(len(values)))
     return 1 if unresolved else 0
 
 if __name__ == "__main__":
