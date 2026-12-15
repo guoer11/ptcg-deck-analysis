@@ -309,3 +309,42 @@ img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
  #memberRows td:last-child {grid-template-columns:1fr 1fr}
  #memberRows button:first-child {grid-column:1/-1}
 }
+
+/* Player search and favorites share the same controls and rows. */
+#prRows td:last-child button {white-space:nowrap}
+@media (max-width: 900px) {
+ .pr-list-scroll {overflow:visible;min-width:0}
+ .pr-list-scroll table {display:block;width:100%;min-width:0}
+ .pr-list-scroll thead {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+ #prRows {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+ #prRows tr {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"name star" "country count" "deck deck";
+  align-items:center;gap:6px 10px;min-width:0;padding:12px 14px;
+  background:#f3f7fc;border:1px solid #d4e1f0;border-radius:14px;
+ }
+ #prRows tr td {display:block;border:0;padding:0;min-width:0;height:auto;white-space:normal;overflow-wrap:anywhere;text-align:left;background:transparent}
+ #prRows td:first-child {grid-area:name}
+ #prRows td:first-child button {max-width:100%;margin:0;min-height:42px;font-size:17px;line-height:1.35;overflow-wrap:anywhere;white-space:normal}
+ #prRows .muted {font-size:13px;line-height:1.5}
+ #prRows .ok {display:inline-block;font-size:12px;padding:2px 7px;background:#d9f4e7;color:#106545;border-radius:20px}
+ #prRows td:nth-child(2) {grid-area:country;color:#445d77;font-size:14px}
+ #prRows td:nth-child(3) {grid-area:deck;border-top:1px solid #dbe5ef;margin-top:4px;padding-top:10px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;font-size:15px;font-weight:650;color:#142b48}
+ #prRows td:nth-child(3)::before {content:"最近牌組";font-weight:500;color:#536c86;font-size:13px}
+ #prRows td:nth-child(4) {grid-area:count;justify-self:end;color:#445d77;font-size:13px;white-space:nowrap}
+ #prRows td:nth-child(4)::before {content:"已收錄 "}
+ #prRows td:nth-child(4)::after {content:" 場"}
+ #prRows td:last-child {grid-area:star;align-self:start}
+ #prRows td:last-child button {margin:0;min-height:44px;padding:8px 10px;font-size:14px;color:#174c88;background:white;border:1px solid #c1d3e8;border-radius:10px}
+ .pr-list-scroll + .row {margin-top:14px;justify-content:center;padding-bottom:calc(65px + env(safe-area-inset-bottom,0px))}
+}
+@media (max-width:600px) {
+ .pr-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+ .pr-filters label {display:grid;gap:4px;min-width:0}
+ .pr-filters :is(input,select,button) {width:100%;min-width:0;box-sizing:border-box;font-size:16px;min-height:44px}
+ #prQuery,#prSearch {grid-column:1/-1}
+}
+@media (max-width:350px) {
+ #prRows tr {padding:10px;grid-template-areas:"name star" "country country" "count count" "deck deck"}
+ #prRows td:nth-child(4) {justify-self:start}
+}
