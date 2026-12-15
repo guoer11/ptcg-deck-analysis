@@ -1,0 +1,32 @@
+
+@media (max-width:900px) {
+ #prHistory .scroll {overflow:visible;padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+ #prHistory table {display:block;width:100%;min-width:0}
+ #prHistory thead {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+ #prHistoryRows {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+ #prHistoryRows tr {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"event place" "division record" "deck deck" "compare compare" "actions actions";
+  align-items:center;gap:8px 10px;padding:14px;min-width:0;
+  background:#f3f7fc;border:1px solid #d4e1f0;border-radius:14px;
+ }
+ #prHistoryRows tr:has(input:checked) {border-color:#3675b9;background:#eaf3ff}
+ #prHistoryRows tr td {display:block;min-width:0;padding:0;height:auto;white-space:normal;overflow-wrap:anywhere;border:0;text-align:left;background:transparent;font-size:14px;color:#445d77}
+ #prHistoryRows td:nth-child(2) {grid-area:event;font-weight:700;font-size:16px;color:#142b48;line-height:1.45}
+ #prHistoryRows .pr-history-date {display:block;white-space:nowrap;color:#536c86;font-weight:500;font-size:13px;margin-bottom:4px}
+ #prHistoryRows .pr-history-separator {display:none}
+ #prHistoryRows td:nth-child(3) {grid-area:division}
+ #prHistoryRows td:nth-child(4) {grid-area:place;align-self:start;justify-self:end;white-space:nowrap;border-radius:20px;background:#dceafd;color:#174c88;padding:5px 10px;font-weight:700}
+ #prHistoryRows td:nth-child(5) {grid-area:deck;border-top:1px solid #dbe5ef;padding-top:10px;font-weight:650;color:#142b48;font-size:15px}
+ #prHistoryRows td:nth-child(5)::before {content:"牌組";margin-right:10px;font-size:13px;color:#536c86;font-weight:500}
+ #prHistoryRows td:nth-child(6) {grid-area:record;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+ #prHistoryRows td:nth-child(6)::before {content:"勝／敗／和";display:block;font-size:12px;color:#536c86}
+ #prHistoryRows td:first-child {grid-area:compare}
+ #prHistoryRows .pr-compare-label {display:flex;align-items:center;min-height:40px;gap:8px;font-size:14px;color:#174c88}
+ #prHistoryRows .pr-compare-label::after {content:"加入牌組比較"}
+ #prHistoryRows .pr-compare-label:has(:disabled)::after {content:"牌組未公布，無法比較";color:#62758b}
+ #prHistoryRows input[type="checkbox"] {width:20px;height:20px;margin:0;accent-color:#1b559a}
+ #prHistoryRows td:last-child {grid-area:actions;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+ #prHistoryRows td button {margin:0;width:100%;min-width:0;min-height:44px;padding:8px 4px;white-space:nowrap;font-size:14px}
+ #prHistoryRows td button:last-child:enabled {background:#1b559a;color:white;border-color:#1b559a}
+}
