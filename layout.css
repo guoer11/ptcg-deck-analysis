@@ -348,3 +348,28 @@ img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
  #prRows tr {padding:10px;grid-template-areas:"name star" "country country" "count count" "deck deck"}
  #prRows td:nth-child(4) {justify-self:start}
 }
+
+#prTabs {scroll-margin-top:calc(110px + env(safe-area-inset-top,0px))}
+#prCompareBar:not([hidden]) {
+ position:fixed;z-index:34;left:50%;transform:translateX(-50%);
+ bottom:calc(74px + env(safe-area-inset-bottom,0px));
+ width:min(460px,calc(100% - 24px));box-sizing:border-box;
+ display:flex;align-items:center;gap:8px;padding:10px 12px;
+ background:#142b48;color:white;border:1px solid #385878;border-radius:16px;
+ box-shadow:0 5px 20px #142b4840;white-space:nowrap;
+}
+#prCompareBar[hidden]{display:none}
+#prCount {flex:1;font-size:15px}
+#prCompareBar button {min-height:44px;margin:0;padding:8px 12px;font-size:15px;width:auto}
+#prClearSelection {background:transparent;color:white;border:1px solid #829ab6}
+#prQuickCompare {background:#dbeafe;color:#123969;border:0;font-weight:700}
+#prQuickCompare:disabled {opacity:.55}
+#prHistory #prCompareBar:not([hidden]) ~ .scroll {padding-bottom:calc(160px + env(safe-area-inset-bottom,0px))}
+@media(max-width:900px){
+ #prHistoryRows .pr-compare-label.pr-full:has(:disabled)::after {content:"已選滿 3 副"}
+}
+@media(max-width:360px){
+ #prCompareBar:not([hidden]) {gap:5px;padding:8px}
+ #prCount,#prCompareBar button {font-size:14px}
+ #prCompareBar button {padding:7px 9px}
+}
