@@ -30,3 +30,25 @@
  #prHistoryRows td button {margin:0;width:100%;min-width:0;min-height:44px;padding:8px 4px;white-space:nowrap;font-size:14px}
  #prHistoryRows td button:last-child:enabled {background:#1b559a;color:white;border-color:#1b559a}
 }
+
+#prCompareTable .pr-event-key,#prCompareTable .pr-key-short {display:none}
+@media(max-width:900px){
+ #prCompare .scroll {border-radius:12px;max-height:65dvh;overflow:auto;margin-bottom:84px}
+ #prCompareTable {table-layout:fixed;width:100%;min-width:0;border-collapse:separate;border-spacing:0}
+ #prCompareTable .pr-event-key {display:table-caption;caption-side:top;padding:10px;background:#f2f6fc;text-align:left;white-space:normal}
+ #prCompareTable .pr-key-row {display:grid;grid-template-columns:22px auto minmax(0,1fr);gap:7px;align-items:baseline;padding:5px 0;font-size:13px;line-height:1.5;color:#183552;overflow-wrap:anywhere}
+ #prCompareTable .pr-key-row b {background:#214b7a;color:white;border-radius:6px;text-align:center;line-height:22px}
+ #prCompareTable .pr-key-row span:first-of-type {white-space:nowrap;font-size:12px;color:#405a78;font-variant-numeric:tabular-nums}
+ #prCompareTable .pr-event-key small {display:block;margin-top:6px;color:#465e78;font-size:12px}
+ #prCompareTable .pr-key-full {display:none}
+ #prCompareTable .pr-key-short {display:grid;gap:2px;line-height:1.35}
+ #prCompareTable .pr-key-short small {font-size:12px;color:#d6e8ff;white-space:nowrap}
+ #prCompareTable tr > :is(th,td) {box-sizing:border-box;padding:9px 2px;text-align:center;font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums}
+ #prCompareTable tr > th {background:#163658;color:white;position:sticky;top:0;z-index:1}
+ #prCompareTable tr > th:not(:first-child) {width:clamp(46px,16%,76px)}
+ #prCompareTable tr > :first-child {text-align:left;white-space:normal;overflow-wrap:anywhere;padding-inline:8px;font-size:14px}
+ #prCompareTable tr:nth-child(odd) td:not(.pr-win):not(.pr-loss) {background:#f5f8fc}
+ #prCompareTable td:is(.pr-win,.pr-loss) {font-weight:750}
+ #prCompareTable td.pr-win {background:#dcf6e9;color:#126644}
+ #prCompareTable td.pr-loss {background:#fee6e5;color:#a5323f}
+}

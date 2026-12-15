@@ -58,7 +58,24 @@ $("prQuickCompare").onclick=()=>{
  $("prTabs").scrollIntoView({block:"start"});
  void prCompare();
 };
-function prRenderCompare(){prSyncCompareBar();const root=$("prCompareTable");root.replaceChildren();$("prCompareStatus").textContent="已選 "+prSelected.size+" 副";$("prCompareRun").disabled=prSelected.size<2;if(!prCompareData)return;const {items,decks}=prCompareData;const head=elem("tr");head.append(elem("th","卡牌"));for(const h of items)head.append(elem("th",prDate(h)+"｜"+prEvent(h)));root.append(head);for(const r of prCompareRows(decks)){const tr=intRow(root,[intCardLabel(r.name),...r.counts]);r.counts.forEach((n,i)=>{if(i)tr.children[i+1].className=n>r.counts[i-1]?"pr-win":n<r.counts[i-1]?"pr-loss":"";});}$("prCompareStatus").textContent="已比較 "+items.length+" 副完整構築，變動卡牌優先排列。";}
+function prComparisonHeader(root,items){
+ const legend=elem("caption","","pr-event-key"),head=elem("tr");
+ head.append(elem("th","卡牌"));
+ items.forEach((h,i)=>{
+  const key="ABC"[i],date=prDate(h),name=prEvent(h),title=date+"｜"+name;
+  const line=elem("div","","pr-key-row");
+  line.append(elem("b",key),elem("span",date),elem("span",name));
+  legend.append(line);
+  const th=elem("th");th.scope="col";th.title=title;
+  const compact=elem("span","","pr-key-short");
+  compact.append(elem("b",key),elem("small",/^\d{4}-\d\d-\d\d$/.test(date)?date.slice(5).replace("-","/"):"—"));
+  th.append(elem("span",title,"pr-key-full"),compact);
+  head.append(th);
+ });
+ legend.append(elem("small","與左欄相比，綠色表示增加，紅色表示減少。"));
+ root.append(legend,head);
+}
+function prRenderCompare(){prSyncCompareBar();const root=$("prCompareTable");root.replaceChildren();$("prCompareStatus").textContent="已選 "+prSelected.size+" 副";$("prCompareRun").disabled=prSelected.size<2;if(!prCompareData)return;const {items,decks}=prCompareData;prComparisonHeader(root,items);for(const r of prCompareRows(decks)){const tr=intRow(root,[intCardLabel(r.name),...r.counts]);r.counts.forEach((n,i)=>{if(i)tr.children[i+1].className=n>r.counts[i-1]?"pr-win":n<r.counts[i-1]?"pr-loss":"";});}$("prCompareStatus").textContent="已比較 "+items.length+" 副完整構築，變動卡牌優先排列。";}
 async function prCompare(){const items=prHistory().filter(h=>prSelected.has(prKey(h))).sort((a,b)=>prDate(a).localeCompare(prDate(b)));if(items.length<2||items.length>3)return;const t=++prCompareToken,e=sessionEpoch,id=prID,ok=()=>t===prCompareToken&&e===sessionEpoch&&id===prID&&activePage==="playerProfile";$("prCompareRun").disabled=true;try{const decks=[];for(const h of items){$("prCompareStatus").textContent="讀取 "+prEvent(h);decks.push(await prFetchDeck(h));if(!ok())return;}prCompareData={items,decks};prRenderCompare();}catch(err){if(ok())$("prCompareStatus").textContent=err.message;}finally{if(ok())$("prCompareRun").disabled=false;}}
 function prCapture(){if(!["players","playerProfile","playerDeck"].includes(activePage))return null;return {key:activePage==="players"?"list":activePage==="playerDeck"?prID+":"+prKey(prDeckItem||{}):String(prID),id:prID,hint:prHint,profile:prProfile,tab:prTab,fav:prFavorite,offset:prOffset,list:prList,inputs:[$("prQuery").value,$("prDivision").value,$("prCountry").value],selected:[...prSelected],matchData:new Map(prMatchData),matchKey:prMatchKey,deckItem:prDeckItem,deckData:prDeckData,compare:prCompareData};}
 async function prRestore(s){prToken++;prMatchToken++;prCompareToken++;prListToken++;prWriteToken++;prLoading=false;prID=s.id;prHint=s.hint;prProfile=s.profile;prTab=s.tab;prFavorite=s.fav;prOffset=s.offset;prList=s.list;[$("prQuery").value,$("prDivision").value,$("prCountry").value]=s.inputs;prSelected=new Set(s.selected);prMatchData=new Map(s.matchData);prMatchKey=s.matchKey;prDeckItem=s.deckItem;prDeckData=s.deckData;prCompareData=s.compare;if(activePage==="players"){prListRender();await prSearch(false);}else if(activePage==="playerProfile"){prRenderProfile();if(!prProfile)await prLoadProfile(false);}else if(activePage==="playerDeck")await prRenderDeck();}
