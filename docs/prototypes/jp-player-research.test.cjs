@@ -1,0 +1,14 @@
+const assert=require("node:assert/strict");
+const {build,select}=require("./jp-player-research-model.js");
+const e=(id,division,date,results)=>({eventId:"demo-"+id,division,date,season:"2026-27",type:division==="OPEN"?"city":"cl",title:"虛構",count:results.length,results});
+const r=(id,name,rank=1)=>({player_id:id,name,rank,point:0,deck:null});
+const a=r("0000000001","舊名"),b=r("0000000001","新名"),c=r("0000000002","新名",1);
+const fixtures=[e("a","JR","2026-11-01",[a]),e("b","OPEN","2026-12-01",[b,c])];
+const p=build(fixtures);assert.equal(p.length,2);assert.equal(p[0].id,"0000000001");assert.equal(p[0].name,"新名");assert.equal(p[0].history.length,2);assert.equal(p[0].history[0].division,"OPEN");
+assert.equal(select(p,{division:"JR"})[0].history.length,2);assert.equal(select(p,{query:"舊名"}).length,1);assert.equal(select(p,{query:"新名"}).length,2);assert.equal(p[0].history[0].point,0);
+assert.throws(()=>build([e("a","JR","2026-11-01",[a,a])]));
+assert.throws(()=>build([{...fixtures[0],count:8}]));
+assert.throws(()=>build([e("a","JR","2026-11-01",[{...a,player_id:1}])]));
+assert.throws(()=>build([e("a","JR","2026-11-01",[{...a,player_id:"1234567890"}])]));
+assert.throws(()=>build([fixtures[0],fixtures[0]]));
+console.log("Synthetic cross-division model tests passed");
