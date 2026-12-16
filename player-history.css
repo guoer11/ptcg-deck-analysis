@@ -83,3 +83,36 @@
 #siteReturnDock:disabled{opacity:.65;cursor:default}
 #siteReturnDockLabel{overflow:hidden;text-overflow:ellipsis}
 @media(max-width:700px){#siteReturnDock{font-size:14px;padding:8px 12px}}
+
+/* Japan player list: mirror the international card style on mobile. */
+.jppr-deck-name{font-weight:650;color:#142b48;margin-bottom:6px;overflow-wrap:anywhere}
+#jpprRows .jppr-favorite[aria-pressed="true"],#jpprStar[aria-pressed="true"]{background:#fff3d2;border-color:#e5c779;color:#805615}
+#jpprRows .jppr-favorite{white-space:nowrap}
+@media(max-width:900px){
+ #jpprRows{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+ #jpprRows tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name star" "date count" "deck deck";gap:8px 10px;padding:12px 14px;align-items:center;background:#f3f7fc;border:1px solid #d4e1f0;border-radius:14px}
+ #jpprRows tr td{display:block;min-width:0;border:0;padding:0;white-space:normal;overflow-wrap:anywhere;background:transparent;text-align:left}
+ #jpprRows td:nth-child(1){grid-area:name;font-size:17px;font-weight:700}
+ #jpprRows td:nth-child(2){grid-area:deck;border-top:1px solid #dbe5ef;padding-top:10px;font-weight:650;color:#142b48}
+ #jpprRows td:nth-child(2)::before{content:"最近牌組";margin-right:10px;font-weight:500;color:#536c86;font-size:13px}
+ #jpprRows td:nth-child(3){grid-area:count;font-size:13px;color:#445d77;justify-self:end}
+ #jpprRows td:nth-child(3)::after{content:" 場"}
+ #jpprRows td:nth-child(4){grid-area:date;color:#445d77;font-size:13px}
+ #jpprRows td:nth-child(5){grid-area:star}
+ #jpprRows td button{min-height:44px;max-width:100%}
+ #jpprProfile .scroll{overflow:visible}
+ #jpprProfile table,#jpprHistory{display:block;width:100%;min-width:0}
+ #jpprProfile thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+ #jpprHistory{display:grid;gap:12px}
+ #jpprHistory tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"event event" "division rank" "points points" "deck deck";gap:8px;padding:12px 14px;background:#f3f7fc;border:1px solid #d4e1f0;border-radius:14px}
+ #jpprHistory td{display:block;min-width:0;border:0;padding:0;white-space:normal;overflow-wrap:anywhere;background:transparent;text-align:left}
+ #jpprHistory td:nth-child(1){grid-area:event}
+ #jpprHistory td:nth-child(2){grid-area:division}
+ #jpprHistory td:nth-child(3){grid-area:rank;justify-self:end}
+ #jpprHistory td:nth-child(3)::before{content:"名次 "}
+ #jpprHistory td:nth-child(4){grid-area:points}
+ #jpprHistory td:nth-child(4)::before{content:"單場點數："}
+ #jpprHistory td:nth-child(5){grid-area:deck;border-top:1px solid #dbe5ef;padding-top:10px}
+ #jpprHistory td:nth-child(5) button{min-height:44px}
+}
+@media(max-width:600px){#jpprQuery,#jpprSearch{grid-column:1/-1}}

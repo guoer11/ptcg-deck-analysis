@@ -7,8 +7,8 @@ assert(event.indexOf('edge("save"')<event.indexOf('await jpprSyncFromEvent(id,v)
 assert(event.includes('batchCheck();requireConsent();await jpprSyncFromEvent(id,v)'));
 assert.match(html,/<details id="jpprMaintenance" class="pr-maintenance"><summary>/);
 assert.equal((html.match(/id="jpprQueueStatus"/g)||[]).length,1);
-assert.equal(fs.readFileSync('VERSION','utf8').trim(),'5.9.1');
-assert(app.includes('SITE_RELEASE="5.9.1"'));
+const release=fs.readFileSync('VERSION','utf8').trim();
+assert(app.includes('SITE_RELEASE="'+release+'"'));
 const helper=js.slice(js.indexOf('async function jpprPayloadFromSnapshot('),js.indexOf('async function jpprImport('));
 assert(!helper.includes('await api('),'no extra official request');
 const calls=[],logs=[];let response={saved:1},failure=null;

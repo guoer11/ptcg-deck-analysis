@@ -94,12 +94,16 @@ Deno.serve(async(req)=>{
   if(p.action==="jp_player_search"){
    const q=p.query??"",d=p.division??"",t=p.event_type??0,o=p.offset??0;
    if(typeof q!=="string"||q.length>120||!["","ジュニア","シニア","オープン","マスター"].includes(d)||![0,1,2].includes(t)||!Number.isInteger(o)||o<0||o>10000)return reply({error:"查詢條件錯誤"},400);
-   return reply(await db("rpc/jp_player_search_v590",{p_query:q.trim(),p_division:d,p_type:t,p_offset:o}));
+   return reply(await db("rpc/jp_player_search_v5100",{p_owner:access.id,p_query:q.trim(),p_division:d,p_type:t,p_favorite:p.favorite===true,p_offset:o}));
   }
   if(p.action==="jp_player_profile"){
    const o=p.offset??0;
    if(typeof p.key!=="string"||!/^[0-9a-f]{64}$/.test(p.key)||!Number.isInteger(o)||o<0||o>10000)return reply({error:"查詢條件錯誤"},400);
-   return reply(await db("rpc/jp_player_profile_v590",{p_key:p.key,p_offset:o}));
+   return reply(await db("rpc/jp_player_profile_v5100",{p_owner:access.id,p_key:p.key,p_offset:o}));
+  }
+  if(p.action==="jp_player_favorite"){
+   if(typeof p.key!=="string"||!/^[0-9a-f]{64}$/.test(p.key)||typeof p.save!=="boolean")return reply({error:"收藏條件錯誤"},400);
+   return reply(await db("rpc/jp_player_favorite_v5100",{p_owner:access.id,p_key:p.key,p_save:p.save}));
   }
   if(p.action==="jp_player_queue"||p.action==="jp_player_save"||p.action==="jp_player_review_mark"){
    if(role!=="admin")return reply({error:"僅管理者可補齊資料"},403);
