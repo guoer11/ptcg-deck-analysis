@@ -13,3 +13,15 @@ assert.match(jp,/rows:Array\.from\(\$\("jpprRows"\)\.childNodes\)/);
 assert.match(jp,/\$\("jpprRows"\)\.replaceChildren\(\.\.\.s\.rows\)/);
 assert.equal((html.match(/id="jpprProfile"/g)||[]).length,1);
 console.log('PASS: Japanese player profile uses a separate authorized view and restores session-only list snapshots');
+
+const vm=require('node:vm');
+const browser=fs.readFileSync('event-browser.js','utf8'),nav=fs.readFileSync('navigation.js','utf8'),css=fs.readFileSync('player-history.css','utf8');
+const titleContext={browserType:()=>''};
+vm.createContext(titleContext);
+vm.runInContext(browser.slice(browser.indexOf('function browserEventTitle('),browser.indexOf('// Only the list card omits')),titleContext);
+vm.runInContext(jp.slice(jp.indexOf('function jpprEventTitle('),jp.indexOf('function jpprClose(')),titleContext);
+assert.equal(titleContext.jpprEventTitle({title:'シティリーグ2027 シーズン2 シニアリーグ'}),'城市聯盟賽 2027 第 2 季 少年組');
+assert.equal(titleContext.jpprEventTitle({title:'チャンピオンズリーグ2027 千葉 シニアリーグ 2日目大会'}),'冠軍聯盟賽 2027 千葉 少年組 第 2 天');
+assert.match(nav,/siteBack"\)\.hidden=activePage==="jpPlayerProfile"\|\|/);
+assert.match(css,/#jpprProfile #jpprClose\{background:#142b48;color:#fff/);
+console.log('PASS: Japanese event titles translated consistently and duplicate floating back hidden only for Japan profiles');

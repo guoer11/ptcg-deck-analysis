@@ -68,3 +68,8 @@
 [data-view="players"] .pr-maintenance>summary{cursor:pointer;color:#284b70;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
 [data-view="players"] .pr-maintenance>summary .muted{display:block;font-weight:500;font-size:12px;margin:2px 0 0 15px;color:#526981}
 [data-view="players"] .pr-maintenance[open]>summary{margin-bottom:12px}
+
+/* Keep one prominent return control on the Japanese player profile. */
+#jpprProfile #jpprClose{background:#142b48;color:#fff;border:1px solid #345777;border-radius:12px;min-height:46px;padding:10px 16px;font-weight:700;box-shadow:0 3px 10px #142b4826;white-space:nowrap}
+#jpprProfile #jpprClose:hover{background:#203e62;color:#fff}
+#jpprProfile #jpprClose:focus-visible{outline:2px solid #3578be;outline-offset:2px}
