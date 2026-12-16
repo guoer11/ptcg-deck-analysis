@@ -28,6 +28,7 @@ jobs:
       - run: node tests/jp-player-sync.test.cjs
       - run: node tests/jp-player-navigation.test.cjs
       - run: node tests/trend-sticky-header.test.cjs
+      - run: node tests/jp-csp-ranking.test.cjs
   incremental-scan:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest

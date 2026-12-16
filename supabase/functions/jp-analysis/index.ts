@@ -91,6 +91,15 @@ Deno.serve(async(req)=>{
   }
 
   // Player research uses the existing authenticated membership gate and service-only RPCs.
+  if(p.action==="jp_csp_list"){
+   const q=p.query??"",d=p.league??"master",o=p.offset??0;
+   if(typeof q!=="string"||q.length>120||!["master","senior","junior"].includes(d)||!Number.isInteger(o)||o<0||o>100000)return reply({error:"排行榜查詢條件錯誤"},400);
+   return reply(await db("rpc/jp_csp_list_v5110",{p_owner:access.id,p_league:d,p_query:q.trim(),p_offset:o,p_favorite:p.favorite===true}));
+  }
+  if(p.action==="jp_csp_profile"){
+   if(typeof p.key!=="string"||!/^[0-9a-f]{64}$/.test(p.key))return reply({error:"查詢條件錯誤"},400);
+   return reply(await db("rpc/jp_csp_profile_v5110",{p_owner:access.id,p_key:p.key}));
+  }
   if(p.action==="jp_player_search"){
    const q=p.query??"",d=p.division??"",t=p.event_type??0,o=p.offset??0;
    if(typeof q!=="string"||q.length>120||!["","ジュニア","シニア","オープン","マスター"].includes(d)||![0,1,2].includes(t)||!Number.isInteger(o)||o<0||o>10000)return reply({error:"查詢條件錯誤"},400);

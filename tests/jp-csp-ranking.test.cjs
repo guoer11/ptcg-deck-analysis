@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const j=fs.readFileSync('jp-player-research.js','utf8'),h=fs.readFileSync('index.html','utf8'),e=fs.readFileSync('supabase/functions/jp-analysis/index.ts','utf8');
+const ctx=vm.createContext({});
+vm.runInContext(j.slice(j.indexOf('function jpprCspDemoRows('),j.indexOf('async function jpprCspSearch(')),ctx);
+assert.equal(ctx.jpprCspDemoRows('master','',false).length,3);
+assert.equal(ctx.jpprCspDemoRows('master','0000000001',false)[0].player_id,'0000000001');
+assert.equal(ctx.jpprCspDemoRows('junior','',false)[1].official_rank,1);
+assert.equal(ctx.jpprCspDemoRows('senior','',true).length,0);
+assert.match(j,/demo=role==="admin"&&/);
+assert.match(j,/!demo&&r\.has_history/);
+assert.match(h,/正式資料同步尚未啟用/);
+assert.match(e,/rpc\/jp_csp_list_v5110/);
+assert.match(e,/rpc\/jp_csp_profile_v5110/);
+assert.doesNotMatch(e,/get_player_ranking/);
+assert.match(j,/cspMode:jpprCspMode/);
+console.log('PASS: CSP preview, leading zeros, ties, read-only endpoints and separate navigation');
