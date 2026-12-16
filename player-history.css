@@ -63,3 +63,8 @@
 [data-view="players"] :is(#prIntlPanel,#prJpPanel)>.row:first-child :is(h2,h3){font-size:18px;line-height:1.4;color:#29445f;font-weight:700}
 @media(max-width:600px){[data-view="players"] .pr-market-switch{width:100%;margin:8px 0 16px}[data-view="players"] .pr-market-switch button{min-height:46px;padding:10px 8px}}
 @media(prefers-reduced-motion:reduce){[data-view="players"] .pr-market-switch button{transition:none}}
+
+[data-view="players"] .pr-maintenance{margin:12px 0 18px;border:1px solid #d7e2ee;border-radius:12px;padding:12px 14px;background:#f3f7fc}
+[data-view="players"] .pr-maintenance>summary{cursor:pointer;color:#284b70;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
+[data-view="players"] .pr-maintenance>summary .muted{display:block;font-weight:500;font-size:12px;margin:2px 0 0 15px;color:#526981}
+[data-view="players"] .pr-maintenance[open]>summary{margin-bottom:12px}

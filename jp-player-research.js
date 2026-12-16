@@ -3,7 +3,7 @@ let jpprMarket="intl",jpprOffset=0,jpprTotal=0,jpprTicket=0,jpprProfileTicket=0,
 const jpprDivs={"ジュニア":"孩童組","シニア":"少年組","オープン":"公開組","マスター":"大師組"};
 const jpprActive=()=>activePage==="players"&&jpprMarket==="jp"&&canResearch();
 function jpprClose(){jpprProfileTicket++;jpprKey=null;$("jpprProfile").hidden=true;$("jpprHistory").replaceChildren();$("jpprName").textContent="";}
-function jpprReset(){jpprClearReview();$("jpprReviewRows").replaceChildren();$("jpprReviewPanel").hidden=true;jpprTicket++;jpprStopRequested=true;jpprOffset=0;jpprTotal=0;jpprClose();jpprMarket="intl";$("prIntlPanel").hidden=false;$("prJpPanel").hidden=true;$("prMarketIntl").classList.add("active");$("prMarketJp").classList.remove("active");$("prMarketIntl").setAttribute("aria-pressed","true");$("prMarketJp").setAttribute("aria-pressed","false");$("jpprRows").replaceChildren();$("jpprQuery").value="";$("jpprDivision").value="";$("jpprType").value="0";$("jpprStatus").textContent="";$("jpprImportStatus").textContent="";$("jpprQueueStatus").textContent="";}
+function jpprReset(){$("jpprMaintenance").open=false;jpprClearReview();$("jpprReviewRows").replaceChildren();$("jpprReviewPanel").hidden=true;jpprTicket++;jpprStopRequested=true;jpprOffset=0;jpprTotal=0;jpprClose();jpprMarket="intl";$("prIntlPanel").hidden=false;$("prJpPanel").hidden=true;$("prMarketIntl").classList.add("active");$("prMarketJp").classList.remove("active");$("prMarketIntl").setAttribute("aria-pressed","true");$("prMarketJp").setAttribute("aria-pressed","false");$("jpprRows").replaceChildren();$("jpprQuery").value="";$("jpprDivision").value="";$("jpprType").value="0";$("jpprStatus").textContent="";$("jpprImportStatus").textContent="";$("jpprQueueStatus").textContent="";}
 function jpprSwitch(m){jpprMarket=m;jpprTicket++;prListToken++;jpprClose();$("prIntlPanel").hidden=m!=="intl";$("prJpPanel").hidden=m!=="jp";$("prMarketIntl").classList.toggle("active",m==="intl");$("prMarketJp").classList.toggle("active",m==="jp");$("prMarketIntl").setAttribute("aria-pressed",String(m==="intl"));$("prMarketJp").setAttribute("aria-pressed",String(m==="jp"));prSearch();}
 async function jpprSearch(reset=true){
  if(!jpprActive())return;if(reset){jpprOffset=0;jpprClose();}const t=++jpprTicket,e=sessionEpoch,ok=()=>jpprActive()&&t===jpprTicket&&e===sessionEpoch;
@@ -42,6 +42,9 @@ function jpprRenderQueue(q){
 function jpprAuthorized(){return confirm("僅在已確認官方資料使用規約允許本站收錄、整理及授權會員查閱公開賽果時，才可繼續；未確認請取消。只補賽果、不重抓牌組，遇官方拒絕存取立即停止。");}
 async function jpprSnapshot(id,valid){
  const v=await api("event_result_detail_search",{event_holding_id:String(id),offset:"0",per_page:"64"});
+ return jpprPayloadFromSnapshot(id,v,valid);
+}
+async function jpprPayloadFromSnapshot(id,v,valid){
  if(!valid())return null;
  const mark=async reason=>{await edge("jp_player_review_mark",{event_id:id,reason,count:Number.isInteger(v.count)&&v.count>=0&&v.count<=100000?v.count:null,authorized_source:true});return null;};
  if(!Number.isInteger(v.count)||v.count<1||v.count>64||!Array.isArray(v.results)||v.results.length!==v.count)return mark("incomplete_snapshot");
@@ -49,6 +52,25 @@ async function jpprSnapshot(id,valid){
  const rows=v.results.map(x=>({player_id:x.player_id,name:x.name,rank:x.rank,point:x.point??null,deck_id:x.deck_id||null}));
  if(rows.some(x=>typeof x.player_id!=="string"||!/^[0-9]{10}$/.test(x.player_id)||typeof x.name!=="string"||!x.name.trim()||x.name.length>120||!Number.isInteger(x.rank)||x.rank<1||x.rank>100000||x.point!==null&&(!Number.isInteger(x.point)||x.point<0||x.point>999999999)||x.deck_id!==null&&!codeOK(x.deck_id))||new Set(rows.map(x=>x.player_id)).size!==rows.length)return mark("invalid_fields");
  return {event_id:id,source_count:v.count,results:rows,authorized_source:true};
+}
+// Reuse the complete event response already fetched by importOneEvent. No extra official request.
+async function jpprSyncFromEvent(id,v){
+ const epoch=sessionEpoch,valid=()=>sessionEpoch===epoch&&role==="admin"&&!eventStopRequested&&$("consent").checked;
+ if(!valid())return;
+ try{
+  const payload=await jpprPayloadFromSnapshot(id,v,valid);
+  if(!valid())return;
+  if(!payload){log("玩家履歷：官方欄位待確認，已列入差異清單。");return;}
+  const result=await edge("jp_player_save",payload);
+  if(!valid())return;
+  if(result.review===true){log("玩家履歷：賽果有差異，已列入待處理清單。");return;}
+  if(result.saved!==payload.source_count)throw Error("履歷寫入筆數不完整");
+  log("玩家履歷：同步收錄 "+result.saved+" 筆。");
+ }catch(err){
+  if(!valid())return;
+  if([401,403,429].includes(err?.status))throw err;
+  log("玩家履歷暫未完成："+err.message+"；保留已儲存賽果，可從歷史補齊功能重試。");
+ }
 }
 async function jpprImport(){
  if(role!=="admin"||jpprRunning||busy||!jpprAuthorized())return;

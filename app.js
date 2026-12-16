@@ -479,6 +479,7 @@ async function importOneEvent(id){
  const results=v.results.map(x=>({rank:x.rank,points:x.point??null,deck_code:x.deck_id||null}));if(results.some(x=>x.deck_code!==null&&!codeOK(x.deck_code)))throw Object.assign(Error("牌組代碼格式異常"),{skippable:true});
  const s=await eventRetry(()=>edge("save",{event_id:id,event:e,results,source_count:v.count}));
  eventSizeSeed([e]);eventKnown.set(id,{...e,sync_state:"partial"});log("排名寫入 "+s.results+" 筆，待補 "+s.missing.length+" 副。");
+ batchCheck();requireConsent();await jpprSyncFromEvent(id,v);
  let added=0,cached=0;
  for(const code of s.missing){batchCheck();await pause();batchCheck();try{const d=await eventRetry(()=>edge("deck",{event_id:id,deck_code:code}));d.cached?cached++:added++;log(code+"：60 張"+(d.cached?"（已有）":"（新增）"));}catch(e){if(e.stopped||batchHardStop(e))throw e;log("牌組待補 "+code+"："+e.message);}}
  batchCheck();const state=await eventRetry(()=>edge("finish",{event_id:id}));eventKnown.set(id,{...e,sync_state:state.state});log("完成排名 "+state.results+" 筆；新增 "+added+" 副；已存在 "+cached+" 副；待補 "+state.missing+" 副；未公開 "+state.unpublished+" 筆。");
@@ -849,7 +850,7 @@ $("navToggle").onclick=()=>{const open=$("sideNav").classList.toggle("open");$("
 $("navBackdrop").onclick=closeNav;document.addEventListener("keydown",e=>{if(e.key==="Escape")closeNav();});
 function renderAnalysisEvents(){const s=$("analysisEvent");s.replaceChildren();for(const e of events){const o=elem("option",[e.event_date,typeof browserShop==="function"?browserShop(e.shop_name)||browserEventTitle(e):e.shop_name||e.title].filter(Boolean).join(" ｜ "));o.value=String(e.event_id);s.append(o);}if(current)s.value=String(current.event.event_id);}
 $("analysisEvent").onchange=()=>guarded(()=>loadEvent(Number($("analysisEvent").value)));
-for(const [id,details,key] of [["catalogConsent","catalogPermission","jp-analysis-catalog-permission"],["consent","eventPermission","jp-analysis-event-permission"]]){
+for(const [id,details,key] of [["catalogConsent","catalogPermission","jp-analysis-catalog-permission"],["consent","eventPermission","jp-analysis-event-permission-v591"]]){
  try{$(id).checked=localStorage.getItem(key)==="yes";}catch{}$(details).open=id==="catalogConsent"?false:!$(id).checked;
  $(id).onchange=()=>{try{if($(id).checked)localStorage.setItem(key,"yes");else localStorage.removeItem(key);}catch{}$(details).open=!$(id).checked;};
 }
@@ -860,7 +861,7 @@ async function loadAccount(){
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
 
-const SITE_RELEASE="5.8.2",SITE_BUILD="20261216-player-list-v582";
+const SITE_RELEASE="5.9.1",SITE_BUILD="20261216-jp-player-sync-v591";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);
