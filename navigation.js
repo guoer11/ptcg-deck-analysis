@@ -34,16 +34,56 @@ function navCapture(){
 function navRouteKey(s){return JSON.stringify([s.page,s.event?.target?.event_id,s.browser?.mode,s.browser?.group,s.analysis?.tab,s.analysis?.tab==="tier"?s.analysis.group:"",s.cards?.mode,s.international?.event,s.international?.division,s.international?.mode,s.international?.deckKey,s.player?.key]);}
 function navKey(s){return JSON.stringify([navRouteKey(s),s.dialogs.map(x=>x.id)]);}
 function navHistoryState(entry){return {ptcgNav:navToken,id:entry.id,depth:entry.depth};}
-function navHasPageReturn(){
- return Array.from(document.querySelectorAll("button.page-return")).some(b=>!b.closest("[hidden]")&&b.getClientRects().length>0);
+let navDockTarget=null,navReturnFrame=0;
+function navPageReturns(){
+ return Array.from(document.querySelectorAll("button.page-return")).filter(b=>!b.closest("[hidden]")&&b.getClientRects().length>0);
 }
-function navSyncBack(){const e=navEntries.get(navCurrent);$("siteBack").hidden=!role||!e||!navEntries.has(e.parent)||navDialogs.some(x=>$(x.id).open)||navHasPageReturn();}
-// Some existing detail panels reveal their own return control after async rendering.
-// Observe visibility changes only; avoid a feedback loop on siteBack itself.
+function navReturnTop(){
+ const header=document.querySelector("header.topbar");
+ let top=Math.max(0,header?.getBoundingClientRect().bottom||0);
+ // Do not cover the existing sticky analysis tab bar.
+ const tabs=$("analysisTabs");
+ if(tabs&&!tabs.closest("[hidden]")&&tabs.getClientRects().length){
+  const r=tabs.getBoundingClientRect();
+  if(r.top<=top+8&&r.bottom>top)top=r.bottom;
+ }
+ return top;
+}
+function navReturnVisible(button,top,height){
+ const r=button.getBoundingClientRect();
+ return r.top>=top-1&&r.bottom<=height+1&&r.right>0&&r.left<window.innerWidth;
+}
+function navSyncBack(){
+ const entry=navEntries.get(navCurrent),dock=$("siteReturnDock"),fallback=$("siteBack");
+ const blocked=!role||$("app").hidden||navDialogs.some(x=>$(x.id).open);
+ const returns=blocked?[]:navPageReturns(),top=navReturnTop();
+ const target=returns.find(b=>!b.disabled)||returns[0]||null;
+ const inView=returns.some(b=>!b.disabled&&navReturnVisible(b,top,window.innerHeight))||(!returns.some(b=>!b.disabled)&&returns.some(b=>navReturnVisible(b,top,window.innerHeight)));
+ fallback.hidden=blocked||!entry||!navEntries.has(entry.parent)||returns.length>0;
+ navDockTarget=!blocked&&target&&!inView?target:null;
+ if(navDockTarget){
+  const label=navDockTarget.textContent.trim().replace(/^←\s*/,"");
+  const content=document.querySelector(".page-content"),rect=content?.getBoundingClientRect();
+  const inset=content?parseFloat(getComputedStyle(content).paddingLeft)||0:0;
+  dock.style.top=(Math.max(0,Math.min(top,window.innerHeight-60))+8)+"px";
+  dock.style.left=Math.max(8,Math.min(window.innerWidth-100,(rect?.left||0)+inset))+"px";
+  $("siteReturnDockLabel").textContent=label||"返回";
+  dock.disabled=navDockTarget.disabled;
+ }
+ dock.hidden=!navDockTarget;
+}
+function navScheduleReturn(){
+ if(navReturnFrame)return;
+ navReturnFrame=requestAnimationFrame(()=>{navReturnFrame=0;navSyncBack();});
+}
+$("siteReturnDock").onclick=()=>{const target=navDockTarget;if(target&&!target.disabled&&navPageReturns().includes(target))target.click();};
+window.addEventListener("scroll",navScheduleReturn,{passive:true});
+window.addEventListener("resize",navScheduleReturn,{passive:true});
+// Existing panels can reveal/hide their return controls after async rendering.
 const navReturnObserver=new MutationObserver(records=>{
- if(records.some(({target})=>target instanceof Element&&target.id!=="siteBack"&&(target.matches("button.page-return")||target.querySelector("button.page-return"))))navSyncBack();
+ if(records.some(({target})=>target instanceof Element&&target.id!=="siteBack"&&target.id!=="siteReturnDock"&&(target.matches("button.page-return")||target.querySelector("button.page-return"))))navScheduleReturn();
 });
-navReturnObserver.observe(document.body,{subtree:true,attributes:true,attributeFilter:["hidden"]});
+navReturnObserver.observe(document.body,{subtree:true,attributes:true,attributeFilter:["hidden","disabled"]});
 function navRoot(){
  navToken=String(Date.now())+"-"+Math.random().toString(36).slice(2);navId=0;navEntries.clear();navSeen.clear();
  const s=navCapture(),entry={id:++navId,depth:0,parent:null,s};navCurrent=entry.id;navEntries.set(entry.id,entry);navSeen.add(s.page);
@@ -52,7 +92,7 @@ function navRoot(){
 function navReset(){
  navSerial++;navCurrent=null;navToken="";navEntries.clear();navSeen.clear();navDialogs=[];navPending=false;navRestoring=false;
  if($("cardPreview").open)$("cardPreview").close();
- $("siteBack").hidden=true;if(history.state?.ptcgNav)history.replaceState(null,"");
+ $("siteBack").hidden=true;$("siteReturnDock").hidden=true;navDockTarget=null;if(history.state?.ptcgNav)history.replaceState(null,"");
 }
 function navTransition(fn){
  if(navRestoring||navDepth||!role)return fn();
