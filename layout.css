@@ -373,3 +373,18 @@ img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
  #prCount,#prCompareBar button {font-size:14px}
  #prCompareBar button {padding:7px 9px}
 }
+
+/* International player directory and favorites */
+@media (min-width:901px) {
+  .pr-filters { background:#eff5fc; border:1px solid #d6e3f1; border-radius:12px; padding:14px; }
+  .pr-list-scroll { border:1px solid #cbdbea; border-radius:12px; }
+  .pr-list-scroll thead th { background:#203f61; color:#fff; border-bottom:0; }
+  .pr-list-scroll :is(th,td):nth-child(n+4) { text-align:center; }
+  #prRows tr:nth-child(odd) td { background:#f8fbff; }
+  #prRows tr:nth-child(even) td { background:#e9f1fb; }
+  #prRows tr td { border-bottom:1px solid #d4e1ef; }
+  #prRows tr:last-child td { border-bottom:0; }
+  #prRows tr:is(:hover,:focus-within) td { background:#d5e9ff; }
+  #prRows tr:is(:hover,:focus-within) td:first-child { box-shadow:inset 4px 0 #2369ae; }
+  #prRows td .muted { color:#475e76; }
+}
