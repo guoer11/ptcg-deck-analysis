@@ -247,6 +247,7 @@ Deno.serve(async(req)=>{
    return reply({exact,officialNames,manual});
   }
   if(role!=="admin")return reply({error:"卡牌庫管理僅限管理者"},403);
+  if(p.action==="missing_deck_cards")return reply({rows:await db("rpc/research_missing_deck_card_ids_v581",{})});
   if(p.action==="manual"){
    const jp=typeof p.jp_name==="string"?p.jp_name.trim():"",zh=typeof p.zh_name==="string"?p.zh_name.trim():"";
    if(!jp||jp.length>200||zh.length>200)return reply({error:"Invalid name"},400);

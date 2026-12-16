@@ -65,7 +65,7 @@ async function edge(action,payload={}){
  const r=await fetch(EDGE,{method:"POST",headers,body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(45000)});
  const v=await r.json();if(!r.ok){if((r.status===401||(r.status===403&&action==="events"))&&credential?.Authorization&&credential.Authorization===headers.Authorization)resetLocalLogin();throw Object.assign(Error("HTTP "+r.status+"："+(v.error||v.message||"操作失敗")),{status:r.status});}return v;
 }
-async function guarded(fn){if(busy)return;busy=true;const ids=["reload","logout","resume","verify","scan","scanForce","scanMode","scanType","scanStart","scanEnd","scanEnv","scan1","scan2","scan7","scan14","scan30","import","importAll","candidates","more","updateJp","updateTw","updateBoth","catalogUpdateMode","catalogRefresh","catalogRepair","catalogEffectBackfill","catalogEffectMarket","catalogEffectRetry","envSync","envSave","manualSave","manualDelete"];ids.forEach(i=>$(i).disabled=true);try{await fn();}catch(e){log("停止："+e.message+"；不自動重試。");}finally{busy=false;ids.forEach(i=>$(i).disabled=false);if(typeof updateBatchControls==="function")updateBatchControls();}}
+async function guarded(fn){if(busy)return;busy=true;const ids=["reload","logout","resume","verify","scan","scanForce","scanMode","scanType","scanStart","scanEnd","scanEnv","scan1","scan2","scan7","scan14","scan30","import","importAll","candidates","more","updateJp","updateTw","updateBoth","catalogUpdateMode","catalogRefresh","catalogRepair","catalogMissingDeckCards","catalogEffectBackfill","catalogEffectMarket","catalogEffectRetry","envSync","envSave","manualSave","manualDelete"];ids.forEach(i=>$(i).disabled=true);try{await fn();}catch(e){log("停止："+e.message+"；不自動重試。");}finally{busy=false;ids.forEach(i=>$(i).disabled=false);if(typeof updateBatchControls==="function")updateBatchControls();}}
 // Initialize only on successful login, not when navigating between views.
 function intApplyRoleDivision(accountRole){
  const division=accountRole==="member"?"MA":"JR";
@@ -783,6 +783,28 @@ function runCatalog(regions){guarded(async()=>{
 });}
 $("catalogStop").onclick=()=>{catalogStop=true;$("catalogStop").disabled=true;$("catalogRunLabel").textContent="正在暫停，已送出的請求完成後停止";};
 $("updateJp").onclick=()=>runCatalog(["jp"]);$("updateTw").onclick=()=>runCatalog(["tw"]);$("updateBoth").onclick=()=>runCatalog(["jp","tw"]);
+$("catalogMissingDeckCards").onclick=()=>guarded(async()=>{
+ if(role!=="admin")return;
+ if(!$("catalogConsent").checked){if(!confirm("請確認有權依官方資料使用規範收錄卡牌資料，是否開始補齊？"))return;$("catalogConsent").checked=true;$("catalogConsent").onchange();}
+ catalogStop=false;$("catalogStop").disabled=false;$("catalogLog").textContent="補齊牌組缺漏卡牌："+time(new Date());$("catalogProgress").value=0;$("catalogPercent").textContent="0%";$("catalogRunLabel").textContent="比對歷史牌組卡片 ID";$("catalogRunDetail").textContent="";
+ let added=0,skipped=0,checked=0,total=0;
+ try{
+  const v=await catalogWithRetry("missing_deck_cards");
+  if(!Array.isArray(v.rows)||v.rows.length>500||v.rows.some(x=>!/^\d{1,10}$/.test(String(x.card_id))))throw Error("缺漏清單格式異常");
+  const rows=v.rows;total=rows.length;$("catalogProgress").max=Math.max(1,total);
+  for(const row of rows){
+   if(catalogStop)break;await pause();if(catalogStop)break;
+   $("catalogRunLabel").textContent="補齊日本牌組缺漏卡牌";$("catalogRunDetail").textContent=checked+" / "+total+"；正在核對 "+row.name+"（"+row.card_id+"）";
+   try{const x=await catalogWithRetry("editor_source",{market:"JP",id:String(row.card_id),allow_partial:false});if(!x.cached){added++;clog("新增 "+row.card_id+" "+x.name);}}
+   catch(e){if(/官方 HTTP 404|效果尚未完整辨識/.test(String(e.message))){skipped++;clog("待確認 "+row.card_id+"："+e.message);}else throw e;}
+   checked++;$("catalogProgress").value=checked;$("catalogPercent").textContent=Math.floor(checked/total*100)+"%";
+  }
+  if(!catalogStop){$("catalogRunLabel").textContent="缺漏卡牌補查完成";$("catalogProgress").value=Math.max(1,total);$("catalogPercent").textContent="100%";}else $("catalogRunLabel").textContent="已暫停，已收錄資料保留";
+  $("catalogRunDetail").textContent="本次新增 "+added+" 張、待確認 "+skipped+" 張；繁中對照由既有快取排程更新。";
+ }catch(e){$("catalogRunLabel").textContent=catalogStop?"已暫停":"補查中斷："+e.message;$("catalogRunDetail").textContent="本次新增 "+added+" 張；下次只補尚未收錄的卡片。";clog(e.message);}
+ finally{$("catalogStop").disabled=true;try{await refreshCatalogConsumers();await readCatalogStatus();}catch(e){clog(e.message);}}
+});
+
 
 function runCatalogRepair(){guarded(async()=>{
  if(role!=="admin")return;
