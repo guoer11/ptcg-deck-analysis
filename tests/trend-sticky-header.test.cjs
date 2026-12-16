@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const src=fs.readFileSync('trend.js','utf8'),ctx=vm.createContext({});
+vm.runInContext(src.slice(src.indexOf('function trendStickyGeometry('),src.indexOf('function trendInstallStickyHeader(')),ctx);
+const g=(wrap,table,head,top=130)=>ctx.trendStickyGeometry(wrap,table,head,top,1000,800);
+const wr={left:100,right:900,bottom:1000},tr={left:100,bottom:1000},hr={top:100,height:40};
+assert.equal(g(wr,tr,{top:180,height:40}),null);
+assert.equal(g(wr,tr,hr).top,130);
+assert.equal(g(wr,tr,hr).width,800);
+assert.equal(g(wr,{left:-50,bottom:1000},hr).offset,-150);
+assert.equal(g(wr,{left:100,bottom:145},hr).height,15);
+assert.equal(g(wr,{left:100,bottom:129},hr),null);
+assert.equal(g({...wr,bottom:129},tr,hr),null);
+assert.match(src,/dock\.setAttribute\("aria-hidden","true"\)/);
+assert.match(src,/capture:true/);
+assert.match(fs.readFileSync('index.html','utf8'),/id="trendCompareScroll"><table class="trend-table"/);
+console.log('PASS: sticky comparison header tracks scroll, horizontal position, table end and hidden view');

@@ -388,3 +388,8 @@ img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
   #prRows tr:is(:hover,:focus-within) td:first-child { box-shadow:inset 4px 0 #2369ae; }
   #prRows td .muted { color:#475e76; }
 }
+
+/* Trend comparison: viewport-sticky mirror; real table retains native horizontal scrolling. */
+#trendCompareSticky[hidden]{display:none!important}
+#trendCompareSticky{position:fixed;z-index:11;overflow:hidden;pointer-events:none;background:#f3f6fa;box-shadow:0 2px 4px #142b481a}
+#trendCompareSticky table{table-layout:fixed;margin:0;max-width:none;border-collapse:collapse}
