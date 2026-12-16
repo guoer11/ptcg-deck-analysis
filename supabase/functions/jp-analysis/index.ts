@@ -101,9 +101,14 @@ Deno.serve(async(req)=>{
    if(typeof p.key!=="string"||!/^[0-9a-f]{64}$/.test(p.key)||!Number.isInteger(o)||o<0||o>10000)return reply({error:"查詢條件錯誤"},400);
    return reply(await db("rpc/jp_player_profile_v590",{p_key:p.key,p_offset:o}));
   }
-  if(p.action==="jp_player_queue"||p.action==="jp_player_save"){
+  if(p.action==="jp_player_queue"||p.action==="jp_player_save"||p.action==="jp_player_review_mark"){
    if(role!=="admin")return reply({error:"僅管理者可補齊資料"},403);
    if(p.action==="jp_player_queue")return reply(await db("rpc/jp_player_queue_v590",{}));
+   if(p.action==="jp_player_review_mark"){
+    if(p.authorized_source!==true||!validId(p.event_id)||!["incomplete_snapshot","invalid_fields"].includes(p.reason)||(p.count!==null&&(!Number.isInteger(p.count)||p.count<0||p.count>100000)))return reply({error:"差異標記無效"},400);
+    return reply(await db("rpc/jp_player_review_mark_v590",{p_event_id:p.event_id,p_reason:p.reason,p_count:p.count}));
+   }
+   if(p.confirm!==undefined&&(typeof p.confirm!=="string"||!/^[0-9a-f]{64}$/.test(p.confirm)))return reply({error:"差異確認碼無效"},400);
    if(p.authorized_source!==true||!validId(p.event_id)||!Array.isArray(p.results)||p.results.length<1||p.results.length>64||p.source_count!==p.results.length)return reply({error:"需確認資料使用許可及完整賽果"},400);
    const rows=[];
    for(const x of p.results){
@@ -111,7 +116,7 @@ Deno.serve(async(req)=>{
     rows.push({player_id:x.player_id,name:x.name.trim(),rank:x.rank,point:x.point,deck_id:x.deck_id});
    }
    if(new Set(rows.map(x=>x.player_id)).size!==rows.length)return reply({error:"官方帳號重複"},400);
-   return reply(await db("rpc/jp_player_save_v590",{p_event_id:p.event_id,p_rows:rows}));
+   return reply(await db("rpc/jp_player_review_save_v590",{p_event_id:p.event_id,p_rows:rows,p_confirm:p.confirm??null}));
   }
   if(role==="member"&&!["events","event"].includes(p.action))return reply({error:"資料管理僅限管理者"},403);
   if(p.action==="events"){
