@@ -478,3 +478,7 @@ Preserve existing unique and manually verified mappings. For duplicate strict ca
 
 ### v5.8.1 follow-up: missing Japanese deck printings
 Add an administrator-only targeted backfill button using a service-only read-only queue of archived Japanese deck card IDs absent from the catalog (192 at initial audit, including 8 reported Cynthia alternate printings). Fetch each exact official card through the existing editor_source validator, with pacing, pause/resume, no overwrite, and stop on access restrictions. Do not infer effects from names or fabricate missing catalog rows. Existing mapping cache refresh and authorization remain unchanged. The button requires an authenticated administrator to initiate the official-source import.
+
+
+### v5.8.1 follow-up: same-print-number display fallback
+Prefer the same set and collector number among verified effect-equivalent Taiwan candidates, then the same set, then other sets. Existing mappings retain priority. This display-only change does not modify the catalog import job or establish foil identity; identical collector numbers may still represent different foil patterns. Exact foil pairing requires independently verified variant metadata or image evidence.
