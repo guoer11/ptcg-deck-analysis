@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const app=fs.readFileSync('app.js','utf8'),jp=fs.readFileSync('jp-player-research.js','utf8'),pr=fs.readFileSync('player-research.js','utf8'),html=fs.readFileSync('index.html','utf8');
+assert(html.indexOf('data-view="jpPlayerProfile"')>html.indexOf('id="jpprNext"'));
+assert.match(html,/<div data-view="jpPlayerProfile" hidden><section id="jpprProfile">/);
+assert.match(app,/jpPlayerProfile:\["選手研究"/);
+assert.match(app,/"players","playerProfile","playerDeck","jpPlayerProfile"\]\.includes\(page\)&&!canResearch/);
+assert.match(jp,/showPage\("jpPlayerProfile"\)/);
+assert.match(jp,/navBackTo\(s=>s\.page==="players"&&s\.player\?\.market==="jp"/);
+assert.match(jp,/ok=\(\)=>jpprProfileActive\(\)&&t===jpprProfileTicket/);
+assert.match(pr,/if\(s\.market==="jp"\)return jpprRestore\(s\)/);
+assert.match(jp,/rows:Array\.from\(\$\("jpprRows"\)\.childNodes\)/);
+assert.match(jp,/\$\("jpprRows"\)\.replaceChildren\(\.\.\.s\.rows\)/);
+assert.equal((html.match(/id="jpprProfile"/g)||[]).length,1);
+console.log('PASS: Japanese player profile uses a separate authorized view and restores session-only list snapshots');

@@ -26,6 +26,7 @@ jobs:
       - run: node tests/tier-mobile-toolbar.test.cjs
       - run: node tests/tier-top-scope.test.cjs
       - run: node tests/jp-player-sync.test.cjs
+      - run: node tests/jp-player-navigation.test.cjs
   incremental-scan:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
