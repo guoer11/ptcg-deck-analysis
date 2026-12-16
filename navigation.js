@@ -34,7 +34,16 @@ function navCapture(){
 function navRouteKey(s){return JSON.stringify([s.page,s.event?.target?.event_id,s.browser?.mode,s.browser?.group,s.analysis?.tab,s.analysis?.tab==="tier"?s.analysis.group:"",s.cards?.mode,s.international?.event,s.international?.division,s.international?.mode,s.international?.deckKey,s.player?.key]);}
 function navKey(s){return JSON.stringify([navRouteKey(s),s.dialogs.map(x=>x.id)]);}
 function navHistoryState(entry){return {ptcgNav:navToken,id:entry.id,depth:entry.depth};}
-function navSyncBack(){const e=navEntries.get(navCurrent);$("siteBack").hidden=activePage==="jpPlayerProfile"||!role||!e||!navEntries.has(e.parent)||navDialogs.some(x=>$(x.id).open);}
+function navHasPageReturn(){
+ return Array.from(document.querySelectorAll("button.page-return")).some(b=>!b.closest("[hidden]")&&b.getClientRects().length>0);
+}
+function navSyncBack(){const e=navEntries.get(navCurrent);$("siteBack").hidden=!role||!e||!navEntries.has(e.parent)||navDialogs.some(x=>$(x.id).open)||navHasPageReturn();}
+// Some existing detail panels reveal their own return control after async rendering.
+// Observe visibility changes only; avoid a feedback loop on siteBack itself.
+const navReturnObserver=new MutationObserver(records=>{
+ if(records.some(({target})=>target instanceof Element&&target.id!=="siteBack"&&(target.matches("button.page-return")||target.querySelector("button.page-return"))))navSyncBack();
+});
+navReturnObserver.observe(document.body,{subtree:true,attributes:true,attributeFilter:["hidden"]});
 function navRoot(){
  navToken=String(Date.now())+"-"+Math.random().toString(36).slice(2);navId=0;navEntries.clear();navSeen.clear();
  const s=navCapture(),entry={id:++navId,depth:0,parent:null,s};navCurrent=entry.id;navEntries.set(entry.id,entry);navSeen.add(s.page);

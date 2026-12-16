@@ -22,6 +22,14 @@ vm.runInContext(browser.slice(browser.indexOf('function browserEventTitle('),bro
 vm.runInContext(jp.slice(jp.indexOf('function jpprEventTitle('),jp.indexOf('function jpprClose(')),titleContext);
 assert.equal(titleContext.jpprEventTitle({title:'シティリーグ2027 シーズン2 シニアリーグ'}),'城市聯盟賽 2027 第 2 季 少年組');
 assert.equal(titleContext.jpprEventTitle({title:'チャンピオンズリーグ2027 千葉 シニアリーグ 2日目大会'}),'冠軍聯盟賽 2027 千葉 少年組 第 2 天');
-assert.match(nav,/siteBack"\)\.hidden=activePage==="jpPlayerProfile"\|\|/);
-assert.match(css,/#jpprProfile #jpprClose\{background:#142b48;color:#fff/);
+assert.match(nav,/navDialogs\.some\(x=>\$\(x\.id\)\.open\)\|\|navHasPageReturn\(\)/);
+assert.match(css,/#app button\.page-return\{background:#142b48;color:#fff/);
+for(const id of ["browserBack","eventDetailBack","jpprClose","prBack","prDeckBack","iaDeckClose","intEventBack","intBrowseBack","tierDetailBack","ruleCancel"]){
+ const tag=html.match(new RegExp('<button\\b[^>]*\\bid="'+id+'"[^>]*>'))?.[0];
+ assert(tag&&/class="[^"]*\bpage-return\b/.test(tag),id);
+}
+const visible={closest:()=>null,getClientRects:()=>[{}]},hidden={closest:()=>({}),getClientRects:()=>[{}]},notRendered={closest:()=>null,getClientRects:()=>[]};
+let buttons=[hidden,notRendered];const navCtx={document:{querySelectorAll:()=>buttons}};
+vm.createContext(navCtx);vm.runInContext(nav.slice(nav.indexOf("function navHasPageReturn("),nav.indexOf("function navSyncBack(")),navCtx);
+assert.equal(navCtx.navHasPageReturn(),false);buttons.push(visible);assert.equal(navCtx.navHasPageReturn(),true);
 console.log('PASS: Japanese event titles translated consistently and duplicate floating back hidden only for Japan profiles');
