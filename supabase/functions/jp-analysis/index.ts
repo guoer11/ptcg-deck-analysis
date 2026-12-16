@@ -89,6 +89,30 @@ Deno.serve(async(req)=>{
    }
    return reply({ok:true});
   }
+
+  // Player research uses the existing authenticated membership gate and service-only RPCs.
+  if(p.action==="jp_player_search"){
+   const q=p.query??"",d=p.division??"",t=p.event_type??0,o=p.offset??0;
+   if(typeof q!=="string"||q.length>120||!["","ジュニア","シニア","オープン","マスター"].includes(d)||![0,1,2].includes(t)||!Number.isInteger(o)||o<0||o>10000)return reply({error:"查詢條件錯誤"},400);
+   return reply(await db("rpc/jp_player_search_v590",{p_query:q.trim(),p_division:d,p_type:t,p_offset:o}));
+  }
+  if(p.action==="jp_player_profile"){
+   const o=p.offset??0;
+   if(typeof p.key!=="string"||!/^[0-9a-f]{64}$/.test(p.key)||!Number.isInteger(o)||o<0||o>10000)return reply({error:"查詢條件錯誤"},400);
+   return reply(await db("rpc/jp_player_profile_v590",{p_key:p.key,p_offset:o}));
+  }
+  if(p.action==="jp_player_queue"||p.action==="jp_player_save"){
+   if(role!=="admin")return reply({error:"僅管理者可補齊資料"},403);
+   if(p.action==="jp_player_queue")return reply(await db("rpc/jp_player_queue_v590",{}));
+   if(p.authorized_source!==true||!validId(p.event_id)||!Array.isArray(p.results)||p.results.length<1||p.results.length>64||p.source_count!==p.results.length)return reply({error:"需確認資料使用許可及完整賽果"},400);
+   const rows=[];
+   for(const x of p.results){
+    if(!x||typeof x.player_id!=="string"||!/^[0-9]{10}$/.test(x.player_id)||typeof x.name!=="string"||!x.name.trim()||x.name.length>120||!Number.isInteger(x.rank)||x.rank<1||x.rank>100000||(x.point!==null&&(!Number.isInteger(x.point)||x.point<0||x.point>999999999))||(x.deck_id!==null&&!codeOK(x.deck_id)))return reply({error:"賽果欄位不完整或格式異常"},400);
+    rows.push({player_id:x.player_id,name:x.name.trim(),rank:x.rank,point:x.point,deck_id:x.deck_id});
+   }
+   if(new Set(rows.map(x=>x.player_id)).size!==rows.length)return reply({error:"官方帳號重複"},400);
+   return reply(await db("rpc/jp_player_save_v590",{p_event_id:p.event_id,p_rows:rows}));
+  }
   if(role==="member"&&!["events","event"].includes(p.action))return reply({error:"資料管理僅限管理者"},403);
   if(p.action==="events"){
    const offset=p.offset??0;if(!Number.isInteger(offset)||offset<0||offset>10000)return reply({error:"Invalid offset"},400);
