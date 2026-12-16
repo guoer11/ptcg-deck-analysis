@@ -245,7 +245,7 @@ function renderDeckModalCards(r,d,mapping,alternatives=null,state=""){
   const choice=cardDisplayChoice(c,mapping,alternatives),name=cardNameOf(c,mapping);
   if(choice.kind==="unmapped")unmapped++;else if(choice.kind==="equivalent")equivalent++;else if(choice.kind==="exact")exact++;
   const a=elem("div",undefined,"cardline"),art=makeArt(c,choice,name);a.append(art,elem("strong",name,"card-name"));
-  if(cardLang==="zh"&&choice.kind==="unmapped")a.append(elem("span",state==="loading"?"繁中卡圖核對中":"尚無已確認繁中卡圖・日文原圖","jp-card-language-note"));
+  if(cardLang==="zh"&&choice.kind==="unmapped")a.append(elem("span",state==="loading"?"繁中卡圖核對中":state==="error"?"繁中卡圖補查失敗・暫顯日文原圖":"尚無已確認繁中卡圖・日文原圖","jp-card-language-note"));
   else if(cardLang==="zh"&&choice.kind==="equivalent")a.append(elem("span","繁中同效果版本","jp-card-language-note"));
   root.append(a);const tr=elem("tr");tr.append(elem("td",name),elem("td",c.count));rows.append(tr);
  }

@@ -470,3 +470,7 @@ The existing protected app_metadata administrator is the highest administrator. 
 
 ## v5.3.1: Navigation order
 Move International events above Taiwan events in the shared sidebar. All existing navigation destinations and access restrictions remain unchanged.
+
+
+## v5.8.1: Verified duplicate Taiwan card print mapping
+Preserve existing unique and manually verified mappings. For duplicate strict candidates with the same set, collector number, HP and illustrator, select one representative Taiwan card only when every candidate has a complete gameplay record, the same Taiwan name and effect fingerprint, and a valid official image; select the highest numeric card ID deterministically. Ambiguous candidates remain unmapped. Refresh the existing service-only mapping cache atomically. Distinguish failed supplemental image lookups from a successful lookup without a confirmed match. Migration: `supabase/migrations/20261216002932_verified_duplicate_card_print_mapping_v581.sql`. Production verification: 519 newly mapped Japanese IDs, 5 ambiguous groups excluded, no duplicate mapping IDs; Japanese 48801 maps to Taiwan 18221 (MC 85/742).
