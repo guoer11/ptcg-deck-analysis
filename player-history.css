@@ -118,7 +118,7 @@
 @media(max-width:600px){#jpprQuery,#jpprSearch{grid-column:1/-1}}
 
 
-.jp-rank-consent{display:flex;align-items:flex-start;gap:8px;margin:10px 0;line-height:1.6}.jp-rank-consent input{width:auto;margin-top:5px;flex:none}.jp-rank-profile{padding:12px 14px;border-radius:10px;background:#edf4fb;color:#284b70;font-weight:650;line-height:1.7}.jp-player-id{font-variant-numeric:tabular-nums;color:#526981;white-space:nowrap}.jp-rank-number{font-variant-numeric:tabular-nums;font-weight:650}.jp-rank-first{color:#a87d22}
+.jp-rank-profile{padding:12px 14px;border-radius:10px;background:#edf4fb;color:#284b70;font-weight:650;line-height:1.7}.jp-player-id{font-variant-numeric:tabular-nums;color:#526981;white-space:nowrap}.jp-rank-number{font-variant-numeric:tabular-nums;font-weight:650}.jp-rank-first{color:#a87d22}
 @media(max-width:900px){
  #jpprRows tr{grid-template-areas:"rank star" "name name" "id id" "date count" "deck deck"}
  #jpprRows td:nth-child(1){grid-area:rank;font-size:15px;font-weight:700}
@@ -137,6 +137,6 @@
 }
 
 /* Dedicated administrator rank sync page; selectors independent of player search. */
-[data-view="rankSync"] .sync-range{margin-top:14px}[data-view="rankSync"] .jp-rank-consent{margin:14px 0}[data-view="rankSync"] #jpprRankManageStatus{margin:12px 0}[data-view="rankSync"] #jpprRankUpdateStatus{overflow-wrap:anywhere;min-height:1.5em}[data-view="rankSync"] .row button{min-height:44px}
+[data-view="rankSync"] .sync-range{margin-top:14px}[data-view="rankSync"] #jpprRankManageStatus{margin:12px 0}[data-view="rankSync"] #jpprRankUpdateStatus{overflow-wrap:anywhere;min-height:1.5em}[data-view="rankSync"] .row button{min-height:44px}
 
 [data-view="rankSync"] section[aria-label="日本玩家履歷維護"] .pr-maintenance{margin:0}[data-view="rankSync"] #jpprReviewPanel{margin-top:14px}

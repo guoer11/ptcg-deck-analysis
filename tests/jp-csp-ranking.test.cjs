@@ -44,3 +44,5 @@ assert.match(j,/async function jpprImport\(\)\{\s*if\(!jpprRankManageActive\(\)/
 assert.match(j,/async function jpprReviewOne\(r\)\{\s*if\(!jpprRankManageActive\(\)/);
 assert.match(j,/if\(!jpprRankRunning\)void jpprRankLoadManageStatus\(\);if\(!jpprRunning\)void jpprLoadQueue\(\)/);
 console.log("PASS: history maintenance moved to admin rank page, queue no longer fetched from player search");
+
+assert.doesNotMatch(h,/id="jpprRankConsent"/);assert.doesNotMatch(j,/jpprRankConsent/);assert.match(j,/if\(!confirm\("已取得官方資料使用許可？確認更新/);console.log("PASS: one confirmation, no redundant rank permission checkbox");
