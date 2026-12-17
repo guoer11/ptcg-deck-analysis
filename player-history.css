@@ -117,5 +117,21 @@
 }
 @media(max-width:600px){#jpprQuery,#jpprSearch{grid-column:1/-1}}
 
-.jp-csp-tabs{margin:14px 0}.jp-csp-check{display:flex;align-items:center;gap:8px;white-space:nowrap}.jp-csp-check input{width:auto}.jp-csp-profile{padding:12px 14px;border-radius:10px;background:#edf4fb;color:#284b70;font-weight:650;line-height:1.7}.jp-csp-scroll table{min-width:600px}
-@media(max-width:900px){.jp-csp-scroll table,.jp-csp-scroll tbody{display:block;min-width:0;width:100%}.jp-csp-scroll thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}#jpprCspRows{display:grid;gap:10px}#jpprCspRows tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"rank csp" "name fav" "deck deck";gap:8px;padding:12px;background:#f3f7fc;border:1px solid #d4e1f0;border-radius:12px}#jpprCspRows td{display:block;padding:0;border:0;min-width:0;overflow-wrap:anywhere;white-space:normal}#jpprCspRows td:nth-child(1){grid-area:rank;font-weight:700}#jpprCspRows td:nth-child(1)::before{content:"官方第 "}#jpprCspRows td:nth-child(1)::after{content:" 名"}#jpprCspRows td:nth-child(2){grid-area:name}#jpprCspRows td:nth-child(3){grid-area:csp;font-weight:700;color:#146747}#jpprCspRows td:nth-child(3)::after{content:" CSP"}#jpprCspRows td:nth-child(4){grid-area:deck;border-top:1px solid #dbe5ef;padding-top:8px}#jpprCspRows td:nth-child(4)::before{content:"最近牌組："}#jpprCspRows td:nth-child(5){grid-area:fav}#jpprCspQuery{grid-column:1/-1}}
+
+.jp-rank-consent{display:flex;align-items:flex-start;gap:8px;margin:10px 0;line-height:1.6}.jp-rank-consent input{width:auto;margin-top:5px;flex:none}.jp-rank-profile{padding:12px 14px;border-radius:10px;background:#edf4fb;color:#284b70;font-weight:650;line-height:1.7}.jp-player-id{font-variant-numeric:tabular-nums;color:#526981;white-space:nowrap}.jp-rank-number{font-variant-numeric:tabular-nums;font-weight:650}.jp-rank-first{color:#a87d22}
+@media(max-width:900px){
+ #jpprRows tr{grid-template-areas:"rank star" "name name" "id id" "date count" "deck deck"}
+ #jpprRows td:nth-child(1){grid-area:rank;font-size:15px;font-weight:700}
+ #jpprRows td:nth-child(1)::before{content:"官方名次 "}
+ #jpprRows td:nth-child(2){grid-area:name;font-size:17px;font-weight:700;border:0;padding:0}
+ #jpprRows td:nth-child(2)::before{content:none}
+ #jpprRows td:nth-child(3){grid-area:id;justify-self:start;font-size:13px}
+ #jpprRows td:nth-child(3)::before{content:"玩家 ID "}
+ #jpprRows td:nth-child(3)::after{content:none}
+ #jpprRows td:nth-child(4){grid-area:deck;border-top:1px solid #dbe5ef;padding-top:10px;font-weight:650;color:#142b48}
+ #jpprRows td:nth-child(4)::before{content:"最近牌組";margin-right:10px;font-weight:500;color:#536c86;font-size:13px}
+ #jpprRows td:nth-child(5){grid-area:count;justify-self:end;font-size:13px;color:#445d77}
+ #jpprRows td:nth-child(5)::after{content:" 場"}
+ #jpprRows td:nth-child(6){grid-area:date;font-size:13px;color:#445d77}
+ #jpprRows td:nth-child(7){grid-area:star}
+}
