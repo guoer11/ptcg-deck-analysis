@@ -107,16 +107,22 @@ Deno.serve(async(req)=>{
    if(new Set(rows.map(x=>x.player_id)).size!==rows.length)return reply({error:"玩家 ID 重複"},400);
    return reply(await db("rpc/jp_player_rank_batch_v5111",{p_league:p.league,p_mode:p.mode,p_start:p.start,p_total:p.total_pages,p_expected:p.expected,p_stats:stats,p_rows:rows}));
   }
+  if(p.action==="jp_wcs_status"){
+   if(role!=="admin")return reply({error:"資格賽事管理僅限管理者"},403);
+   return reply(await db("rpc/jp_wcs_status_v5130",{}));
+  }
   if(p.action==="jp_player_rank_profile"){
    if(typeof p.key!=="string"||!/^[0-9a-f]{64}$/.test(p.key))return reply({error:"查詢條件錯誤"},400);
-   return reply(await db("rpc/jp_player_rank_profile_v5110",{p_key:p.key}));
+   return reply(await db("rpc/jp_player_wcs_profile_v5130",{p_key:p.key}));
   }
   if(p.action==="jp_player_search"){
    const q=p.query??"",d=p.division??"",t=p.event_type??0,o=p.offset??0;
    if(typeof q!=="string"||q.length>120||!["","ジュニア","シニア","オープン","マスター"].includes(d)||![0,1,2].includes(t)||!Number.isInteger(o)||o<0||o>10000)return reply({error:"查詢條件錯誤"},400);
    const league=p.league??"master",sort=p.sort??"rank";
    if(!["master","senior","junior"].includes(league)||!["rank","entries","date"].includes(sort))return reply({error:"排名篩選條件錯誤"},400);
-   return reply(await db("rpc/jp_player_rank_search_v5110",{p_owner:access.id,p_query:q.trim(),p_division:d,p_type:t,p_favorite:p.favorite===true,p_offset:o,p_league:league,p_sort:sort}));
+   const wcs=p.wcs??"";
+   if(!["","csp","cl","any"].includes(wcs))return reply({error:"世界賽資格篩選條件錯誤"},400);
+   return reply(await db("rpc/jp_player_wcs_search_v5130",{p_owner:access.id,p_query:q.trim(),p_division:d,p_type:t,p_favorite:p.favorite===true,p_offset:o,p_league:league,p_sort:sort,p_wcs:wcs}));
   }
   if(p.action==="jp_player_profile"){
    const o=p.offset??0;
