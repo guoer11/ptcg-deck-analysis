@@ -20,3 +20,15 @@ assert.match(e,/if\(role!=="admin"\)return reply\(\{error:"排名更新僅限管
 assert.match(e,/rpc\/jp_player_rank_save_v5110/);
 assert.doesNotMatch(e,/get_player_ranking/);
 console.log('PASS: integrated rank, ID, ties, matched-only save, admin and no server fetch');
+
+const app=fs.readFileSync("app.js","utf8");
+assert.match(h,/<button data-page="rankSync" data-admin>/);
+assert.match(h,/<div data-view="rankSync" hidden><section id="jpprRankManage">/);
+assert.match(h,/<label>更新組別<select id="jpprRankUpdateLeague">/);
+assert.equal((h.match(/id="jpprRankUpdateLeague"/g)||[]).length,1);
+assert(!h.slice(h.indexOf('id="prJpPanel"'),h.indexOf('data-view="jpPlayerProfile"')).includes('id="jpprRankManage"'));
+assert.match(app,/\["sync","catalog","environments","rules","rankSync"\]\.includes\(page\)&&role!=="admin"/);
+assert.match(j,/const league=\$\("jpprRankUpdateLeague"\)\.value,scope=/);
+assert.match(j,/function jpprRankManageActive\(\)\{return activePage==="rankSync"&&role==="admin";\}/);
+assert.match(j,/if\(page!=="rankSync"\)\{jpprRankManageTicket\+\+;if\(jpprRankRunning\)jpprRankStopRequested=true;/);
+console.log("PASS: independent administrator rank update page and group selector");

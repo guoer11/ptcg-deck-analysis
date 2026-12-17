@@ -1,6 +1,6 @@
 "use strict";
 let jpprMarket="intl",jpprOffset=0,jpprTotal=0,jpprTicket=0,jpprProfileTicket=0,jpprKey=null,jpprHistoryOffset=0,jpprHistoryTotal=0,jpprRunning=false,jpprStopRequested=false;
-let jpprRankRunning=false,jpprRankStopRequested=false,jpprRankSnapshot=null;
+let jpprRankRunning=false,jpprRankStopRequested=false,jpprRankSnapshot=null,jpprRankManageSnapshot=null,jpprRankManageTicket=0;
 let jpprFavoriteOnly=false,jpprFavoriteDirty=false,jpprProfileFavorite=false,jpprFavoritePending=new Set();
 const jpprDivs={"ジュニア":"孩童組","シニア":"少年組","オープン":"公開組","マスター":"大師組"};
 const jpprActive=()=>activePage==="players"&&jpprMarket==="jp"&&canResearch();
@@ -14,7 +14,7 @@ function jpprEventTitle(e){
   .replace(/\s+/g," ").trim();
 }
 function jpprClose(){$("jpprCspProfile").replaceChildren();$("jpprCspProfile").hidden=true;jpprSetStar(false,false);jpprProfileTicket++;jpprKey=null;$("jpprHistory").replaceChildren();$("jpprName").textContent="";}
-function jpprReset(){jpprRankStopRequested=true;jpprRankSnapshot=null;$("jpprRankConsent").checked=false;$("jpprRankLeague").value="master";$("jpprRankSort").value="rank";$("jpprRankScope").value="10";$("jpprRankStatus").textContent="";$("jpprRankUpdateStatus").textContent="";$("jpprRankManage").open=false;jpprFavoriteOnly=false;jpprFavoriteDirty=false;jpprFavoritePending.clear();jpprFavoriteTabs();$("jpprMaintenance").open=false;jpprClearReview();$("jpprReviewRows").replaceChildren();$("jpprReviewPanel").hidden=true;jpprTicket++;jpprStopRequested=true;jpprOffset=0;jpprTotal=0;jpprClose();jpprMarket="intl";$("prIntlPanel").hidden=false;$("prJpPanel").hidden=true;$("prMarketIntl").classList.add("active");$("prMarketJp").classList.remove("active");$("prMarketIntl").setAttribute("aria-pressed","true");$("prMarketJp").setAttribute("aria-pressed","false");$("jpprRows").replaceChildren();$("jpprQuery").value="";$("jpprDivision").value="";$("jpprType").value="0";$("jpprStatus").textContent="";$("jpprImportStatus").textContent="";$("jpprQueueStatus").textContent="";}
+function jpprReset(){jpprRankStopRequested=true;jpprRankSnapshot=null;$("jpprRankConsent").checked=false;$("jpprRankLeague").value="master";$("jpprRankSort").value="rank";$("jpprRankScope").value="10";$("jpprRankStatus").textContent="";$("jpprRankUpdateStatus").textContent="";$("jpprRankUpdateLeague").value="master";$("jpprRankManageStatus").textContent="尚未讀取更新狀態";jpprRankManageSnapshot=null;jpprRankManageTicket++;jpprFavoriteOnly=false;jpprFavoriteDirty=false;jpprFavoritePending.clear();jpprFavoriteTabs();$("jpprMaintenance").open=false;jpprClearReview();$("jpprReviewRows").replaceChildren();$("jpprReviewPanel").hidden=true;jpprTicket++;jpprStopRequested=true;jpprOffset=0;jpprTotal=0;jpprClose();jpprMarket="intl";$("prIntlPanel").hidden=false;$("prJpPanel").hidden=true;$("prMarketIntl").classList.add("active");$("prMarketJp").classList.remove("active");$("prMarketIntl").setAttribute("aria-pressed","true");$("prMarketJp").setAttribute("aria-pressed","false");$("jpprRows").replaceChildren();$("jpprQuery").value="";$("jpprDivision").value="";$("jpprType").value="0";$("jpprStatus").textContent="";$("jpprImportStatus").textContent="";$("jpprQueueStatus").textContent="";}
 function jpprSetMarket(m){jpprMarket=m;$("prIntlPanel").hidden=m!=="intl";$("prJpPanel").hidden=m!=="jp";$("prMarketIntl").classList.toggle("active",m==="intl");$("prMarketJp").classList.toggle("active",m==="jp");$("prMarketIntl").setAttribute("aria-pressed",String(m==="intl"));$("prMarketJp").setAttribute("aria-pressed",String(m==="jp"));}
 function jpprSwitch(m){jpprTicket++;prListToken++;jpprClose();jpprSetMarket(m);prSearch();}
 function jpprFavoriteTabs(){
@@ -234,15 +234,31 @@ function jpprRankPage(v,page,total,seen,state){
  }
  return rows;
 }
+function jpprRankManageActive(){return activePage==="rankSync"&&role==="admin";}
+async function jpprRankLoadManageStatus(){
+ if(!jpprRankManageActive()||jpprRankRunning)return;
+ const ticket=++jpprRankManageTicket,epoch=sessionEpoch,league=$("jpprRankUpdateLeague").value;
+ const ok=()=>jpprRankManageActive()&&sessionEpoch===epoch&&ticket===jpprRankManageTicket&&$("jpprRankUpdateLeague").value===league;
+ jpprRankManageSnapshot=null;$("jpprRankManageStatus").textContent="讀取 "+jpprRankLeagues[league]+" 更新狀態…";
+ try{
+  const v=await edge("jp_player_search",{query:"",division:"",event_type:0,favorite:false,offset:0,league,sort:"rank"});if(!ok())return;
+  const s=jpprRankManageSnapshot=v.snapshot||null;
+  $("jpprRankManageStatus").textContent=jpprRankLeagues[league]+"｜"+(s?"最後更新："+new Date(s.captured_at).toLocaleString("zh-TW")+"｜已核對 "+s.pages+"／"+s.total_pages+" 頁（"+s.source_rows+" 筆）":"尚未匯入官方名次");
+ }catch(err){if(ok())$("jpprRankManageStatus").textContent="更新狀態讀取失敗："+err.message;}
+}
+function jpprRankOnPage(page){
+ if(page!=="rankSync"){jpprRankManageTicket++;if(jpprRankRunning)jpprRankStopRequested=true;return;}
+ if(!jpprRankRunning)void jpprRankLoadManageStatus();
+}
 async function jpprRankUpdate(){
- if(!jpprActive()||role!=="admin"||busy||jpprRunning||jpprRankRunning)return;
+ if(!jpprRankManageActive()||busy||jpprRunning||jpprRankRunning)return;
  if(!$("jpprRankConsent").checked){$("jpprRankUpdateStatus").textContent="須先確認官方允許本次存取與排名、ID 再利用。";return;}
- const league=$("jpprRankLeague").value,scope=Number($("jpprRankScope").value);
+ const league=$("jpprRankUpdateLeague").value,scope=Number($("jpprRankScope").value);
  if(!Object.hasOwn(jpprRankLeagues,league)||![0,10,50].includes(scope))return;
- if(scope&&jpprRankSnapshot?.league===league&&jpprRankSnapshot.pages>scope){$("jpprRankUpdateStatus").textContent="為保留較完整的舊排名，請選擇至少相同的更新範圍。";return;}
+ if(scope&&jpprRankManageSnapshot?.league===league&&jpprRankManageSnapshot.pages>scope){$("jpprRankUpdateStatus").textContent="為保留較完整的舊排名，請選擇至少相同的更新範圍。";return;}
  if(!confirm("確認已取得官方允許，手動更新 2027 賽季 "+jpprRankLeagues[league]+" "+(scope?"前 "+scope+" 頁":"完整組別")+"？如拒絕存取或格式異常，立即停止，不重試、不更換來源。"))return;
- jpprRankRunning=true;jpprRankStopRequested=false;$("jpprRankUpdate").disabled=true;$("jpprRankStop").disabled=false;$("jpprRankLeague").disabled=true;$("jpprRankScope").disabled=true;
- const epoch=sessionEpoch,valid=()=>jpprActive()&&sessionEpoch===epoch&&role==="admin"&&!jpprRankStopRequested&&$("jpprRankConsent").checked;
+ jpprRankRunning=true;jpprRankStopRequested=false;jpprRankManageTicket++;$("jpprRankUpdate").disabled=true;$("jpprRankStop").disabled=false;$("jpprRankUpdateLeague").disabled=true;$("jpprRankScope").disabled=true;
+ const epoch=sessionEpoch,valid=()=>jpprRankManageActive()&&sessionEpoch===epoch&&!jpprRankStopRequested&&$("jpprRankConsent").checked;
  const check=()=>{if(!valid())throw Error("已停止，未更動既有排名");};
  const status=s=>{if(sessionEpoch===epoch)$("jpprRankUpdateStatus").textContent=s;};
  try{await guarded(async()=>{
@@ -262,16 +278,17 @@ async function jpprRankUpdate(){
    }
    check();
    if(!confirm("已核對 "+pages+"／"+total+" 頁、匹配 "+matched.length+" 位本站玩家。確認儲存此次排名快照？")){status("已取消，既有排名不變。");return;}
-   check();
+   check();$("jpprRankStop").disabled=true;status("正在儲存已完成的排名快照…");
    const v=await edge("jp_player_rank_save",{authorized_source:true,season:2027,league,pages,total_pages:total,source_rows:state.count,rows:matched});
    if(sessionEpoch===epoch){jpprFavoriteDirty=true;status("更新完成｜核對 "+v.pages+"／"+v.total_pages+" 頁｜儲存 "+v.saved+" 位既有玩家排名。");}
   }catch(err){status("已停止，不自動重試："+err.message+"；未完成的快照不會覆寫舊資料。");}
  });}finally{
-  jpprRankRunning=false;$("jpprRankUpdate").disabled=false;$("jpprRankStop").disabled=true;$("jpprRankLeague").disabled=false;$("jpprRankScope").disabled=false;$("jpprRankConsent").checked=false;
-  if(jpprActive()&&sessionEpoch===epoch)await jpprSearch(false);
+  jpprRankRunning=false;$("jpprRankUpdate").disabled=false;$("jpprRankStop").disabled=true;$("jpprRankUpdateLeague").disabled=false;$("jpprRankScope").disabled=false;$("jpprRankConsent").checked=false;
+  if(sessionEpoch===epoch){if(jpprRankManageActive())await jpprRankLoadManageStatus();else if(jpprActive())await jpprSearch(false);}
  }
 }
 $("jpprRankLeague").onchange=()=>{jpprRankSnapshot=null;jpprSearch();};
 $("jpprRankSort").onchange=()=>jpprSearch();
+$("jpprRankUpdateLeague").onchange=()=>jpprRankLoadManageStatus();
 $("jpprRankUpdate").onclick=jpprRankUpdate;
 $("jpprRankStop").onclick=()=>{jpprRankStopRequested=true;$("jpprRankStop").disabled=true;};
