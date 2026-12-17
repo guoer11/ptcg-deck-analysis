@@ -136,10 +136,20 @@ function openEventDetail(e){
 }
 $("eventDetailBack").onclick=()=>navBackTo(s=>s.page!=="eventDetail",()=>{showPage("jp");window.scrollTo({top:eventListScroll,behavior:"auto"});});
 $("eventDetailRetry").onclick=()=>{if(eventDetailTarget)openEventDetail(eventDetailTarget);};
+function eventOfficialResultUrl(id){
+ const n=Number(id);
+ return Number.isSafeInteger(n)&&n>0?"https://players.pokemon-card.com/event/detail/"+n+"/result":"";
+}
+function renderEventOfficialLink(e){
+ const link=$("eventOfficialLink"),href=eventOfficialResultUrl(e?.event_id);
+ if(href){link.href=href;link.hidden=false;}
+ else{link.removeAttribute("href");link.hidden=true;}
+}
 function renderDetail(){
  if(!current)return;
  const {event:e,results,decks,missing,unpublished}=current;
- $("detail").hidden=false;$("eventTitle").textContent=typeof browserEventTitle==="function"?browserEventTitle(e):e.title;$("eventTitle").title=e.title;$("eventMeta").textContent=[e.event_date,typeof browserRegion==="function"?browserRegion(e.prefecture):e.prefecture,typeof browserShop==="function"?browserShop(e.shop_name):e.shop_name,typeof browserDivision==="function"?browserDivision(e.division):e.division,typeof researchEnvironmentFor==="function"?(typeof researchEnvironmentLabel==="function"?researchEnvironmentLabel(researchEnvironmentFor("JP",e.event_date)):researchEnvironmentFor("JP",e.event_date)?.label):null].filter(Boolean).join(" ｜ ");
+ $("detail").hidden=false;$("eventTitle").textContent=typeof browserEventTitle==="function"?browserEventTitle(e):e.title;$("eventTitle").title=e.title;$("eventMetaText").textContent=[e.event_date,typeof browserRegion==="function"?browserRegion(e.prefecture):e.prefecture,typeof browserShop==="function"?browserShop(e.shop_name):e.shop_name,typeof browserDivision==="function"?browserDivision(e.division):e.division,typeof researchEnvironmentFor==="function"?(typeof researchEnvironmentLabel==="function"?researchEnvironmentLabel(researchEnvironmentFor("JP",e.event_date)):researchEnvironmentFor("JP",e.event_date)?.label):null].filter(Boolean).join(" ｜ ");
+ renderEventOfficialLink(e);
  eventSizeFill($("eventSizeDetail"),e);
 
  $("syncState").textContent=stateLabel(e.sync_state)+"｜最後同步 "+time(e.last_sync_at)+"｜未公開牌組 "+unpublished+(e.sync_error?"｜"+e.sync_error:"");
@@ -861,7 +871,7 @@ async function loadAccount(){
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
 
-const SITE_RELEASE="5.13.0",SITE_BUILD="20261217-jp-wcs-qualification-v5130-r2";
+const SITE_RELEASE="5.13.1",SITE_BUILD="20261217-jp-event-official-link-v5131";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);

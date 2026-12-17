@@ -393,3 +393,6 @@ img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
 #trendCompareSticky[hidden]{display:none!important}
 #trendCompareSticky{position:fixed;z-index:11;overflow:hidden;pointer-events:none;background:#f3f6fa;box-shadow:0 2px 4px #142b481a}
 #trendCompareSticky table{table-layout:fixed;margin:0;max-width:none;border-collapse:collapse}
+
+/* Official result link follows the event metadata; wraps as a single item on narrow screens. */
+#eventOfficialLink{display:inline-block;margin-inline-start:10px;color:#1b559a;font-weight:650;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}#eventOfficialLink[hidden]{display:none!important}#eventOfficialLink:focus-visible{outline:2px solid #1b559a;outline-offset:3px;border-radius:3px}@media(max-width:600px){#eventOfficialLink{margin-inline-start:6px;padding-block:4px}}
