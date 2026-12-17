@@ -33,6 +33,7 @@ jobs:
       - run: node tests/jp-wcs-qualification.test.cjs
       - run: node tests/jp-wcs-rank-only.test.cjs
       - run: node tests/jp-event-official-link.test.cjs
+      - run: node tests/editor-issue-dialog.test.cjs
   incremental-scan:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest

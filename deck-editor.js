@@ -20,9 +20,9 @@ function edApplyMapping(cards,v){
 }
 function edFromSource(v){const m=new Map((v.exact||[]).map(x=>[String(x.jp_card_id),x])),n=new Map((v.officialNames||[]).map(x=>[x.jp_name,x.zh_name]));if(v.deck?.total_cards!==60||!Array.isArray(v.deck.cards))throw Error("尚未收錄完整60張牌表");const cards=edMerge(v.deck.cards.map(c=>({market:"JP",card_id:String(c.card_id),name:c.name_jp,zh:m.get(String(c.card_id))?.zh_name||n.get(c.name_jp)||"",category:c.category,image_url:c.image_url,count:c.count,ace:/ACE\s*SPEC/i.test(c.name_jp)})));if(cards.reduce((n,c)=>n+c.count,0)!==60)throw Error("原始牌組張數不符");return cards;}
 function edConfirmReplace(){return !edDirty||confirm("目前牌組尚未儲存，要放棄這次修改嗎？");}
-function edSetBusy(b){edBusy=b;for(const id of ["myDeckImport","editorImport","editorImportGo","editorImportClose","editorImportCode","editorImportMarket","editorName","editorAdd","editorConvert","editorIssue","editorSave","editorRestore","editorCopy","editorCopyLive","editorPng","editorClose","myDeckNew","myDeckReload"])$(id).disabled=b;edRender();}
-function edBegin(deck){$("editorOfficialResult").hidden=true;$("editorLiveResult").hidden=true;ed={...deck,cards:edOrdered(deck.cards),source_cards:Array.isArray(deck.source_cards)?deck.source_cards.map(edCard):null};edDirty=!deck.id;$("editorName").value=deck.name;$("editorStatus").textContent="";edRender();const panel=$("editorPanel");if(!panel.open)panel.showModal();panel.scrollTop=0;edQueueFitPreview();}
-function edChanged(){$("editorLiveResult").hidden=true;if(ed)ed.cards=edOrdered(ed.cards);$("editorOfficialResult").hidden=true;edDirty=true;edRender();}
+function edSetBusy(b){edBusy=b;for(const id of ["myDeckImport","editorImport","editorImportGo","editorImportClose","editorImportCode","editorImportMarket","editorName","editorAdd","editorConvert","editorIssue","editorIssueReview","editorSave","editorRestore","editorCopy","editorCopyLive","editorPng","editorClose","myDeckNew","myDeckReload"])$(id).disabled=b;edRender();}
+function edBegin(deck){edResetIssue();$("editorLiveResult").hidden=true;ed={...deck,cards:edOrdered(deck.cards),source_cards:Array.isArray(deck.source_cards)?deck.source_cards.map(edCard):null};edDirty=!deck.id;$("editorName").value=deck.name;$("editorStatus").textContent="";edRender();const panel=$("editorPanel");if(!panel.open)panel.showModal();panel.scrollTop=0;edQueueFitPreview();}
+function edChanged(){$("editorLiveResult").hidden=true;if(ed)ed.cards=edOrdered(ed.cards);edClearIssueResult();edDirty=true;edRender();}
 function edImg(c){const img=elem("img");img.alt=edName(c);img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";if(safeCardImage(c.image_url))img.src=c.image_url;else img.alt="卡圖暫無："+edName(c);img.onerror=()=>{img.removeAttribute("src");img.alt="卡圖暫無："+edName(c);};return img;}
 // Fit the full card name on one line when space permits; keep a readable minimum.
 function edFitNameSize(base,available,needed){return Math.max(Math.min(base,9),Math.min(base,Math.floor(base*available/Math.max(1,needed)*10)/10));}
@@ -126,30 +126,88 @@ async function edImportCode(){
 }
 
 async function editorImport(code,convert=false,label=""){if(!canResearch()||!codeOK(code)||edBusy||!edConfirmReplace())return;const epoch=sessionEpoch,ticket=++edTicket;edSetBusy(true);try{showPage("myDecks");$("myDeckStatus").textContent="正在讀取日本牌組…";const v=await researchCall("deck_detail",{deck_code:code});if(epoch!==sessionEpoch||ticket!==edTicket)return;edBegin({id:null,name:(label&&label!=="其他"?label:"日本入賞牌組")+"－自訂",source_code:code,source_market:"JP",cards:edFromSource(v),source_cards:edFromSource(v)});if($("modal").open)$("modal").close();if($("crossUsageDialog").open)$("crossUsageDialog").close();$("myDeckStatus").textContent="已匯入日本原始牌組";}catch(e){if(epoch===sessionEpoch&&ticket===edTicket)$("myDeckStatus").textContent=e.message;return;}finally{if(ticket===edTicket)edSetBusy(false);}if(convert&&ticket===edTicket&&epoch===sessionEpoch)await edConvert();}
+// Issuance feedback is independent of the editor's scrollable content.
+let edIssueAnchor=null,edIssuedCode="";
+function edClearIssueResult(){
+ edIssuedCode="";$("editorOfficialResult").hidden=true;$("editorOfficialCode").value="";
+ $("editorOfficialLink").removeAttribute("href");$("editorOfficialCopyStatus").textContent="";
+ $("editorIssueReview").hidden=true;
+}
+function edCaptureIssueAnchor(){
+ const p=$("editorPanel");
+ return {deck:ed,top:p.scrollTop,bottom:p.scrollHeight-p.clientHeight-p.scrollTop<24};
+}
+function edResetIssue(){
+ edIssueAnchor=null;const d=$("editorIssueDialog");if(d.open)d.close();edClearIssueResult();
+}
+function edIssueState(state,message){
+ const d=$("editorIssueDialog");d.dataset.state=state;
+ $("editorIssueIcon").textContent=state==="success"?"✓":state==="error"?"!":"…";
+ $("editorIssueTitle").textContent=state==="success"?"官方牌組編碼發行成功":state==="error"?"官方牌組編碼發行未完成":"正在發行官方牌組編碼";
+ $("editorIssueStatus").textContent=message;
+ $("editorIssueClose").disabled=state==="pending";
+ if(state!=="success")$("editorOfficialResult").hidden=true;
+}
+function edIssueOpen(anchor){
+ edIssueAnchor=anchor||edCaptureIssueAnchor();const d=$("editorIssueDialog");if(!d.open)d.showModal();
+}
+function edIssueMessage(message){
+ $("editorStatus").textContent=message;
+ if($("editorIssueDialog").open&&$("editorIssueDialog").dataset.state==="pending")$("editorIssueStatus").textContent=message;
+}
+function edIssueSuccess(code){
+ if(!codeOK(code))throw Error("官方編碼格式異常");
+ edIssuedCode=code;$("editorOfficialCode").value=code;
+ $("editorOfficialLink").href="https://asia.pokemon-card.com/tw/deck-build/recipe/"+code+"/";
+ $("editorOfficialResult").hidden=false;$("editorIssueReview").hidden=false;
+ const msg="官方標準賽制檢查通過，已發行並回讀確認完整60張。";
+ $("editorStatus").textContent=msg;edIssueState("success",msg);
+}
+function edIssueClose(){
+ const d=$("editorIssueDialog");if(d.open&&d.dataset.state!=="pending")d.close();
+}
+function edIssueRestorePosition(){
+ const anchor=edIssueAnchor;edIssueAnchor=null;
+ const p=$("editorPanel");if(!anchor||!p.open||ed!==anchor.deck)return;
+ const target=() => anchor.bottom?Math.max(0,p.scrollHeight-p.clientHeight):anchor.top;
+ $("editorIssue").focus({preventScroll:true});p.scrollTop=target();
+ requestAnimationFrame(()=>{if(p.open&&ed===anchor.deck&&!$("editorIssueDialog").open)p.scrollTop=target();});
+}
+async function edIssueCopy(){
+ const code=edIssuedCode;if(!codeOK(code)||!$("editorIssueDialog").open)return;
+ try{await navigator.clipboard.writeText(code);if(edIssuedCode===code&&$("editorIssueDialog").open)$("editorOfficialCopyStatus").textContent="✓ 已複製官方牌組編碼";}
+ catch{if(edIssuedCode!==code||!$("editorIssueDialog").open)return;const field=$("editorOfficialCode");field.focus({preventScroll:true});field.select();$("editorOfficialCopyStatus").textContent="請手動複製已選取的代碼";}
+}
+$("editorIssueClose").onclick=edIssueClose;
+$("editorIssueDialog").addEventListener("cancel",e=>{e.preventDefault();edIssueClose();});
+$("editorIssueDialog").addEventListener("close",edIssueRestorePosition);
+$("editorOfficialCopy").onclick=edIssueCopy;
+$("editorIssueReview").onclick=()=>{if(edBusy||!ed||!codeOK(edIssuedCode))return;$("editorOfficialCopyStatus").textContent="";edIssueOpen();};
 async function edConvert(issue=false){
  if(!ed||edBusy||!canResearch()||!ed.cards.length)return;
- if(issue&&edTotal()!==60){$("editorStatus").textContent="正式牌組須為60張。";return;}
+ if(issue&&edTotal()!==60){$("editorStatus").textContent="正式牌組須為60張。";edClearIssueResult();edIssueState("error","正式牌組須為60張。");edIssueOpen();return;}
  const target=ed,epoch=sessionEpoch,ticket=++edTicket,valid=()=>epoch===sessionEpoch&&ticket===edTicket&&ed===target;
- edSetBusy(true);$("editorOfficialResult").hidden=true;$("editorStatus").textContent="正在核對台灣官網最新標準清單及同效果卡牌…";
+ const anchor=issue?edCaptureIssueAnchor():null;
+ edClearIssueResult();edSetBusy(true);
+ if(issue){edIssueState("pending","正在核對台灣官網最新標準清單及同效果卡牌…");edIssueOpen(anchor);}
+ edIssueMessage("正在核對台灣官網最新標準清單及同效果卡牌…");
  try{
   const original=ed.cards.map(edCard),work=await liveTaiwanWork(original,valid);if(!valid())return;const jp=work.filter(c=>c.market==="JP").map(c=>c.card_id),tw=work.filter(c=>c.market==="TW").map(c=>c.card_id),payload={jp,tw,preference:$("editorPreference").value};
   let v=await researchCall("editor_standard_mapping",payload);
   if(!valid())return;
-  if(v.missing?.length){if(role!=="admin")throw Error("有 "+v.missing.length+" 種日本卡牌尚未建檔，請管理員補齊卡牌庫後再轉換；原始牌組已保留。卡牌 ID："+v.missing.join("、"));for(const id of v.missing){if(!valid())return;$("editorStatus").textContent="補讀日本官方舊印刷卡牌 "+id+"…";await catalog("editor_source",{id});}if(!valid())return;v=await researchCall("editor_standard_mapping",payload);}
+  if(v.missing?.length){if(role!=="admin")throw Error("有 "+v.missing.length+" 種日本卡牌尚未建檔，請管理員補齊卡牌庫後再轉換；原始牌組已保留。卡牌 ID："+v.missing.join("、"));for(const id of v.missing){if(!valid())return;edIssueMessage("補讀日本官方舊印刷卡牌 "+id+"…");await catalog("editor_source",{id});}if(!valid())return;v=await researchCall("editor_standard_mapping",payload);}
   if(!valid())return;if(!Array.isArray(v.rows))throw Error("尚未取得完整的標準清單對照結果");
   const before=edTotal(),next=edMerge(work.map((c,i)=>{const mapped=edApplyMapping([c],v)[0];return edStandardOK(mapped)?mapped:original[i].market==="EN"?original[i]:mapped;}));if(next.reduce((n,c)=>n+c.count,0)!==before)throw Error("轉換張數不一致");ed.cards=next;edChanged();
   const verified=ed.cards.filter(edStandardOK).reduce((n,c)=>n+c.count,0);
-  $("editorStatus").textContent="台灣官方標準清單已核對 "+verified+" / "+before+" 張"+(verified===before?"；可發行官方牌組編碼。":"；剩餘卡牌請確認替代版本。");
-  if(!issue||verified!==60)return;
-  $("editorStatus").textContent="正在提交台灣官網標準賽制檢查並發行編碼…";
+  edIssueMessage("台灣官方標準清單已核對 "+verified+" / "+before+" 張"+(verified===before?"；可發行官方牌組編碼。":"；剩餘卡牌請確認替代版本。"));
+  if(!issue)return;
+  if(verified!==60){edIssueState("error","台灣官方標準清單已確認 "+verified+" / 60 張，尚有 "+(60-verified)+" 張需確認替代版本。請關閉視窗繼續編輯。");return;}
+  edIssueMessage("正在提交台灣官網標準賽制檢查並發行編碼…");
   const result=await researchCall("editor_issue_official",{cards:ed.cards.map(c=>({card_id:c.card_id,count:c.count}))});
   if(!valid())return;
   if(!result.verified||!result.standard||result.total!==60||!codeOK(result.code))throw Error("官方未回傳已確認的完整牌組");
-  const link="https://asia.pokemon-card.com/tw/deck-build/recipe/"+result.code+"/";
-  $("editorOfficialCode").textContent=result.code;$("editorOfficialLink").href=link;$("editorOfficialResult").hidden=false;
-  $("editorOfficialCopy").onclick=async()=>{try{await navigator.clipboard.writeText(result.code);$("editorStatus").textContent="已複製官方牌組編碼";}catch{window.prompt("台灣官方牌組編碼",result.code);}};
-  $("editorStatus").textContent="官方標準賽制檢查通過，已發行並回讀確認完整60張。";
- }catch(e){if(valid())$("editorStatus").textContent=(issue?"發行未完成：":"轉換失敗：")+e.message;}finally{if(ticket===edTicket)edSetBusy(false);}
+  edIssueSuccess(result.code);
+ }catch(e){if(valid()){const msg=(issue?"發行未完成：":"轉換失敗：")+e.message;$("editorStatus").textContent=msg;if(issue)edIssueState("error",msg);}}finally{if(ticket===edTicket)edSetBusy(false);}
 }
 async function edRest(method,path="",body){await refreshCredential();if(!canResearch()||!credential?.Authorization)throw Error("需要授權會員登入");const res=await fetch(BASE+"/rest/v1/personal_decks"+path,{method,headers:{apikey:PUB,...credential,"Content-Type":"application/json",Prefer:"return=representation"},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(20000)});if(!res.ok)throw Error("個人牌組 HTTP "+res.status);const t=await res.text();return t?JSON.parse(t):[];}
 async function edList(){const ticket=++edListTicket,epoch=sessionEpoch;if(!edBusy)$("myDeckStatus").textContent="正在讀取個人牌組…";try{const rows=await edRest("GET","?select=id,name,source_code,source_market,cards,source_cards,updated_at&order=updated_at.desc&limit=100");if(ticket!==edListTicket||epoch!==sessionEpoch)return;const root=$("myDeckList");root.replaceChildren();for(const d of rows){const box=elem("article",undefined,"my-deck-tile"),art=elem("div",undefined,"my-deck-art");const cards=Array.isArray(d.cards)?d.cards:[];const main=cards.find(c=>c.category==="pke")||cards[0];if(main)art.append(edImg(main));box.append(art,elem("strong",d.name),elem("small",cards.reduce((n,c)=>n+Number(c.count||0),0)+" 張","muted"));const row=elem("div",undefined,"row");row.append(btn("開啟",()=>{if(edBusy||!edConfirmReplace())return;try{edBegin({...d,cards:edMerge(cards)});}catch(e){$("myDeckStatus").textContent=e.message;}}),btn("刪除",async()=>{if(edBusy||!confirm("刪除「"+d.name+"」？"))return;try{await edRest("DELETE","?id=eq."+d.id+"&updated_at=eq."+encodeURIComponent(d.updated_at));if(ed?.id===d.id)edClosePanel(true);await edList();}catch(e){$("myDeckStatus").textContent=e.message;}}));box.append(row);root.append(box);}if(!rows.length)root.append(elem("p","尚未儲存個人牌組。","muted"));if(!$("myDeckStatus").textContent.startsWith("正在讀取日本"))$("myDeckStatus").textContent="已儲存 "+rows.length+" 副牌組";}catch(e){if(ticket===edListTicket)$("myDeckStatus").textContent="讀取失敗："+e.message;}}
@@ -256,9 +314,9 @@ async function edPng(){
  finally{for(const img of images.values())img?.close?.();if(valid())edSetBusy(false);}
 }
 function editorOnPage(){if(!canResearch())return;loadResearchSeries().catch(()=>{});edList();if(ed)edRender();}
-function editorReset(){edDragStop();edClearSearchCache();$("editorOfficialResult").hidden=true;edTicket++;edListTicket++;edPickTicket++;edSeriesTicket++;ed=null;edDirty=false;edSetBusy(false);if($("editorPanel").open)$("editorPanel").close();$("editorCards").replaceChildren();edClearPreview();$("myDeckList").replaceChildren();$("editorName").value="";$("myDeckStatus").textContent="";if($("editorPicker").open)$("editorPicker").close();if($("editorImportDialog").open)$("editorImportDialog").close();}
+function editorReset(){edDragStop();edClearSearchCache();edResetIssue();edTicket++;edListTicket++;edPickTicket++;edSeriesTicket++;ed=null;edDirty=false;edSetBusy(false);if($("editorPanel").open)$("editorPanel").close();$("editorCards").replaceChildren();edClearPreview();$("myDeckList").replaceChildren();$("editorName").value="";$("myDeckStatus").textContent="";if($("editorPicker").open)$("editorPicker").close();if($("editorImportDialog").open)$("editorImportDialog").close();}
 $("myDeckNew").onclick=()=>{if(!edBusy&&edConfirmReplace())edBegin({id:null,name:"新牌組",source_code:null,cards:[]});};$("myDeckReload").onclick=edList;
-function edClosePanel(force=false){if(!force&&(edBusy||!edConfirmReplace()))return;edDragStop();clearTimeout(edSearchTimer);edSearchTimer=0;ed=null;edDirty=false;edClearPreview();edPickTicket++;edSeriesTicket++;if($("editorPicker").open)$("editorPicker").close();if($("editorImportDialog").open)$("editorImportDialog").close();if($("editorPanel").open)$("editorPanel").close();}
+function edClosePanel(force=false){if(!force&&(edBusy||!edConfirmReplace()))return;edResetIssue();edDragStop();clearTimeout(edSearchTimer);edSearchTimer=0;ed=null;edDirty=false;edClearPreview();edPickTicket++;edSeriesTicket++;if($("editorPicker").open)$("editorPicker").close();if($("editorImportDialog").open)$("editorImportDialog").close();if($("editorPanel").open)$("editorPanel").close();}
 $("editorClose").onclick=()=>edClosePanel();
 $("editorPanel").addEventListener("cancel",e=>{e.preventDefault();edClosePanel();});
 $("editorName").oninput=()=>{if(ed){ed.name=$("editorName").value;edDirty=true;$("editorDirty").textContent="尚未儲存";}};

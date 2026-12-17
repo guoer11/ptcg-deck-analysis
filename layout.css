@@ -396,3 +396,22 @@ img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
 
 /* Official result link follows the event metadata; wraps as a single item on narrow screens. */
 #eventOfficialLink{display:inline-block;margin-inline-start:10px;color:#1b559a;font-weight:650;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}#eventOfficialLink[hidden]{display:none!important}#eventOfficialLink:focus-visible{outline:2px solid #1b559a;outline-offset:3px;border-radius:3px}@media(max-width:600px){#eventOfficialLink{margin-inline-start:6px;padding-block:4px}}
+
+/* v5.13.2: issuance status stays above the editor without changing its scroll. */
+#editorIssueDialog{box-sizing:border-box;width:min(490px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100dvh - 32px);overflow:auto;margin:auto;padding:22px;border:1px solid #cbd9e8;border-radius:16px;background:#fff;color:#142b48;box-shadow:0 18px 52px #10243c40}
+#editorIssueDialog::backdrop{background:#10243c80}
+.editor-issue-head{display:flex;align-items:center;gap:12px}
+#editorIssueTitle{margin:0;font-size:20px;line-height:1.4;outline:none}
+#editorIssueIcon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:#eaf1fb;color:#1b559a;font-weight:700;font-size:23px}
+#editorIssueDialog[data-state=success] #editorIssueIcon{background:#e5f4ec;color:#18794e}
+#editorIssueDialog[data-state=error] #editorIssueIcon{background:#fff0e6;color:#a94b15}
+#editorIssueStatus{line-height:1.65;overflow-wrap:anywhere;color:#496176}
+#editorOfficialResult{padding:14px;border:1px solid #d8e4f0;background:#f6f9fd;border-radius:10px}
+#editorOfficialResult[hidden],#editorIssueReview[hidden]{display:none!important}
+#editorOfficialResult label{display:block;font-size:13px;font-weight:650;color:#496176;margin-bottom:8px}
+#editorOfficialCode{box-sizing:border-box;width:100%;max-width:100%;font-family:ui-monospace,Consolas,monospace;font-size:clamp(13px,3.5vw,18px);font-weight:700;padding:11px 8px;background:white;color:#142b48;text-align:center}
+.editor-issue-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+#editorOfficialLink{display:inline-block;color:#1b559a;font-weight:650;text-decoration:underline;padding:8px 0}
+#editorOfficialCopyStatus{margin:8px 0 0;font-size:13px;color:#18794e;min-height:1em}
+.editor-issue-footer{display:flex;justify-content:flex-end;margin-top:16px}
+@media(max-width:600px){#editorIssueDialog{padding:17px}#editorIssueTitle{font-size:18px}.editor-issue-actions>*{flex:1 1 auto;text-align:center}}
