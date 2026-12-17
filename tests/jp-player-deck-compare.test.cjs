@@ -23,5 +23,5 @@ assert.match(h,/id="jpprComparePanel"/);assert.match(j,/researchCall\("deck_deta
 assert.match(j,/deckDisplayImages\(missing.slice\(i,i\+60\)\)/);assert.match(j,/if\(!url\)\{art.classList.add\("jppr-compare-noart"\)/);
 assert.match(j,/jpprCompareTicket===t/);assert.match(j,/compare:jpprCompareCapture\(\)/);assert.match(j,/jpprCompareRestore\(s.compare\)/);
 assert.match(css,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);assert.match(a,/typeof jpprCompareRender==="function"/);
-assert.doesNotMatch(j.slice(j.indexOf('/* Japan player deck comparison:' )),/api\("event_result_detail_search"/);
+assert.doesNotMatch(j.slice(j.indexOf('/* Japan player deck comparison:' ),j.indexOf('/* WCS 2027:')),/api\("event_result_detail_search"/);
 console.log('PASS: Japanese deck comparison, verified print identity, basic energy, quantity changes, incomplete deck rejection, image fallback and session navigation');

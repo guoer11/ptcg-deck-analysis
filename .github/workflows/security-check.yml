@@ -31,6 +31,7 @@ jobs:
       - run: node tests/jp-csp-ranking.test.cjs
       - run: node tests/jp-player-deck-compare.test.cjs
       - run: node tests/jp-wcs-qualification.test.cjs
+      - run: node tests/jp-wcs-rank-only.test.cjs
   incremental-scan:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
