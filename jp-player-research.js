@@ -14,7 +14,7 @@ function jpprEventTitle(e){
   .replace(/\s+/g," ").trim();
 }
 function jpprClose(){$("jpprCspProfile").replaceChildren();$("jpprCspProfile").hidden=true;jpprSetStar(false,false);jpprProfileTicket++;jpprKey=null;$("jpprHistory").replaceChildren();$("jpprName").textContent="";}
-function jpprReset(){jpprRankStopRequested=true;jpprRankSnapshot=null;$("jpprRankConsent").checked=false;$("jpprRankLeague").value="master";$("jpprRankSort").value="rank";$("jpprRankScope").value="10";$("jpprRankStatus").textContent="";$("jpprRankUpdateStatus").textContent="";$("jpprRankUpdateLeague").value="master";$("jpprRankManageStatus").textContent="尚未讀取更新狀態";jpprRankManageSnapshot=null;jpprRankManageTicket++;jpprFavoriteOnly=false;jpprFavoriteDirty=false;jpprFavoritePending.clear();jpprFavoriteTabs();$("jpprMaintenance").open=false;jpprClearReview();$("jpprReviewRows").replaceChildren();$("jpprReviewPanel").hidden=true;jpprTicket++;jpprStopRequested=true;jpprOffset=0;jpprTotal=0;jpprClose();jpprMarket="intl";$("prIntlPanel").hidden=false;$("prJpPanel").hidden=true;$("prMarketIntl").classList.add("active");$("prMarketJp").classList.remove("active");$("prMarketIntl").setAttribute("aria-pressed","true");$("prMarketJp").setAttribute("aria-pressed","false");$("jpprRows").replaceChildren();$("jpprQuery").value="";$("jpprDivision").value="";$("jpprType").value="0";$("jpprStatus").textContent="";$("jpprImportStatus").textContent="";$("jpprQueueStatus").textContent="";}
+function jpprReset(){jpprRankStopRequested=true;jpprRankSnapshot=null;$("jpprRankConsent").checked=false;$("jpprRankLeague").value="master";$("jpprRankSort").value="rank";$("jpprRankScope").value="10";$("jpprRankStatus").textContent="";$("jpprRankUpdateStatus").textContent="";$("jpprRankUpdateLeague").value="master";$("jpprRankManageStatus").textContent="尚未讀取更新狀態";jpprRankManageSnapshot=null;jpprRankManageTicket++;jpprQueueTicket++;jpprFavoriteOnly=false;jpprFavoriteDirty=false;jpprFavoritePending.clear();jpprFavoriteTabs();$("jpprMaintenance").open=false;jpprClearReview();$("jpprReviewRows").replaceChildren();$("jpprReviewPanel").hidden=true;jpprTicket++;jpprStopRequested=true;jpprOffset=0;jpprTotal=0;jpprClose();jpprMarket="intl";$("prIntlPanel").hidden=false;$("prJpPanel").hidden=true;$("prMarketIntl").classList.add("active");$("prMarketJp").classList.remove("active");$("prMarketIntl").setAttribute("aria-pressed","true");$("prMarketJp").setAttribute("aria-pressed","false");$("jpprRows").replaceChildren();$("jpprQuery").value="";$("jpprDivision").value="";$("jpprType").value="0";$("jpprStatus").textContent="";$("jpprImportStatus").textContent="";$("jpprQueueStatus").textContent="";}
 function jpprSetMarket(m){jpprMarket=m;$("prIntlPanel").hidden=m!=="intl";$("prJpPanel").hidden=m!=="jp";$("prMarketIntl").classList.toggle("active",m==="intl");$("prMarketJp").classList.toggle("active",m==="jp");$("prMarketIntl").setAttribute("aria-pressed",String(m==="intl"));$("prMarketJp").setAttribute("aria-pressed",String(m==="jp"));}
 function jpprSwitch(m){jpprTicket++;prListToken++;jpprClose();jpprSetMarket(m);prSearch();}
 function jpprFavoriteTabs(){
@@ -60,7 +60,7 @@ async function jpprSearch(reset=true){
   $("jpprStatus").textContent=v.total?"符合 "+v.total+" 個帳號（僅已收錄公開成績）":"尚無符合條件的已收錄履歷；不代表沒有參賽。";
   $("jpprPage").textContent="第 "+(Math.floor(jpprOffset/50)+1)+"／"+Math.max(1,Math.ceil(v.total/50))+" 頁";$("jpprPrev").disabled=jpprOffset===0;$("jpprNext").disabled=jpprOffset+50>=v.total;
  }catch(err){if(ok())$("jpprStatus").textContent="查詢失敗："+err.message;}
- if(role==="admin"&&ok()&&!jpprRunning){try{const q=await edge("jp_player_queue");if(ok()&&!jpprRunning)jpprRenderQueue(q);}catch(err){if(ok())$("jpprQueueStatus").textContent="補齊狀態讀取失敗："+err.message;}}
+
 }
 function jpprOpen(key,nickname){
  if(!jpprActive()||typeof key!=="string"||!(/^[0-9a-f]{64}$/).test(key))return;
@@ -95,7 +95,13 @@ async function jpprLoadHistory(){
  }catch(err){if(ok())$("jpprProfileStatus").textContent="讀取失敗："+err.message;}
 }
 
-let jpprReviewDraft=null;
+let jpprReviewDraft=null,jpprQueueTicket=0;
+async function jpprLoadQueue(){
+ if(!jpprRankManageActive()||jpprRunning)return;
+ const ticket=++jpprQueueTicket,epoch=sessionEpoch,ok=()=>jpprRankManageActive()&&!jpprRunning&&ticket===jpprQueueTicket&&epoch===sessionEpoch;
+ $("jpprQueueStatus").textContent="讀取補齊狀態…";
+ try{const q=await edge("jp_player_queue");if(ok())jpprRenderQueue(q);}catch(err){if(ok())$("jpprQueueStatus").textContent="補齊狀態讀取失敗："+err.message;}
+}
 const jpprReasons={snapshot_mismatch:"官方賽果有差異",incomplete_snapshot:"公開筆數不完整／超過上限",invalid_fields:"官方欄位格式異常"};
 function jpprClearReview(){jpprReviewDraft=null;$("jpprReviewPreview").hidden=true;$("jpprReviewDiffRows").replaceChildren();$("jpprReviewApply").disabled=true;}
 function jpprRenderQueue(q){
@@ -143,13 +149,13 @@ async function jpprSyncFromEvent(id,v){
  }
 }
 async function jpprImport(){
- if(role!=="admin"||jpprRunning||busy||!jpprAuthorized())return;
- jpprClearReview();jpprRunning=true;jpprStopRequested=false;$("jpprImport").disabled=true;$("jpprStop").disabled=false;const epoch=sessionEpoch,valid=()=>!jpprStopRequested&&sessionEpoch===epoch&&role==="admin";
+ if(!jpprRankManageActive()||jpprRunning||busy||!jpprAuthorized())return;
+ jpprClearReview();jpprQueueTicket++;jpprRunning=true;jpprStopRequested=false;$("jpprImport").disabled=true;$("jpprStop").disabled=false;const epoch=sessionEpoch,valid=()=>!jpprStopRequested&&sessionEpoch===epoch&&jpprRankManageActive();
  try{await guarded(async()=>{
   let saved=0,skipped=0;
   try{
    const q=await edge("jp_player_queue"),pending=q.pending;if(!Array.isArray(pending)||pending.length>500||pending.some(id=>!Number.isSafeInteger(id)||id<=0))throw Error("缺漏清單異常");
-   jpprRenderQueue(q);
+   if(!valid())return;jpprRenderQueue(q);
    for(const id of pending){
     if(!valid())break;
     await pause();if(!valid())break;
@@ -161,17 +167,17 @@ async function jpprImport(){
     if(!Number.isInteger(result.saved)||result.saved!==payload.source_count)throw Error("寫入結果不完整");
     saved++;
    }
-   if(sessionEpoch===epoch){
-    const after=await edge("jp_player_queue");jpprRenderQueue(after);
+   if(sessionEpoch===epoch&&jpprRankManageActive()){
+    const after=await edge("jp_player_queue");if(sessionEpoch!==epoch||!jpprRankManageActive())return;jpprRenderQueue(after);
     if(after.review?.length)$("jpprReviewPanel").open=true;
     $("jpprImportStatus").textContent=(jpprStopRequested?"已暫停":"本批補齊結束")+"｜新增 "+saved+" 場、待處理差異 "+skipped+" 場。差異已保留於清單，不會阻擋其他賽事。";
    }
   }catch(err){if(sessionEpoch===epoch)$("jpprImportStatus").textContent="已停止，不自動重試："+err.message+"；已完成 "+saved+" 場，既有牌組不變。";}
- });}finally{jpprRunning=false;$("jpprImport").disabled=false;$("jpprStop").disabled=true;if(jpprActive()&&sessionEpoch===epoch)jpprSearch(false);}
+ });}finally{jpprRunning=false;$("jpprImport").disabled=false;$("jpprStop").disabled=true;if(sessionEpoch===epoch){jpprFavoriteDirty=true;if(jpprRankManageActive())void jpprLoadQueue();else if(jpprActive())void jpprSearch(false);}}
 }
 async function jpprReviewOne(r){
- if(role!=="admin"||jpprRunning||busy||!jpprAuthorized())return;
- jpprClearReview();jpprRunning=true;$("jpprImport").disabled=true;const epoch=sessionEpoch,valid=()=>sessionEpoch===epoch&&role==="admin"&&jpprActive();
+ if(!jpprRankManageActive()||jpprRunning||busy||!jpprAuthorized())return;
+ jpprClearReview();jpprQueueTicket++;jpprRunning=true;jpprStopRequested=false;$("jpprImport").disabled=true;const epoch=sessionEpoch,valid=()=>sessionEpoch===epoch&&jpprRankManageActive()&&!jpprStopRequested;
  try{await guarded(async()=>{
   try{
    $("jpprImportStatus").textContent="重新核對賽事 "+r.event_id;
@@ -187,21 +193,21 @@ async function jpprReviewOne(r){
    $("jpprReviewApply").disabled=!jpprReviewDraft;$("jpprReviewPreview").hidden=false;$("jpprReviewPanel").open=true;
    $("jpprImportStatus").textContent="已列出差異，尚未更動原始成績。";
   }catch(err){if(valid())$("jpprImportStatus").textContent="已停止："+err.message;}
- });}finally{jpprRunning=false;$("jpprImport").disabled=false;if(valid())jpprSearch(false);}
+ });}finally{jpprRunning=false;$("jpprImport").disabled=false;if(sessionEpoch===epoch){jpprFavoriteDirty=true;if(jpprRankManageActive())void jpprLoadQueue();else if(jpprActive())void jpprSearch(false);}}
 }
 async function jpprReviewApply(){
- const d=jpprReviewDraft;if(!d||d.epoch!==sessionEpoch||role!=="admin"||jpprRunning||busy||!jpprActive())return;
+ const d=jpprReviewDraft;if(!d||d.epoch!==sessionEpoch||!jpprRankManageActive()||jpprRunning||busy)return;
  if(!confirm("確認使用畫面上已核對的完整官方賽果更新本站成績？原先儲存的完整牌組不會刪除。"))return;
- jpprRunning=true;$("jpprImport").disabled=true;$("jpprReviewApply").disabled=true;
+ jpprQueueTicket++;jpprRunning=true;$("jpprImport").disabled=true;$("jpprReviewApply").disabled=true;
  try{await guarded(async()=>{
   try{
    const v=await edge("jp_player_save",{...d.payload,confirm:d.signature});
-   if(d.epoch!==sessionEpoch||!jpprActive())return;
+   if(d.epoch!==sessionEpoch||!jpprRankManageActive())return;
    if(v.review||v.saved!==d.payload.source_count)throw Error("確認未完成");
    jpprClearReview();$("jpprImportStatus").textContent="已更新官方成績並補齊履歷。"+(v.missing_decks?"新增公開牌組尚未收錄，可由原賽事更新功能補齊。":"既有完整牌組已沿用。");
    jpprRenderQueue(await edge("jp_player_queue"));
   }catch(err){if(d.epoch===sessionEpoch){jpprClearReview();$("jpprImportStatus").textContent="更新失敗，請重新核對差異："+err.message;}}
- });}finally{jpprRunning=false;$("jpprImport").disabled=false;if(jpprActive()&&d.epoch===sessionEpoch)jpprSearch(false);}
+ });}finally{jpprRunning=false;$("jpprImport").disabled=false;if(d.epoch===sessionEpoch){jpprFavoriteDirty=true;if(jpprRankManageActive())void jpprLoadQueue();else if(jpprActive())void jpprSearch(false);}}
 }
 $("jpprAll").onclick=()=>{jpprFavoriteOnly=false;jpprSearch();};$("jpprFav").onclick=()=>{jpprFavoriteOnly=true;jpprSearch();};
 $("jpprStar").onclick=()=>{if(jpprKey)jpprFavoriteWrite(jpprKey,!jpprProfileFavorite,$("jpprStar"));};
@@ -247,8 +253,8 @@ async function jpprRankLoadManageStatus(){
  }catch(err){if(ok())$("jpprRankManageStatus").textContent="更新狀態讀取失敗："+err.message;}
 }
 function jpprRankOnPage(page){
- if(page!=="rankSync"){jpprRankManageTicket++;if(jpprRankRunning)jpprRankStopRequested=true;return;}
- if(!jpprRankRunning)void jpprRankLoadManageStatus();
+ if(page!=="rankSync"){jpprRankManageTicket++;if(jpprRankRunning)jpprRankStopRequested=true;jpprQueueTicket++;if(jpprRunning)jpprStopRequested=true;jpprClearReview();return;}
+ if(!jpprRankRunning)void jpprRankLoadManageStatus();if(!jpprRunning)void jpprLoadQueue();
 }
 async function jpprRankUpdate(){
  if(!jpprRankManageActive()||busy||jpprRunning||jpprRankRunning)return;

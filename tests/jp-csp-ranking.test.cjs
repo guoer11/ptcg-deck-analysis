@@ -32,3 +32,15 @@ assert.match(j,/const league=\$\("jpprRankUpdateLeague"\)\.value,scope=/);
 assert.match(j,/function jpprRankManageActive\(\)\{return activePage==="rankSync"&&role==="admin";\}/);
 assert.match(j,/if\(page!=="rankSync"\)\{jpprRankManageTicket\+\+;if\(jpprRankRunning\)jpprRankStopRequested=true;/);
 console.log("PASS: independent administrator rank update page and group selector");
+
+const playerPanel=h.slice(h.indexOf('id="prJpPanel"'),h.indexOf('data-view="jpPlayerProfile"'));
+const rankPanel=h.slice(h.indexOf('data-view="rankSync"'),h.indexOf('data-view="catalog"'));
+assert(!playerPanel.includes('id="jpprMaintenance"'));
+assert(rankPanel.includes('id="jpprMaintenance"'));
+assert.equal((h.match(/id="jpprMaintenance"/g)||[]).length,1);
+assert(!j.slice(j.indexOf('async function jpprSearch('),j.indexOf('function jpprOpen(')).includes('jp_player_queue'));
+assert.match(j,/async function jpprLoadQueue\(\)\{\s*if\(!jpprRankManageActive\(\)\|\|jpprRunning\)return;/);
+assert.match(j,/async function jpprImport\(\)\{\s*if\(!jpprRankManageActive\(\)/);
+assert.match(j,/async function jpprReviewOne\(r\)\{\s*if\(!jpprRankManageActive\(\)/);
+assert.match(j,/if\(!jpprRankRunning\)void jpprRankLoadManageStatus\(\);if\(!jpprRunning\)void jpprLoadQueue\(\)/);
+console.log("PASS: history maintenance moved to admin rank page, queue no longer fetched from player search");

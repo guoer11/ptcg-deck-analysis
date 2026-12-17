@@ -108,7 +108,7 @@ function renderEvents(){eventSizeSeed(events);
  if(typeof renderEventBrowser==="function")renderEventBrowser();
 }
 async function refresh(){const d=await edge("events");eventSizeReset();events=d.events;hasMore=events.length===100;if(typeof browserInvalidate==="function")browserInvalidate();renderEvents();if(current)await loadEvent(current.event.event_id);else if(events.length)await loadEvent(events[0].event_id);}
-$("reload").onclick=()=>{if(typeof prReload==="function"&&prReload(activePage))return;if(activePage==="rankSync"&&typeof jpprRankLoadManageStatus==="function"){jpprRankLoadManageStatus();return;}if(activePage==="account"&&role==="admin"&&typeof capacityLoad==="function"){capacityLoad();return;}if(typeof intPageReload==="function"&&intPageReload(activePage))return;if(activePage==="eventDetail"&&eventDetailTarget){openEventDetail(eventDetailTarget);return;}if(activePage==="rules"&&typeof ruleRefresh==="function"){ruleRefresh();return;}if(typeof researchReload==="function"&&researchReload(activePage))return;guarded(refresh);};$("more").onclick=()=>guarded(async()=>{const d=await edge("events",{offset:events.length});const ids=new Set(events.map(e=>e.event_id));events.push(...d.events.filter(e=>!ids.has(e.event_id)));hasMore=d.events.length===100;renderEvents();});$("filter").oninput=renderEvents;$("filterType").onchange=renderEvents;$("filterEnv").onchange=renderEvents;
+$("reload").onclick=()=>{if(typeof prReload==="function"&&prReload(activePage))return;if(activePage==="rankSync"&&typeof jpprRankLoadManageStatus==="function"){jpprRankLoadManageStatus();if(typeof jpprLoadQueue==="function")jpprLoadQueue();return;}if(activePage==="account"&&role==="admin"&&typeof capacityLoad==="function"){capacityLoad();return;}if(typeof intPageReload==="function"&&intPageReload(activePage))return;if(activePage==="eventDetail"&&eventDetailTarget){openEventDetail(eventDetailTarget);return;}if(activePage==="rules"&&typeof ruleRefresh==="function"){ruleRefresh();return;}if(typeof researchReload==="function"&&researchReload(activePage))return;guarded(refresh);};$("more").onclick=()=>guarded(async()=>{const d=await edge("events",{offset:events.length});const ids=new Set(events.map(e=>e.event_id));events.push(...d.events.filter(e=>!ids.has(e.event_id)));hasMore=d.events.length===100;renderEvents();});$("filter").oninput=renderEvents;$("filterType").onchange=renderEvents;$("filterEnv").onchange=renderEvents;
 async function loadEvent(id){
  const ticket=++eventLoadTicket,epoch=sessionEpoch;const valid=()=>ticket===eventLoadTicket&&epoch===sessionEpoch&&!!credential;
  const data=await edge("event",{event_id:id});if(!valid())return false;
@@ -861,7 +861,7 @@ async function loadAccount(){
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
 
-const SITE_RELEASE="5.11.0",SITE_BUILD="20261217-jp-player-rank-v5110-r3";
+const SITE_RELEASE="5.11.0",SITE_BUILD="20261217-jp-player-rank-v5110-r4";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);
