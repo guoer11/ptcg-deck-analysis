@@ -32,7 +32,7 @@ const matchesName=(jp,q)=>[jp,entry(jp)?.zh||""].some(x=>x.toLowerCase().include
 const uniqueNames=()=>[...new Set((current?.decks||[]).flatMap(d=>d.cards.map(c=>c.name_jp)))].sort((a,b)=>a.localeCompare(b,"ja"));
 function coverage(){const all=uniqueNames(),missing=all.filter(x=>!entry(x));$("nameCoverage").textContent="繁中名稱對照："+(all.length-missing.length)+" / "+all.length+" 種；待對照 "+missing.length+" 種";$("copyMissing").disabled=!missing.length;}
 $("copyMissing").onclick=async()=>{try{await navigator.clipboard.writeText(uniqueNames().filter(x=>!entry(x)).join("\n"));log("已複製待對照卡名");}catch{log("無法複製，請手動查看待對照卡名");}};
-document.querySelectorAll("button[data-lang]").forEach(b=>b.onclick=()=>{cardLang=b.dataset.lang;syncLangButtons();try{localStorage.setItem("jp-analysis-card-lang",cardLang);}catch{}if(current){renderDecks();renderStats();}if($("modal").open&&activeDeck)openDeck(activeDeck.r,activeDeck.d,activeDeck.mapping);});
+document.querySelectorAll("button[data-lang]").forEach(b=>b.onclick=()=>{cardLang=b.dataset.lang;syncLangButtons();try{localStorage.setItem("jp-analysis-card-lang",cardLang);}catch{}if(current){renderDecks();renderStats();}if($("modal").open&&activeDeck)openDeck(activeDeck.r,activeDeck.d,activeDeck.mapping);if(typeof jpprCompareRender==="function")jpprCompareRender();});
 const deckImage=code=>"https://www.pokemon-card.com/deck/deckView.php/deckID/"+code+".png";
 const safeCardImage=url=>typeof url==="string"&&(/^https:\/\/www\.pokemon-card\.com\/assets\/images\/card_images\/[A-Za-z0-9_./%-]+\.(?:jpg|jpeg|png)$/i.test(url)||/^https:\/\/asia\.pokemon-card\.com\/tw\/card-img\/[A-Za-z0-9_.%-]+\.(?:jpg|jpeg|png)$/i.test(url)||/^https:\/\/limitlesstcg\.nyc3\.cdn\.digitaloceanspaces\.com\/tpci\/[A-Z0-9]{2,15}\/[A-Za-z0-9_]+_R_EN(?:_XS)?\.png$/i.test(url));
 const codeOK=x=>typeof x==="string"&&/^[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2}$/.test(x);
@@ -861,7 +861,7 @@ async function loadAccount(){
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
 
-const SITE_RELEASE="5.11.1",SITE_BUILD="20261217-jp-rank-checkpoint-v5111";
+const SITE_RELEASE="5.12.0",SITE_BUILD="20261217-jp-player-deck-compare-v5120";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);
