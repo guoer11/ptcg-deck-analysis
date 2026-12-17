@@ -107,6 +107,20 @@ Deno.serve(async(req)=>{
    if(new Set(rows.map(x=>x.player_id)).size!==rows.length)return reply({error:"玩家 ID 重複"},400);
    return reply(await db("rpc/jp_player_rank_batch_v5111",{p_league:p.league,p_mode:p.mode,p_start:p.start,p_total:p.total_pages,p_expected:p.expected,p_stats:stats,p_rows:rows}));
   }
+  if(p.action==="jp_wcs_save_results"){
+   if(role!=="admin")return reply({error:"資格賽事補抓僅限管理者"},403);
+   const e=p.event,rows=p.results;
+   if(p.authorized_source!==true||!e||!validId(e.event_id)||e.event_type!==1||!/^\d{4}-\d{2}-\d{2}$/.test(e.event_date)||!Array.isArray(rows)||rows.length<1||rows.length>64||p.source_count!==rows.length)return reply({error:"需確認授權及完整官方賽果"},400);
+   for(const k of ["title","division","prefecture","shop_name"])if(typeof e[k]!=="string"||e[k].length>300)return reply({error:"賽事欄位異常"},400);
+   if(e.capacity!==null&&(!Number.isInteger(e.capacity)||e.capacity<1||e.capacity>100000))return reply({error:"賽事人數異常"},400);
+   const clean=[];
+   for(const x of rows){
+    if(!x||typeof x.player_id!=="string"||!/^[0-9]{10}$/.test(x.player_id)||typeof x.name!=="string"||!x.name.trim()||x.name.length>120||!Number.isInteger(x.rank)||x.rank<1||x.rank>100000||(x.point!==null&&(!Number.isInteger(x.point)||x.point<0||x.point>999999999)))return reply({error:"賽果欄位異常"},400);
+    clean.push({player_id:x.player_id,name:x.name.trim(),rank:x.rank,point:x.point,deck_id:null});
+   }
+   if(new Set(clean.map(x=>x.player_id)).size!==clean.length)return reply({error:"玩家 ID 重複"},400);
+   return reply(await db("rpc/jp_wcs_save_results_v5130",{p_event:e,p_rows:clean}));
+  }
   if(p.action==="jp_wcs_status"){
    if(role!=="admin")return reply({error:"資格賽事管理僅限管理者"},403);
    return reply(await db("rpc/jp_wcs_status_v5130",{}));
@@ -148,12 +162,17 @@ Deno.serve(async(req)=>{
     rows.push({player_id:x.player_id,name:x.name.trim(),rank:x.rank,point:x.point,deck_id:x.deck_id});
    }
    if(new Set(rows.map(x=>x.player_id)).size!==rows.length)return reply({error:"官方帳號重複"},400);
+   const eventFlags=await db("jp_events?select=results_only&event_id=eq."+p.event_id+"&limit=1");
+   if(eventFlags[0]?.results_only){
+    if(p.confirm!==undefined)return reply({error:"歷史賽果差異須另行核對，避免覆蓋原始履歷"},409);
+    for(const x of rows)x.deck_id=null;
+   }
    return reply(await db("rpc/jp_player_review_save_v590",{p_event_id:p.event_id,p_rows:rows,p_confirm:p.confirm??null}));
   }
   if(role==="member"&&!["events","event"].includes(p.action))return reply({error:"資料管理僅限管理者"},403);
   if(p.action==="events"){
    const offset=p.offset??0;if(!Number.isInteger(offset)||offset<0||offset>10000)return reply({error:"Invalid offset"},400);
-   return reply({role,user_id:access.id,can_manage_members:access.owner===true,events:await db("jp_events?select=*&order=event_date.desc,event_id.desc&limit=100&offset="+offset+(role==="sample"?"&event_id=eq."+EVENT:""))});
+   return reply({role,user_id:access.id,can_manage_members:access.owner===true,events:await db("jp_events?select=*&results_only=eq.false&order=event_date.desc,event_id.desc&limit=100&offset="+offset+(role==="sample"?"&event_id=eq."+EVENT:""))});
   }
   const id=p.event_id;if(!validId(id)||(role==="sample"&&id!==EVENT))return reply({error:"Not authorized for event"},403);
   if(p.action==="event")return reply(await getEvent(id));
@@ -163,11 +182,15 @@ Deno.serve(async(req)=>{
    if(!e||e.event_id!==id||!/^\d{4}-\d{2}-\d{2}$/.test(e.event_date)||![1,2].includes(e.event_type)||!Array.isArray(rows)||rows.length<1||rows.length>64||p.source_count!==rows.length||rows.some((x:any)=>!Number.isInteger(x.rank)||x.rank<1||x.rank>100000||(x.points!==null&&(!Number.isInteger(x.points)||x.points<0))||(x.deck_code!==null&&!codeOK(x.deck_code))))return reply({error:"Invalid complete snapshot; maximum 64 rankings"},400);
    for(const k of ["title","division","prefecture","shop_name"])if(typeof e[k]!=="string"||e[k].length>300)return reply({error:"Invalid event metadata"},400);
    if(e.capacity!==null&&(!Number.isInteger(e.capacity)||e.capacity<1||e.capacity>100000))return reply({error:"Invalid capacity"},400);
+   const flags=await db("jp_events?select=results_only&event_id=eq."+id+"&limit=1");
+   if(flags[0]?.results_only)return reply({error:"本場只保留歷史賽果，不重新下載牌組"},409);
    await db("rpc/jp_save_event_v010",{p_event:e,p_results:rows});
    const data=await getEvent(id);return reply({missing:data.missing,results:data.results.length,unpublished:data.unpublished});
   }
   if(p.action==="deck"){
    const code=p.deck_code;if(!codeOK(code))return reply({error:"Invalid code"},400);
+   const flags=await db("jp_events?select=results_only&event_id=eq."+id+"&limit=1");
+   if(flags[0]?.results_only)return reply({error:"歷史賽事不下載牌組"},409);
    const allowed=await db("jp_results?event_id=eq."+id+"&deck_code=eq."+code+"&select=deck_code&limit=1");
    if(!allowed.length)return reply({error:"Code not registered"},403);
    const existing=await db("jp_decks?deck_code=eq."+code+"&select=total_cards");

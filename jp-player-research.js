@@ -22,6 +22,7 @@ function jpprFavoriteTabs(){
 }
 function jpprSetStar(favorite,enabled=true){jpprProfileFavorite=!!favorite;const b=$("jpprStar");b.textContent=favorite?"★ 已收藏":"☆ 收藏";b.setAttribute("aria-pressed",String(!!favorite));b.disabled=!enabled;}
 function jpprDeckName(r){
+ if(r.results_only)return r.archived_deck_label?deckTypeDisplayLabel(r.archived_deck_label)+"（歷史）":"僅收錄賽果";
  if(!r.deck_code)return "未公開";
  if(!r.deck_ready)return "牌組待補";
  return "辨識結果載入中…";
@@ -459,7 +460,7 @@ $("jpprCompareRun").onclick=jpprCompareRun;$("jpprCompareAll").onchange=jpprComp
 
 
 /* WCS 2027: evidence from existing authorized records, no additional source fetch. */
-let jpprWcsManageTicket=0;
+let jpprWcsManageTicket=0,jpprWcsBusy=false,jpprWcsMissing=[];
 function jpprWcsLineNeeded(r,priorIn,offset,sort,filter){
  return sort==="rank"&&filter!=="cl"&&(r.official_rank==null||Number(r.official_rank)>40)&&(priorIn||offset===0);
 }
@@ -493,17 +494,55 @@ async function jpprWcsLoadManage(){
  if(!jpprRankManageActive())return;
  const ticket=++jpprWcsManageTicket,epoch=sessionEpoch,ok=()=>jpprRankManageActive()&&ticket===jpprWcsManageTicket&&epoch===sessionEpoch;
  $("jpprWcsManageStatus").textContent="比對已收錄最終賽果…";
+ $("jpprWcsImportAll").disabled=true;
  try{
   const v=await edge("jp_wcs_status");if(!ok())return;
   const events=Array.isArray(v.events)?v.events:[],ready=events.filter(x=>x.state==="ready").length,root=$("jpprWcsManageRows");root.replaceChildren();
+  jpprWcsMissing=events.filter(x=>x.state==="missing");
+  $("jpprWcsImportAll").textContent="補抓全部缺漏賽果（"+jpprWcsMissing.length+"）";
+  $("jpprWcsImportAll").disabled=jpprWcsBusy||!jpprWcsMissing.length;
   $("jpprWcsManageStatus").textContent="已確認可比對 "+ready+"／"+events.length+" 場｜已收錄達標 "+v.slots+" 席｜"+v.unique_players+" 位不同玩家（非官方確認名單）";
   for(const r of events){
    const item=elem("div",undefined,"jp-wcs-event"),body=elem("div",undefined,"jp-wcs-event-body"),link=elem("a",r.label);
    link.href="https://players.pokemon-card.com/event/detail/"+Number(r.event_id)+"/result";link.target="_blank";link.rel="noopener noreferrer";
    body.append(link,elem("span",r.event_date+"｜ID "+r.event_id+"｜前 "+r.threshold+" 名","muted"));
    const label=r.state==="ready"?"已比對 "+r.qualifying+" 席":r.state==="missing"?"尚未收錄":r.state==="history_missing"?"待補玩家履歷":"待核對差異";
-   item.append(body,jpprWcsTag(label,r.state==="ready"?"cl":"pending"));root.append(item);
+   item.append(body,jpprWcsTag(label,r.state==="ready"?"cl":"pending"));
+   if(r.state==="missing"){const button=prButton("補抓賽果",()=>jpprWcsImport([r]));button.disabled=jpprWcsBusy;item.append(button);}
+   root.append(item);
   }
  }catch(err){if(ok())$("jpprWcsManageStatus").textContent="比對失敗："+err.message;}
 }
 $("jpprWcsRefresh").onclick=jpprWcsLoadManage;
+$("jpprWcsImportAll").onclick=()=>jpprWcsImport(jpprWcsMissing.slice());
+async function jpprWcsImport(events){
+ if(!jpprRankManageActive()||jpprWcsBusy||jpprRunning||jpprRankRunning||busy||!events.length||!jpprAuthorized())return;
+ const epoch=sessionEpoch,valid=()=>epoch===sessionEpoch&&jpprRankManageActive();
+ jpprWcsBusy=true;
+ $("jpprWcsImportAll").disabled=true;$("jpprWcsRefresh").disabled=true;
+ for(const b of $("jpprWcsManageRows").querySelectorAll("button"))b.disabled=true;
+ const status=$("jpprWcsImportStatus");let done=0;
+ try{await guarded(async()=>{
+  for(const r of events){
+   if(!valid())break;
+   try{
+    status.textContent="正在補抓 "+r.label+"（"+(done+1)+"/"+events.length+"）｜只收賽果";
+    const id=Number(r.event_id),v=await api("event_result_detail_search",{event_holding_id:String(id),offset:"0",per_page:"64"});
+    if(!valid())break;
+    if(!Number.isInteger(v.count)||v.count<1||v.count>64||!Array.isArray(v.results)||v.results.length!==v.count)throw Error("官方公開排名不完整或超過64筆");
+    const m=v.event;if(!m||typeof m.eventDate?.date!=="string"||m.eventDate.date.slice(0,10)!==r.event_date||Number(m.eventTypeId)!==1)throw Error("官方賽事資料與資格賽不符");
+    const event={event_id:id,event_date:m.eventDate.date.slice(0,10),event_type:1,title:m.event_title,division:m.league,prefecture:m.prefecture_name??"",capacity:m.capacity??null,shop_name:m.shopName??""};
+    const results=v.results.map(x=>({player_id:x.player_id,name:x.name,rank:x.rank,point:x.point??null,deck_id:null}));
+    const saved=await edge("jp_wcs_save_results",{event,results,source_count:v.count,authorized_source:true});
+    if(saved.saved!==v.count||saved.results_only!==true)throw Error("儲存驗證未通過");
+    done++;
+   }catch(err){if(valid())status.textContent="已完成 "+done+"／"+events.length+" 場；停止於 "+r.label+"："+err.message+"。未下載牌組。";return;}
+   if(done<events.length&&valid())await pause();
+  }
+  if(valid())status.textContent="完成 "+done+"／"+events.length+" 場｜已收錄名次與玩家履歷，未下載牌組。";
+ });}finally{
+  jpprWcsBusy=false;
+  $("jpprWcsRefresh").disabled=false;
+  if(valid()){await jpprWcsLoadManage();void jpprLoadQueue();}
+ }
+}

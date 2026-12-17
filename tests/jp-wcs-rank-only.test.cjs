@@ -1,0 +1,13 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+const j=fs.readFileSync('jp-player-research.js','utf8'),e=fs.readFileSync('supabase/functions/jp-analysis/index.ts','utf8'),h=fs.readFileSync('index.html','utf8');
+const sql=fs.readFileSync('supabase/migrations/20261217032125_jp_wcs_rank_only_and_deck_retention_v5130.sql','utf8');
+new vm.Script(j);
+assert.match(j,/edge\("jp_wcs_save_results"/);assert.match(j,/deck_id:null/);
+assert.match(j,/r\.results_only/);assert.match(h,/id="jpprWcsImportAll"/);
+assert.match(e,/p.action==="jp_wcs_save_results"\)\{\s*if\(role!=="admin"\)/);
+assert.match(e,/results_only=eq.false/);
+assert.match(sql,/jp_wcs_events_v5130\(\)/);assert.match(sql,/events_deleted',0,'results_deleted',0/);
+assert.doesNotMatch(sql,/delete from public\.jp_(?:results|events)\b/i);
+assert.match(sql,/revoke all on function public\.jp_wcs_save_results_v5130\(jsonb,jsonb\) from public,anon,authenticated/);
+console.log('PASS: rank-only import, admin gate, history retention, no event/result deletion');
