@@ -56,7 +56,7 @@ async function jpprSearch(reset=true){
   jpprRankSnapshot=v.snapshot||null;jpprRenderRankStatus();jpprTotal=v.total;if(jpprOffset>0&&jpprOffset>=v.total){jpprOffset=Math.max(0,Math.floor((v.total-1)/50)*50);return jpprSearch(false);}
   jpprFavoriteDirty=false;$("jpprRows").replaceChildren();const labels=[];let wcsLine=false,priorIn=false;
   for(const r of v.rows){if(!wcsLine&&jpprWcsLineNeeded(r,priorIn,jpprOffset,$("jpprRankSort").value,$("jpprWcsFilter").value)){jpprAppendWcsLine();wcsLine=true;}priorIn=r.official_rank!=null&&Number(r.official_rank)<=40;const tr=elem("tr"),td=elem("td"),deck=elem("td",jpprDeckName(r)),fav=elem("td");td.append(prButton(r.nickname,()=>jpprOpen(r.player_key,r.nickname),"intl-deck-link"));jpprWcsBadges(td,r);fav.append(jpprFavoriteButton(r));const rank=elem("td",r.official_rank==null?"—":String(r.official_rank),"jp-rank-number");if(r.official_rank===1)rank.classList.add("jp-rank-first");if(r.rank_observed_at)rank.title="排名核對時間："+new Date(r.rank_observed_at).toLocaleString("zh-TW");tr.append(rank,td,elem("td",r.player_id||"—","jp-player-id"),deck,elem("td",String(r.entries)),elem("td",String(r.latest||"—")),fav);$("jpprRows").append(tr);labels.push({row:r,node:deck});}
-  if(!wcsLine&&priorIn&&$("jpprRankSort").value==="rank"&&$("jpprWcsFilter").value!=="cl")jpprAppendWcsLine();
+  if(!wcsLine&&priorIn&&jpprOffset+v.rows.length>=v.total&&$("jpprRankSort").value==="rank"&&$("jpprWcsFilter").value!=="cl")jpprAppendWcsLine();
   void jpprLoadLabels(labels,ok);
   $("jpprStatus").textContent=v.total?"符合 "+v.total+" 個帳號（僅已收錄公開成績）":"尚無符合條件的已收錄履歷；不代表沒有參賽。";
   $("jpprPage").textContent="第 "+(Math.floor(jpprOffset/50)+1)+"／"+Math.max(1,Math.ceil(v.total/50))+" 頁";$("jpprPrev").disabled=jpprOffset===0;$("jpprNext").disabled=jpprOffset+50>=v.total;
@@ -267,7 +267,7 @@ async function jpprRankLoadManageStatus(){
  try{const v=await edge("jp_player_rank_status",{league});if(ok())jpprRankPaintManage(v);}catch(err){if(ok())$("jpprRankManageStatus").textContent="更新狀態讀取失敗："+err.message;}
 }
 function jpprRankOnPage(page){
- if(page!=="rankSync"){jpprWcsManageTicket++;jpprRankManageTicket++;if(jpprRankRunning)jpprRankStopRequested=true;jpprQueueTicket++;if(jpprRunning)jpprStopRequested=true;jpprClearReview();return;}
+ if(page!=="rankSync"){jpprRankManageTicket++;if(jpprRankRunning)jpprRankStopRequested=true;jpprWcsManageTicket++;jpprQueueTicket++;if(jpprRunning)jpprStopRequested=true;jpprClearReview();return;}
  if(!jpprRankRunning)void jpprRankLoadManageStatus();if(!jpprRunning)void jpprLoadQueue();void jpprWcsLoadManage();
 }
 async function jpprRankUpdate(){
