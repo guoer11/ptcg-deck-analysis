@@ -140,3 +140,6 @@
 [data-view="rankSync"] .sync-range{margin-top:14px}[data-view="rankSync"] #jpprRankManageStatus{margin:12px 0}[data-view="rankSync"] #jpprRankUpdateStatus{overflow-wrap:anywhere;min-height:1.5em}[data-view="rankSync"] .row button{min-height:44px}
 
 [data-view="rankSync"] section[aria-label="日本玩家履歷維護"] .pr-maintenance{margin:0}[data-view="rankSync"] #jpprReviewPanel{margin-top:14px}
+
+[data-view="rankSync"] #jpprRankProgress{width:100%;height:12px;accent-color:#3978b5}[data-view="rankSync"] #jpprRankNextBatch{font-variant-numeric:tabular-nums;line-height:1.6}
+@media(max-width:600px){[data-view="rankSync"] .sync-filter-grid{grid-template-columns:1fr}[data-view="rankSync"] .sync-filter-grid select{width:100%}}

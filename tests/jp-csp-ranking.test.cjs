@@ -17,7 +17,7 @@ assert.match(j,/api\("get_player_ranking",\{league,pageNo:String\(page\)\}\)/);
 assert.match(j,/await pause\(\);await pause\(\);check\(\)/);
 assert.match(j,/authorized_source:true,season:2027/);
 assert.match(e,/if\(role!=="admin"\)return reply\(\{error:"排名更新僅限管理者"\}/);
-assert.match(e,/rpc\/jp_player_rank_save_v5110/);
+assert.match(e,/rpc\/jp_player_rank_batch_v5111/);
 assert.doesNotMatch(e,/get_player_ranking/);
 console.log('PASS: integrated rank, ID, ties, matched-only save, admin and no server fetch');
 
@@ -46,3 +46,18 @@ assert.match(j,/if\(!jpprRankRunning\)void jpprRankLoadManageStatus\(\);if\(!jpp
 console.log("PASS: history maintenance moved to admin rank page, queue no longer fetched from player search");
 
 assert.doesNotMatch(h,/id="jpprRankConsent"/);assert.doesNotMatch(j,/jpprRankConsent/);assert.match(j,/if\(!confirm\("已取得官方資料使用許可？確認更新/);console.log("PASS: one confirmation, no redundant rank permission checkbox");
+
+assert.match(h,/id="jpprRankMode"/);assert.match(h,/id="jpprRankProgress"/);
+assert.equal(ctx.jpprRankPlan({pages:10,total_pages:978,refresh_next:1},'continue',10).start,11);
+assert.equal(ctx.jpprRankPlan({pages:10,total_pages:978,refresh_next:1},'continue',10).end,20);
+assert.equal(ctx.jpprRankPlan({pages:20,total_pages:978,refresh_next:11},'refresh',10).start,11);
+assert.equal(ctx.jpprRankPlan({pages:978,total_pages:978,refresh_next:1},'continue',10).done,true);
+assert.equal(ctx.jpprRankPlan({pages:20,total_pages:978},'full',50).start,1);
+assert.equal(ctx.jpprRankPlan(null,'continue',10).start,1);
+const resumed=ctx.jpprRankPage({code:200,count:12,result:Array.from({length:20},(_,i)=>({playerId:String(i+1).padStart(10,'0'),currentRanking:201+i}))},11,null,new Set(),{count:200,rank:0});
+assert.equal(resumed[0].rank,201);
+assert.match(j,/edge\("jp_player_rank_batch"/);
+assert.match(j,/expected=v\.snapshot\?\.captured_at\|\|null/);
+assert.doesNotMatch(j,/確認儲存此次排名快照/);
+assert.match(e,/p\.action==="jp_player_rank_save"\)return reply/);
+console.log("PASS: independent checkpoint, resume page 11, refresh cursor, auto batch save");

@@ -91,15 +91,21 @@ Deno.serve(async(req)=>{
   }
 
   // Player research uses the existing authenticated membership gate and service-only RPCs.
-  if(p.action==="jp_player_rank_keys"||p.action==="jp_player_rank_save"){
+  if(["jp_player_rank_status","jp_player_rank_keys","jp_player_rank_save","jp_player_rank_batch"].includes(p.action)){
    if(role!=="admin")return reply({error:"排名更新僅限管理者"},403);
+   if(p.action==="jp_player_rank_save")return reply({error:"請重新整理網站，使用 v5.11.1 排名接續更新"},409);
+   if(p.action==="jp_player_rank_status"){
+    if(!["master","senior","junior"].includes(p.league))return reply({error:"組別錯誤"},400);
+    return reply(await db("rpc/jp_player_rank_status_v5111",{p_league:p.league}));
+   }
    if(p.authorized_source!==true)return reply({error:"需確認官方授權存取及再利用"},400);
    if(p.action==="jp_player_rank_keys")return reply({keys:await db("rpc/jp_player_rank_keys_v5110",{})});
-   if(p.season!==2027||!["master","senior","junior"].includes(p.league)||!Number.isInteger(p.pages)||p.pages<1||p.pages>10000||!Number.isInteger(p.total_pages)||p.total_pages<p.pages||p.total_pages>10000||!Number.isInteger(p.source_rows)||p.source_rows<(p.pages-1)*20+1||p.source_rows>p.pages*20||!Array.isArray(p.rows)||p.rows.length>p.source_rows||p.rows.length>20000)return reply({error:"排名快照格式異常"},400);
-   const rows=[];
-   for(const x of p.rows){if(!x||typeof x.player_id!=="string"||!/^[0-9]{10}$/.test(x.player_id)||!Number.isInteger(x.rank)||x.rank<1||x.rank>p.source_rows)return reply({error:"排名欄位異常"},400);rows.push({player_id:x.player_id,rank:x.rank});}
+   if(p.season!==2027||!["master","senior","junior"].includes(p.league)||!["append","refresh","restart"].includes(p.mode)||!Number.isInteger(p.start)||p.start<1||p.start>10000||!Number.isInteger(p.total_pages)||p.total_pages<p.start||p.total_pages>10000||(p.expected!==null&&(typeof p.expected!=="string"||p.expected.length>50||!Number.isFinite(Date.parse(p.expected))))||!Array.isArray(p.stats)||!p.stats.length||p.stats.length>50||p.start+p.stats.length-1>p.total_pages||!Array.isArray(p.rows)||p.rows.length>p.stats.length*20)return reply({error:"排名批次格式異常"},400);
+   const stats=[],rows=[];
+   for(const [i,s] of p.stats.entries()){if(!s||s.page!==p.start+i||!Number.isInteger(s.count)||s.count<1||s.count>20||(s.page<p.total_pages&&s.count!==20)||!Number.isInteger(s.first_rank)||!Number.isInteger(s.last_rank)||s.first_rank<1||s.first_rank>(s.page-1)*20+1||s.last_rank<s.first_rank||s.last_rank>(s.page-1)*20+s.count)return reply({error:"排名頁面格式異常"},400);stats.push({page:s.page,count:s.count,first_rank:s.first_rank,last_rank:s.last_rank});}
+   for(const x of p.rows){if(!x||typeof x.player_id!=="string"||!/^[0-9]{10}$/.test(x.player_id)||!Number.isInteger(x.page)||!Number.isInteger(x.rank)||!stats.some(s=>s.page===x.page&&x.rank>=s.first_rank&&x.rank<=s.last_rank))return reply({error:"排名欄位異常"},400);rows.push({player_id:x.player_id,rank:x.rank,page:x.page});}
    if(new Set(rows.map(x=>x.player_id)).size!==rows.length)return reply({error:"玩家 ID 重複"},400);
-   return reply(await db("rpc/jp_player_rank_save_v5110",{p_season:p.season,p_league:p.league,p_pages:p.pages,p_total_pages:p.total_pages,p_source_rows:p.source_rows,p_rows:rows}));
+   return reply(await db("rpc/jp_player_rank_batch_v5111",{p_league:p.league,p_mode:p.mode,p_start:p.start,p_total:p.total_pages,p_expected:p.expected,p_stats:stats,p_rows:rows}));
   }
   if(p.action==="jp_player_rank_profile"){
    if(typeof p.key!=="string"||!/^[0-9a-f]{64}$/.test(p.key))return reply({error:"查詢條件錯誤"},400);

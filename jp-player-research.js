@@ -14,7 +14,7 @@ function jpprEventTitle(e){
   .replace(/\s+/g," ").trim();
 }
 function jpprClose(){$("jpprCspProfile").replaceChildren();$("jpprCspProfile").hidden=true;jpprSetStar(false,false);jpprProfileTicket++;jpprKey=null;$("jpprHistory").replaceChildren();$("jpprName").textContent="";}
-function jpprReset(){jpprRankStopRequested=true;jpprRankSnapshot=null;$("jpprRankLeague").value="master";$("jpprRankSort").value="rank";$("jpprRankScope").value="10";$("jpprRankStatus").textContent="";$("jpprRankUpdateStatus").textContent="";$("jpprRankUpdateLeague").value="master";$("jpprRankManageStatus").textContent="尚未讀取更新狀態";jpprRankManageSnapshot=null;jpprRankManageTicket++;jpprQueueTicket++;jpprFavoriteOnly=false;jpprFavoriteDirty=false;jpprFavoritePending.clear();jpprFavoriteTabs();$("jpprMaintenance").open=false;jpprClearReview();$("jpprReviewRows").replaceChildren();$("jpprReviewPanel").hidden=true;jpprTicket++;jpprStopRequested=true;jpprOffset=0;jpprTotal=0;jpprClose();jpprMarket="intl";$("prIntlPanel").hidden=false;$("prJpPanel").hidden=true;$("prMarketIntl").classList.add("active");$("prMarketJp").classList.remove("active");$("prMarketIntl").setAttribute("aria-pressed","true");$("prMarketJp").setAttribute("aria-pressed","false");$("jpprRows").replaceChildren();$("jpprQuery").value="";$("jpprDivision").value="";$("jpprType").value="0";$("jpprStatus").textContent="";$("jpprImportStatus").textContent="";$("jpprQueueStatus").textContent="";}
+function jpprReset(){jpprRankStopRequested=true;jpprRankSnapshot=null;$("jpprRankLeague").value="master";$("jpprRankSort").value="rank";$("jpprRankScope").value="10";$("jpprRankMode").value="continue";$("jpprRankProgress").max=1;$("jpprRankProgress").value=0;$("jpprRankNextBatch").textContent="尚未讀取接續進度";$("jpprRankStatus").textContent="";$("jpprRankUpdateStatus").textContent="";$("jpprRankUpdateLeague").value="master";$("jpprRankManageStatus").textContent="尚未讀取更新狀態";jpprRankManageSnapshot=null;jpprRankManageTicket++;jpprQueueTicket++;jpprFavoriteOnly=false;jpprFavoriteDirty=false;jpprFavoritePending.clear();jpprFavoriteTabs();$("jpprMaintenance").open=false;jpprClearReview();$("jpprReviewRows").replaceChildren();$("jpprReviewPanel").hidden=true;jpprTicket++;jpprStopRequested=true;jpprOffset=0;jpprTotal=0;jpprClose();jpprMarket="intl";$("prIntlPanel").hidden=false;$("prJpPanel").hidden=true;$("prMarketIntl").classList.add("active");$("prMarketJp").classList.remove("active");$("prMarketIntl").setAttribute("aria-pressed","true");$("prMarketJp").setAttribute("aria-pressed","false");$("jpprRows").replaceChildren();$("jpprQuery").value="";$("jpprDivision").value="";$("jpprType").value="0";$("jpprStatus").textContent="";$("jpprImportStatus").textContent="";$("jpprQueueStatus").textContent="";}
 function jpprSetMarket(m){jpprMarket=m;$("prIntlPanel").hidden=m!=="intl";$("prJpPanel").hidden=m!=="jp";$("prMarketIntl").classList.toggle("active",m==="intl");$("prMarketJp").classList.toggle("active",m==="jp");$("prMarketIntl").setAttribute("aria-pressed",String(m==="intl"));$("prMarketJp").setAttribute("aria-pressed",String(m==="jp"));}
 function jpprSwitch(m){jpprTicket++;prListToken++;jpprClose();jpprSetMarket(m);prSearch();}
 function jpprFavoriteTabs(){
@@ -55,7 +55,7 @@ async function jpprSearch(reset=true){
  try{const v=await edge("jp_player_search",{query:$("jpprQuery").value,division:$("jpprDivision").value,event_type:Number($("jpprType").value),favorite:jpprFavoriteOnly,offset:jpprOffset,league:$("jpprRankLeague").value,sort:$("jpprRankSort").value});if(!ok())return;
   jpprRankSnapshot=v.snapshot||null;jpprRenderRankStatus();jpprTotal=v.total;if(jpprOffset>0&&jpprOffset>=v.total){jpprOffset=Math.max(0,Math.floor((v.total-1)/50)*50);return jpprSearch(false);}
   jpprFavoriteDirty=false;$("jpprRows").replaceChildren();const labels=[];
-  for(const r of v.rows){const tr=elem("tr"),td=elem("td"),deck=elem("td",jpprDeckName(r)),fav=elem("td");td.append(prButton(r.nickname,()=>jpprOpen(r.player_key,r.nickname),"intl-deck-link"));fav.append(jpprFavoriteButton(r));const rank=elem("td",r.official_rank==null?"—":String(r.official_rank),"jp-rank-number");if(r.official_rank===1)rank.classList.add("jp-rank-first");tr.append(rank,td,elem("td",r.player_id||"—","jp-player-id"),deck,elem("td",String(r.entries)),elem("td",String(r.latest||"—")),fav);$("jpprRows").append(tr);labels.push({row:r,node:deck});}
+  for(const r of v.rows){const tr=elem("tr"),td=elem("td"),deck=elem("td",jpprDeckName(r)),fav=elem("td");td.append(prButton(r.nickname,()=>jpprOpen(r.player_key,r.nickname),"intl-deck-link"));fav.append(jpprFavoriteButton(r));const rank=elem("td",r.official_rank==null?"—":String(r.official_rank),"jp-rank-number");if(r.official_rank===1)rank.classList.add("jp-rank-first");if(r.rank_observed_at)rank.title="排名核對時間："+new Date(r.rank_observed_at).toLocaleString("zh-TW");tr.append(rank,td,elem("td",r.player_id||"—","jp-player-id"),deck,elem("td",String(r.entries)),elem("td",String(r.latest||"—")),fav);$("jpprRows").append(tr);labels.push({row:r,node:deck});}
   void jpprLoadLabels(labels,ok);
   $("jpprStatus").textContent=v.total?"符合 "+v.total+" 個帳號（僅已收錄公開成績）":"尚無符合條件的已收錄履歷；不代表沒有參賽。";
   $("jpprPage").textContent="第 "+(Math.floor(jpprOffset/50)+1)+"／"+Math.max(1,Math.ceil(v.total/50))+" 頁";$("jpprPrev").disabled=jpprOffset===0;$("jpprNext").disabled=jpprOffset+50>=v.total;
@@ -218,12 +218,12 @@ $("prMarketIntl").onclick=()=>jpprSwitch("intl");$("prMarketJp").onclick=()=>jpp
 const jpprRankLeagues={master:"大師組",senior:"少年組",junior:"孩童組"};
 function jpprRenderRankStatus(){
  const league=jpprRankLeagues[$("jpprRankLeague").value],s=jpprRankSnapshot;
- $("jpprRankStatus").textContent=league+"｜2027 賽季｜"+(s?"官方排名更新："+new Date(s.captured_at).toLocaleString("zh-TW")+"｜已核對 "+s.pages+"／"+s.total_pages+" 頁（"+s.source_rows+" 筆）；未對應名次顯示 —。":"尚未匯入官方名次；未取得 ID 與排名顯示 —。")+" 排名組別獨立於賽事組別。";
+ $("jpprRankStatus").textContent=league+"｜2027 賽季｜"+(s?"官方排名更新："+new Date(s.captured_at).toLocaleString("zh-TW")+"｜已核對 "+s.pages+"／"+s.total_pages+" 頁（"+s.source_rows+" 筆）；各頁可能為不同日期的排名紀錄，未對應名次顯示 —。":"尚未匯入官方名次；未取得 ID 與排名顯示 —。")+" 排名組別獨立於賽事組別。";
 }
 async function jpprLoadRankProfile(key,ok){
  const box=$("jpprCspProfile");box.replaceChildren();box.hidden=true;
  try{const v=await edge("jp_player_rank_profile",{key});if(!ok())return;
-  for(const r of v.rankings||[])box.append(elem("div","2027｜"+(jpprRankLeagues[r.league]||r.league)+"｜官方第 "+r.official_rank+" 名｜玩家 ID "+r.player_id));
+  for(const r of v.rankings||[])box.append(elem("div","2027｜"+(jpprRankLeagues[r.league]||r.league)+"｜官方第 "+r.official_rank+" 名｜玩家 ID "+r.player_id+(r.captured_at?"｜核對 "+new Date(r.captured_at).toLocaleString("zh-TW"):"")));
   box.hidden=!box.childNodes.length;
  }catch(err){if(ok()){box.textContent="官方名次暫時無法讀取";box.hidden=false;}}
 }
@@ -241,16 +241,29 @@ function jpprRankPage(v,page,total,seen,state){
  return rows;
 }
 function jpprRankManageActive(){return activePage==="rankSync"&&role==="admin";}
+function jpprRankPlan(snapshot,mode,scope){
+ const coverage=snapshot?.pages||0,total=snapshot?.total_pages||0;
+ if(mode==="continue"&&coverage&&coverage>=total)return {done:true,start:coverage+1,end:coverage,kind:"append"};
+ if(mode==="refresh"&&coverage)return {start:snapshot.refresh_next||1,end:Math.min(coverage,(snapshot.refresh_next||1)+scope-1),kind:"refresh"};
+ if(mode==="full")return {start:1,end:scope,kind:"restart"};
+ return {start:coverage+1,end:total?Math.min(total,coverage+scope):coverage+scope,kind:"append"};
+}
+function jpprRankPaintManage(v){
+ const league=$("jpprRankUpdateLeague").value,s=jpprRankManageSnapshot=v.snapshot||null,coverage=s?.pages||0,total=s?.total_pages||0;
+ $("jpprRankManageStatus").textContent=jpprRankLeagues[league]+"｜"+(s?"已收錄 "+coverage+"／"+total+" 頁（"+(coverage/total*100).toFixed(1)+"%）｜匹配 "+v.matched+" 位玩家｜最近更新："+new Date(s.captured_at).toLocaleString("zh-TW"):"尚未匯入官方名次");
+ $("jpprRankProgress").max=total||1;$("jpprRankProgress").value=coverage;
+ jpprRankPaintPlan();
+}
+function jpprRankPaintPlan(){
+ const mode=$("jpprRankMode").value,scope=Number($("jpprRankScope").value),s=jpprRankManageSnapshot,p=jpprRankPlan(s,mode,scope);
+ $("jpprRankNextBatch").textContent=p.done?"已核對目前全部頁數；可選擇重新更新。":(mode==="full"?"從第 1 頁開始，逐批 "+scope+" 頁儲存。":"下次處理：第 "+p.start+"～"+p.end+" 頁。")+(s?.oldest_captured_at?" 最早核對時間："+new Date(s.oldest_captured_at).toLocaleString("zh-TW"):"");
+}
 async function jpprRankLoadManageStatus(){
  if(!jpprRankManageActive()||jpprRankRunning)return;
  const ticket=++jpprRankManageTicket,epoch=sessionEpoch,league=$("jpprRankUpdateLeague").value;
  const ok=()=>jpprRankManageActive()&&sessionEpoch===epoch&&ticket===jpprRankManageTicket&&$("jpprRankUpdateLeague").value===league;
- jpprRankManageSnapshot=null;$("jpprRankManageStatus").textContent="讀取 "+jpprRankLeagues[league]+" 更新狀態…";
- try{
-  const v=await edge("jp_player_search",{query:"",division:"",event_type:0,favorite:false,offset:0,league,sort:"rank"});if(!ok())return;
-  const s=jpprRankManageSnapshot=v.snapshot||null;
-  $("jpprRankManageStatus").textContent=jpprRankLeagues[league]+"｜"+(s?"最後更新："+new Date(s.captured_at).toLocaleString("zh-TW")+"｜已核對 "+s.pages+"／"+s.total_pages+" 頁（"+s.source_rows+" 筆）":"尚未匯入官方名次");
- }catch(err){if(ok())$("jpprRankManageStatus").textContent="更新狀態讀取失敗："+err.message;}
+ jpprRankManageSnapshot=null;$("jpprRankManageStatus").textContent="讀取 "+jpprRankLeagues[league]+" 更新狀態…";$("jpprRankNextBatch").textContent="尚未讀取接續進度";$("jpprRankProgress").max=1;$("jpprRankProgress").value=0;
+ try{const v=await edge("jp_player_rank_status",{league});if(ok())jpprRankPaintManage(v);}catch(err){if(ok())$("jpprRankManageStatus").textContent="更新狀態讀取失敗："+err.message;}
 }
 function jpprRankOnPage(page){
  if(page!=="rankSync"){jpprRankManageTicket++;if(jpprRankRunning)jpprRankStopRequested=true;jpprQueueTicket++;if(jpprRunning)jpprStopRequested=true;jpprClearReview();return;}
@@ -258,42 +271,53 @@ function jpprRankOnPage(page){
 }
 async function jpprRankUpdate(){
  if(!jpprRankManageActive()||busy||jpprRunning||jpprRankRunning)return;
- const league=$("jpprRankUpdateLeague").value,scope=Number($("jpprRankScope").value);
- if(!Object.hasOwn(jpprRankLeagues,league)||![0,10,50].includes(scope))return;
- if(scope&&jpprRankManageSnapshot?.league===league&&jpprRankManageSnapshot.pages>scope){$("jpprRankUpdateStatus").textContent="為保留較完整的舊排名，請選擇至少相同的更新範圍。";return;}
- if(!confirm("已取得官方資料使用許可？確認更新 2027 賽季 "+jpprRankLeagues[league]+" "+(scope?"前 "+scope+" 頁":"完整組別")+"？如拒絕存取或格式異常，立即停止，不重試、不更換來源。"))return;
- jpprRankRunning=true;jpprRankStopRequested=false;jpprRankManageTicket++;$("jpprRankUpdate").disabled=true;$("jpprRankStop").disabled=false;$("jpprRankUpdateLeague").disabled=true;$("jpprRankScope").disabled=true;
+ const league=$("jpprRankUpdateLeague").value,scope=Number($("jpprRankScope").value),mode=$("jpprRankMode").value;
+ if(!Object.hasOwn(jpprRankLeagues,league)||![10,50].includes(scope)||!["continue","refresh","full"].includes(mode))return;
+ if(!confirm("已取得官方資料使用許可？確認更新 2027 賽季 "+jpprRankLeagues[league]+"（"+$("jpprRankMode").selectedOptions[0].textContent+"、每批 "+scope+" 頁）？如拒絕存取或格式異常，立即停止，不重試、不更換來源。"))return;
+ jpprRankRunning=true;jpprRankStopRequested=false;jpprRankManageTicket++;for(const id of ["jpprRankUpdate","jpprRankUpdateLeague","jpprRankScope","jpprRankMode"])$(id).disabled=true;$("jpprRankStop").disabled=false;
  const epoch=sessionEpoch,valid=()=>jpprRankManageActive()&&sessionEpoch===epoch&&!jpprRankStopRequested;
- const check=()=>{if(!valid())throw Error("已停止，未更動既有排名");};
+ const check=()=>{if(!valid())throw Error("已停止，已完成批次保留");};
  const status=s=>{if(sessionEpoch===epoch)$("jpprRankUpdateStatus").textContent=s;};
+ let committed=0,lastWarning="";
  try{await guarded(async()=>{
   try{
-   check();status("讀取已收錄玩家索引…");
+   check();status("讀取已收錄進度…");
+   let v=await edge("jp_player_rank_status",{league});check();jpprRankPaintManage(v);
+   let plan=jpprRankPlan(v.snapshot,mode,scope);
+   if(plan.done){status("已核對目前全部頁數；請選擇重新更新已收錄排名。");return;}
+   status("讀取已收錄玩家索引…");
    const k=await edge("jp_player_rank_keys",{authorized_source:true});check();
    if(!Array.isArray(k.keys)||k.keys.some(x=>typeof x!=="string"||!/^[0-9a-f]{64}$/.test(x)))throw Error("玩家索引格式異常");
-   const keys=new Set(k.keys),seen=new Set(),matched=[],state={count:0,rank:0};let pages=1,total=null;
-   for(let page=1;page<=pages;page++){
-    check();
-    if(page>1){await pause();await pause();check();}
-    status("核對 "+jpprRankLeagues[league]+" 第 "+page+"／"+(total===null?"?":pages)+" 頁｜已匹配 "+matched.length+" 筆");
-    const v=await api("get_player_ranking",{league,pageNo:String(page)});check();
-    const rows=jpprRankPage(v,page,total,seen,state);
-    if(total===null){total=v.count;pages=scope?Math.min(scope,total):total;}
-    for(const r of rows){check();if(keys.has(await jpprRankKey(r.player_id)))matched.push(r);}
+   const keys=new Set(k.keys);let requested=0;
+   for(;;){
+    check();const start=plan.start,expected=v.snapshot?.captured_at||null;
+    const seen=new Set(),matched=[],stats=[],state={count:(start-1)*20,rank:0};let total=null,finish=plan.end;
+    for(let page=start;page<=finish;page++){
+     check();if(requested>0){await pause();await pause();check();}
+     status("核對 "+jpprRankLeagues[league]+" 第 "+page+" 頁｜本批 "+(page-start+1)+"／"+(finish-start+1)+"｜已匹配 "+matched.length+" 筆｜已儲存 "+committed+" 頁");
+     const source=await api("get_player_ranking",{league,pageNo:String(page)});requested++;check();
+     const rows=jpprRankPage(source,page,total,seen,state);
+     if(total===null){total=source.count;if(page>total)throw Error("官方總頁數已縮減，請重新更新已收錄排名");finish=Math.min(finish,total);}
+     stats.push({page,count:rows.length,first_rank:rows[0].rank,last_rank:rows.at(-1).rank});
+     for(const r of rows){check();if(keys.has(await jpprRankKey(r.player_id)))matched.push({...r,page});}
+    }
+    check();$("jpprRankStop").disabled=true;status("正在儲存第 "+start+"～"+finish+" 頁…");
+    v=await edge("jp_player_rank_batch",{authorized_source:true,season:2027,league,mode:plan.kind,start,total_pages:total,expected,stats,rows:matched});
+    committed+=stats.length;lastWarning=v.moved||v.boundary_changed?"｜偵測到跨頁排名變動，已保留各筆核對時間。":"";
+    if(sessionEpoch===epoch){jpprFavoriteDirty=true;if(jpprRankManageActive())jpprRankPaintManage(v);status("已儲存第 "+start+"～"+finish+" 頁｜本次完成 "+committed+" 頁｜本批匹配 "+v.saved+" 位｜累計 "+v.matched+" 位"+lastWarning);}
+    if(!valid()||mode!=="full"||finish>=v.snapshot.total_pages)break;
+    $("jpprRankStop").disabled=false;
+    const next=finish+1;
+    plan={start:next,end:next+scope-1,kind:next>v.snapshot.pages?"append":"refresh"};
    }
-   check();
-   if(!confirm("已核對 "+pages+"／"+total+" 頁、匹配 "+matched.length+" 位本站玩家。確認儲存此次排名快照？")){status("已取消，既有排名不變。");return;}
-   check();$("jpprRankStop").disabled=true;status("正在儲存已完成的排名快照…");
-   const v=await edge("jp_player_rank_save",{authorized_source:true,season:2027,league,pages,total_pages:total,source_rows:state.count,rows:matched});
-   if(sessionEpoch===epoch){jpprFavoriteDirty=true;status("更新完成｜核對 "+v.pages+"／"+v.total_pages+" 頁｜儲存 "+v.saved+" 位既有玩家排名。");}
-  }catch(err){status("已停止，不自動重試："+err.message+"；未完成的快照不會覆寫舊資料。");}
+  }catch(err){status("已停止，不自動重試："+err.message+"｜本次確認儲存 "+committed+" 頁；先前已完成批次保留。若儲存回應逾時，請以重新讀取的進度為準。");}
  });}finally{
-  jpprRankRunning=false;$("jpprRankUpdate").disabled=false;$("jpprRankStop").disabled=true;$("jpprRankUpdateLeague").disabled=false;$("jpprRankScope").disabled=false;
+  jpprRankRunning=false;for(const id of ["jpprRankUpdate","jpprRankUpdateLeague","jpprRankScope","jpprRankMode"])$(id).disabled=false;$("jpprRankStop").disabled=true;
   if(sessionEpoch===epoch){if(jpprRankManageActive())await jpprRankLoadManageStatus();else if(jpprActive())await jpprSearch(false);}
  }
 }
 $("jpprRankLeague").onchange=()=>{jpprRankSnapshot=null;jpprSearch();};
 $("jpprRankSort").onchange=()=>jpprSearch();
-$("jpprRankUpdateLeague").onchange=()=>jpprRankLoadManageStatus();
+$("jpprRankUpdateLeague").onchange=()=>jpprRankLoadManageStatus();$("jpprRankMode").onchange=$("jpprRankScope").onchange=jpprRankPaintPlan;
 $("jpprRankUpdate").onclick=jpprRankUpdate;
 $("jpprRankStop").onclick=()=>{jpprRankStopRequested=true;$("jpprRankStop").disabled=true;};
