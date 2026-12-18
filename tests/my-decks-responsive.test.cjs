@@ -1,0 +1,11 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const h=fs.readFileSync('index.html','utf8'),css=fs.readFileSync('layout.css','utf8');
+const header=h.match(/<div class="my-decks-heading"><h2>我的牌組<\/h2><div class="my-decks-actions"[^>]*>([\s\S]*?)<\/div><\/div>/);
+assert(header,'heading must be independent of actions');
+for(const id of ['myDeckImport','myDeckImportLive','myDeckNew','myDeckReload'])assert(header[1].includes('id="'+id+'"'));
+assert.match(css,/#myDecksPage \.my-decks-heading h2\{flex:0 0 auto;white-space:nowrap/);
+assert.match(css,/@media\(max-width:760px\)\{[\s\S]*?\.my-decks-heading\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
+assert.match(css,/\.my-decks-actions\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+assert.match(css,/\.my-decks-actions button\{box-sizing:border-box;min-width:0;max-width:100%;white-space:normal/);
+console.log('PASS: independent deck title, mobile two-column actions, non-shrinking desktop title');

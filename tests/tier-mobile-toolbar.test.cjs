@@ -11,5 +11,5 @@ assert.match(mobile,/#tierDetailTitle\{grid-column:1\/-1;min-width:0/);
 assert.match(mobile,/#tierLeaf\{grid-column:1\/-1;/);
 assert.match(mobile,/#tierDetailBack\{grid-column:1\/-1/);
 assert.match(css,/#tierLeaf\[hidden\]/);
-const release=fs.readFileSync("VERSION","utf8").trim();assert(html.includes(`layout.css?v=${release}"`));assert(app.includes(`SITE_RELEASE="${release}"`));
+const release=fs.readFileSync("VERSION","utf8").trim();assert.match(html,new RegExp('layout\\.css\\?v='+release.replace(/\./g,'\\.')+'(?:-r\\d+)?"'));assert(app.includes(`SITE_RELEASE="${release}"`));
 console.log('PASS: Tier mobile toolbar full-width heading, responsive controls, unchanged selectors and cache revision');

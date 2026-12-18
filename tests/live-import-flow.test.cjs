@@ -10,7 +10,7 @@ vm.runInContext(js.slice(js.indexOf('function edImportMode(){'),js.indexOf('asyn
  ctx.edOpenImport('EN');assert.equal(node('editorImportMarket').value,'EN');assert.equal(node('editorImportAutoTw').checked,true);assert.equal(node('editorImportEnglishOptions').hidden,false);
  node('editorImportCode').value='valid';await ctx.edImportCode();assert.equal(calls.length,2);assert.equal(calls[0][1].source_market,'EN');assert.equal(calls[0][1].source_cards[0].card_id,'PRE:35');assert.deepEqual(calls[1],['convert',false]);
  ctx.edOpenImport('EN');node('editorImportAutoTw').checked=false;ctx.edImportMode();assert.equal(node('editorImportGo').textContent,'匯入英文牌表');node('editorImportCode').value='valid';await ctx.edImportCode();assert.equal(calls.length,3);
- ctx.edOpenImport('EN');node('editorImportCode').value='invalid';await ctx.edImportCode();assert.equal(calls.length,3);assert.equal(node('editorImportStatus').textContent,'invalid');assert.equal(node('editorImportDialog').open,true);
+ ctx.edOpenImport('EN');node('editorImportCode').value='invalid';await ctx.edImportCode();assert.equal(calls.length,3);assert.equal(node('editorImportStatus').textContent,'invalid deck');assert.equal(node('editorImportDialog').open,true);
  ctx.edOpenImport('JP');assert.equal(node('editorImportMarket').value,'JP');assert.equal(node('editorImportEnglishOptions').hidden,true);
  for(const id of ['myDeckImportLive','editorImportLive','editorImportAutoTw'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
  assert.match(js,/if\(auto\)await edConvert\(false\)/);assert.match(js,/original\[i\]\.market==="EN"\?original\[i\]:mapped/);

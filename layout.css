@@ -415,3 +415,15 @@ img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
 #editorOfficialCopyStatus{margin:8px 0 0;font-size:13px;color:#18794e;min-height:1em}
 .editor-issue-footer{display:flex;justify-content:flex-end;margin-top:16px}
 @media(max-width:600px){#editorIssueDialog{padding:17px}#editorIssueTitle{font-size:18px}.editor-issue-actions>*{flex:1 1 auto;text-align:center}}
+
+/* v5.13.3 r3: reserve the heading; separate actions for responsive deck management. */
+#myDecksPage .my-decks-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 16px}
+#myDecksPage .my-decks-heading h2{flex:0 0 auto;white-space:nowrap;margin:0}
+#myDecksPage .my-decks-actions{display:flex;flex:0 1 auto;min-width:0;max-width:100%;flex-wrap:wrap;align-items:center;gap:8px}
+#myDecksPage .my-decks-actions button{box-sizing:border-box;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:760px){
+ #myDecksPage .my-decks-heading{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+ #myDecksPage .my-decks-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+ #myDecksPage .my-decks-actions button{width:100%;min-height:44px;padding:9px 6px;line-height:1.4;font-size:13px}
+}
+@media(max-width:320px){#myDecksPage .my-decks-actions{grid-template-columns:minmax(0,1fr)}}
