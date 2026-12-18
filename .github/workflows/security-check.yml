@@ -37,6 +37,7 @@ jobs:
       - run: node tests/live-import-format.test.cjs
       - run: node tests/live-import-flow.test.cjs
       - run: node tests/my-decks-responsive.test.cjs
+      - run: node tests/editor-touch-drag.test.cjs
   incremental-scan:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest

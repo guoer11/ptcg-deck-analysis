@@ -427,3 +427,12 @@ img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
  #myDecksPage .my-decks-actions button{width:100%;min-height:44px;padding:9px 6px;line-height:1.4;font-size:13px}
 }
 @media(max-width:320px){#myDecksPage .my-decks-actions{grid-template-columns:minmax(0,1fr)}}
+
+/* v5.13.4: decide native pan vs card drag before touch begins. */
+#editorTouchSort{display:none}
+@media(any-pointer:coarse){
+ #editorTouchSort{display:inline-block;white-space:nowrap}
+ #editorTouchSort[aria-pressed=true]{color:#195696;border-color:#8aafd6;background:#eaf2fb}
+ #editorCards[data-touch-sort="on"] .ed-card-image-action[data-sortable="true"]{touch-action:none}
+ #editorCards[data-touch-sort="off"] .ed-card-image-action{touch-action:pan-y}
+}

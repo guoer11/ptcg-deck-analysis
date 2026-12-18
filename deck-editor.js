@@ -20,7 +20,7 @@ function edApplyMapping(cards,v){
 }
 function edFromSource(v){const m=new Map((v.exact||[]).map(x=>[String(x.jp_card_id),x])),n=new Map((v.officialNames||[]).map(x=>[x.jp_name,x.zh_name]));if(v.deck?.total_cards!==60||!Array.isArray(v.deck.cards))throw Error("尚未收錄完整60張牌表");const cards=edMerge(v.deck.cards.map(c=>({market:"JP",card_id:String(c.card_id),name:c.name_jp,zh:m.get(String(c.card_id))?.zh_name||n.get(c.name_jp)||"",category:c.category,image_url:c.image_url,count:c.count,ace:/ACE\s*SPEC/i.test(c.name_jp)})));if(cards.reduce((n,c)=>n+c.count,0)!==60)throw Error("原始牌組張數不符");return cards;}
 function edConfirmReplace(){return !edDirty||confirm("目前牌組尚未儲存，要放棄這次修改嗎？");}
-function edSetBusy(b){edBusy=b;for(const id of ["myDeckImport","myDeckImportLive","editorImport","editorImportLive","editorImportAutoTw","editorImportGo","editorImportClose","editorImportCode","editorImportMarket","editorName","editorAdd","editorConvert","editorIssue","editorIssueReview","editorSave","editorRestore","editorCopy","editorCopyLive","editorPng","editorClose","myDeckNew","myDeckReload"])$(id).disabled=b;edRender();}
+function edSetBusy(b){edBusy=b;for(const id of ["myDeckImport","myDeckImportLive","editorImport","editorImportLive","editorImportAutoTw","editorImportGo","editorImportClose","editorImportCode","editorImportMarket","editorName","editorAdd","editorConvert","editorIssue","editorIssueReview","editorSave","editorRestore","editorCopy","editorCopyLive","editorPng","editorTouchSort","editorClose","myDeckNew","myDeckReload"])$(id).disabled=b;edRender();}
 function edBegin(deck){edResetIssue();$("editorLiveResult").hidden=true;ed={...deck,cards:edOrdered(deck.cards),source_cards:Array.isArray(deck.source_cards)?deck.source_cards.map(edCard):null};edDirty=!deck.id;$("editorName").value=deck.name;$("editorStatus").textContent="";edRender();const panel=$("editorPanel");if(!panel.open)panel.showModal();panel.scrollTop=0;edQueueFitPreview();}
 function edChanged(){$("editorLiveResult").hidden=true;if(ed)ed.cards=edOrdered(ed.cards);edClearIssueResult();edDirty=true;edRender();}
 function edImg(c){const img=elem("img");img.alt=edName(c);img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";if(safeCardImage(c.image_url))img.src=c.image_url;else img.alt="卡圖暫無："+edName(c);img.onerror=()=>{img.removeAttribute("src");img.alt="卡圖暫無："+edName(c);};return img;}
@@ -34,13 +34,20 @@ function edFitNames(){
 }
 let edNameFitFrame=0;
 function edQueueFitNames(){cancelAnimationFrame(edNameFitFrame);edNameFitFrame=requestAnimationFrame(edFitNames);}
-function edRender(){edDragStop();if(!ed)return;const check=edCheck(ed.cards),root=$("editorCards");$("editorTotal").textContent=check.total+" / 60 張";$("editorTotal").classList.toggle("editor-complete",check.total===60);const verified=ed.cards.filter(edStandardOK).reduce((n,c)=>n+c.count,0);$("editorMapped").textContent="標準清單已確認 "+verified+" / "+check.total+" 張";$("editorDirty").textContent=edDirty?"尚未儲存":"已儲存";$("editorSource").textContent=ed.source_market==="EN"?"來源：國際／英文牌組（保留原始印刷）":ed.source_code?"來源"+(ed.source_market==="TW"?"台灣":"日本")+"牌組："+ed.source_code:"自建牌組";$("editorRestore").disabled=edBusy||(!ed.source_code&&!ed.source_cards);$("editorCopyLive").disabled=edBusy||check.total!==60;$("editorCopy").disabled=edBusy||!ed.cards.length;$("editorPng").disabled=edBusy||!ed.cards.length;$("editorConvert").disabled=edBusy||!ed.cards.length;$("editorIssue").disabled=edBusy||check.total!==60;$("editorPreference").disabled=edBusy;
+function edRender(){edDragStop();if(!ed)return;const check=edCheck(ed.cards),root=$("editorCards");edSyncTouchSort();$("editorTotal").textContent=check.total+" / 60 張";$("editorTotal").classList.toggle("editor-complete",check.total===60);const verified=ed.cards.filter(edStandardOK).reduce((n,c)=>n+c.count,0);$("editorMapped").textContent="標準清單已確認 "+verified+" / "+check.total+" 張";$("editorDirty").textContent=edDirty?"尚未儲存":"已儲存";$("editorSource").textContent=ed.source_market==="EN"?"來源：國際／英文牌組（保留原始印刷）":ed.source_code?"來源"+(ed.source_market==="TW"?"台灣":"日本")+"牌組："+ed.source_code:"自建牌組";$("editorRestore").disabled=edBusy||(!ed.source_code&&!ed.source_cards);$("editorCopyLive").disabled=edBusy||check.total!==60;$("editorCopy").disabled=edBusy||!ed.cards.length;$("editorPng").disabled=edBusy||!ed.cards.length;$("editorConvert").disabled=edBusy||!ed.cards.length;$("editorIssue").disabled=edBusy||check.total!==60;$("editorPreference").disabled=edBusy;
  $("editorWarnings").textContent=[check.total!==60?"正式牌組需60張":null,check.tw<check.total?"仍有 "+(check.total-check.tw)+" 張非台灣版本，可逐張選擇台灣替代卡":null,...check.over.map(([n,k])=>n+" 共 "+k+" 張（同名上限需確認）"),check.ace>1?"已辨識的 ACE SPEC 超過1張":null,"完整賽制、例外張數及發售狀態仍須以台灣官網確認"].filter(Boolean).join("；");
- root.replaceChildren();for(const [title,cats] of [["寶可夢",["pke"]],["物品",["gds"]],["支援者",["sup"]],["寶可夢道具",["tool"]],["競技場",["sta"]],["訓練家（英文原始）",["trn"]],["能量",["ene"]],["其他／待確認",["unknown"]]]){const list=ed.cards.map((c,i)=>({c,i})).filter(x=>cats.includes(x.c.category));if(!list.length)continue;root.append(elem("h3",title+"（"+list.reduce((n,x)=>n+x.c.count,0)+" 張）"));const grid=elem("div",undefined,"editor-card-grid");for(const {c,i} of list){const tile=elem("article",undefined,"editor-card"),art=elem("button",undefined,"editor-art ed-card-image-action");tile.dataset.edIndex=String(i);tile.dataset.edCategory=c.category;art.type="button";art.disabled=edBusy;const image=edImg(c);image.draggable=false;art.append(image,elem("span","×"+c.count,"editor-count"));art.title="點擊查看卡牌效果；按住圖片拖曳排序";art.setAttribute("aria-label","查看 "+edName(c)+" 卡牌效果；可用方向鍵調整同類順序");art.onpointerdown=e=>edDragStart(e,i,art,tile);art.onclick=e=>{if(edBusy||edDrag|| (e.detail!==0&&art.dataset.suppressClick==="1"))return;if(c.market==="EN"){window.open("https://limitlesstcg.com/cards/"+encodeURIComponent(c.set_code)+"/"+encodeURIComponent(c.collector_number),"_blank","noopener,noreferrer");}else openResearchCard({...c,other_name:c.zh});};art.oncontextmenu=e=>e.preventDefault();art.onkeydown=e=>{if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();const pos=list.findIndex(x=>x.i===i);edMove(i,list[pos+(["ArrowLeft","ArrowUp"].includes(e.key)?-1:1)]?.i);}};const nameRow=elem("div",undefined,"ed-card-name-row"),remove=btn("×",()=>{if(edBusy||edDrag||ed?.cards[i]!==c)return;ed.cards.splice(i,1);edChanged();});remove.type="button";remove.className="ed-card-remove";remove.disabled=edBusy;remove.title="移除 "+edName(c)+"（全部 "+c.count+" 張）";remove.setAttribute("aria-label",remove.title);const name=elem("strong",edName(c));name.title=edName(c)+(edStandardOK(c)?"｜標準清單已確認":"｜標準待確認");nameRow.append(name,remove);tile.append(art,nameRow);if(c.market==="EN"){tile.append(elem("small","EN｜"+c.set_code+" "+c.collector_number,"muted"));const replace=btn("選擇台灣替代卡",()=>edOpenPicker(i));replace.type="button";replace.disabled=edBusy;tile.append(replace);}const qty=elem("div",undefined,"editor-qty");const minus=btn("−",()=>edAdjust(i,-1)),plus=btn("＋",()=>edAdjust(i,1));minus.disabled=edBusy||c.count<=1;plus.disabled=edBusy||edTotal()>=120||c.count>=60;qty.append(minus,elem("b",c.count),plus);tile.append(qty);grid.append(tile);}root.append(grid);}if(!ed.cards.length)root.append(elem("p","請按「加入卡牌」開始組牌。","muted"));edQueueFitNames();edRenderPreview(ed.cards);
+ root.replaceChildren();for(const [title,cats] of [["寶可夢",["pke"]],["物品",["gds"]],["支援者",["sup"]],["寶可夢道具",["tool"]],["競技場",["sta"]],["訓練家（英文原始）",["trn"]],["能量",["ene"]],["其他／待確認",["unknown"]]]){const list=ed.cards.map((c,i)=>({c,i})).filter(x=>cats.includes(x.c.category));if(!list.length)continue;root.append(elem("h3",title+"（"+list.reduce((n,x)=>n+x.c.count,0)+" 張）"));const grid=elem("div",undefined,"editor-card-grid");for(const {c,i} of list){const tile=elem("article",undefined,"editor-card"),art=elem("button",undefined,"editor-art ed-card-image-action");tile.dataset.edIndex=String(i);tile.dataset.edCategory=c.category;art.type="button";art.disabled=edBusy;art.dataset.sortable=String(list.length>1);const image=edImg(c);image.draggable=false;art.append(image,elem("span","×"+c.count,"editor-count"));art.title=list.length>1?"點擊查看卡牌效果；拖曳圖片調整同類順序":"點擊查看卡牌效果";art.setAttribute("aria-label","查看 "+edName(c)+" 卡牌效果；可用方向鍵調整同類順序");art.onpointerdown=e=>edDragStart(e,i,art,tile);art.onclick=e=>{if(edBusy||edDrag|| (e.detail!==0&&art.dataset.suppressClick==="1"))return;if(c.market==="EN"){window.open("https://limitlesstcg.com/cards/"+encodeURIComponent(c.set_code)+"/"+encodeURIComponent(c.collector_number),"_blank","noopener,noreferrer");}else openResearchCard({...c,other_name:c.zh});};art.oncontextmenu=e=>e.preventDefault();art.onkeydown=e=>{if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();const pos=list.findIndex(x=>x.i===i);edMove(i,list[pos+(["ArrowLeft","ArrowUp"].includes(e.key)?-1:1)]?.i);}};const nameRow=elem("div",undefined,"ed-card-name-row"),remove=btn("×",()=>{if(edBusy||edDrag||ed?.cards[i]!==c)return;ed.cards.splice(i,1);edChanged();});remove.type="button";remove.className="ed-card-remove";remove.disabled=edBusy;remove.title="移除 "+edName(c)+"（全部 "+c.count+" 張）";remove.setAttribute("aria-label",remove.title);const name=elem("strong",edName(c));name.title=edName(c)+(edStandardOK(c)?"｜標準清單已確認":"｜標準待確認");nameRow.append(name,remove);tile.append(art,nameRow);if(c.market==="EN"){tile.append(elem("small","EN｜"+c.set_code+" "+c.collector_number,"muted"));const replace=btn("選擇台灣替代卡",()=>edOpenPicker(i));replace.type="button";replace.disabled=edBusy;tile.append(replace);}const qty=elem("div",undefined,"editor-qty");const minus=btn("−",()=>edAdjust(i,-1)),plus=btn("＋",()=>edAdjust(i,1));minus.disabled=edBusy||c.count<=1;plus.disabled=edBusy||edTotal()>=120||c.count>=60;qty.append(minus,elem("b",c.count),plus);tile.append(qty);grid.append(tile);}root.append(grid);}if(!ed.cards.length)root.append(elem("p","請按「加入卡牌」開始組牌。","muted"));edQueueFitNames();edRenderPreview(ed.cards);
 }
-// Tap opens card details. Desktop drags after movement; touch drags after a deliberate hold.
-// pan-y keeps normal vertical scrolling available, including gestures starting on a card.
-let edDrag=null;
+// Claim a sortable card's touch gesture before pointerdown; Safari cannot switch touch-action mid-gesture.
+// Touch browsing can be restored without affecting desktop mouse dragging or tap-to-view.
+let edDrag=null,edTouchSort=true;
+function edSyncTouchSort(){
+ $("editorCards").dataset.touchSort=edTouchSort?"on":"off";
+ const b=$("editorTouchSort");b.setAttribute("aria-pressed",String(edTouchSort));
+ b.textContent=edTouchSort?"卡牌拖曳：開":"卡牌拖曳：關";
+}
+function edToggleTouchSort(){if(edBusy)return;edDragStop();edTouchSort=!edTouchSort;edSyncTouchSort();}
+$("editorTouchSort").onclick=edToggleTouchSort;
 function edDragTarget(){
  const d=edDrag;if(!d)return;
  const target=document.elementFromPoint(d.x,d.y)?.closest("#editorCards [data-ed-index]");
@@ -49,9 +56,9 @@ function edDragTarget(){
 }
 function edDragFrame(){
  const d=edDrag;if(!d||!d.moved)return;
- const panel=$("editorPanel"),r=panel.getBoundingClientRect(),edge=65;let step=0;
+ const panel=$("editorPanel"),r=panel.getBoundingClientRect(),sticky=panel.querySelector(".editor-sticky"),top=Math.min(r.bottom-65,Math.max(r.top,sticky?.getBoundingClientRect().bottom||r.top)),edge=65;let step=0;
  if(d.y>r.bottom-edge&&d.y<r.bottom+20)step=Math.min(18,Math.ceil((d.y-r.bottom+edge)/4));
- else if(d.y<r.top+edge&&d.y>r.top-20)step=-Math.min(18,Math.ceil((r.top+edge-d.y)/4));
+ else if(d.y<top+edge&&d.y>r.top-20)step=-Math.min(18,Math.ceil((top+edge-d.y)/4));
  if(step){panel.scrollTop+=step;edDragTarget();}
  d.frame=requestAnimationFrame(edDragFrame);
 }
@@ -60,26 +67,28 @@ function edDragActivate(d){
  d.moved=true;d.handle.dataset.suppressClick="1";d.tile.classList.add("ed-dragging");edDragTarget();d.frame=requestAnimationFrame(edDragFrame);
 }
 function edDragStop(){
- const d=edDrag;if(!d)return;edDrag=null;clearTimeout(d.hold);cancelAnimationFrame(d.frame);d.tile.classList.remove("ed-dragging");d.target?.classList.remove("ed-drop-target");
+ const d=edDrag;if(!d)return;edDrag=null;cancelAnimationFrame(d.frame);d.tile.classList.remove("ed-dragging");d.target?.classList.remove("ed-drop-target");
  d.handle.removeEventListener("pointermove",edDragMove);d.handle.removeEventListener("pointerup",edDragEnd);d.handle.removeEventListener("pointercancel",edDragCancel);d.handle.removeEventListener("lostpointercapture",edDragCancel);
  if(d.handle.hasPointerCapture(d.id))d.handle.releasePointerCapture(d.id);
 }
 function edDragStart(e,from,handle,tile){
  if(edBusy||!ed?.cards[from]||e.button!==0||e.isPrimary===false)return;
  edDragStop();delete handle.dataset.suppressClick;
- const d={id:e.pointerId,from,category:ed.cards[from].category,handle,tile,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,to:null,target:null,moved:false,cancelled:false,touch:e.pointerType==="touch",hold:0,frame:0,sortable:ed.cards.filter(c=>c.category===ed.cards[from].category).length>1};
+ const touch=e.pointerType==="touch",sortable=ed.cards.filter(c=>c.category===ed.cards[from].category).length>1;
+ if(touch&&(!edTouchSort||!sortable))return;
+ const d={id:e.pointerId,from,category:ed.cards[from].category,handle,tile,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,to:null,target:null,moved:false,cancelled:false,touch,frame:0,sortable};
  edDrag=d;
- handle.setPointerCapture(e.pointerId);handle.addEventListener("pointermove",edDragMove);handle.addEventListener("pointerup",edDragEnd);handle.addEventListener("pointercancel",edDragCancel);handle.addEventListener("lostpointercapture",edDragCancel);
- if(d.touch&&d.sortable)d.hold=setTimeout(()=>edDragActivate(d),320);
+ try{handle.setPointerCapture(e.pointerId);}catch{edDrag=null;return;}
+ handle.addEventListener("pointermove",edDragMove);handle.addEventListener("pointerup",edDragEnd);handle.addEventListener("pointercancel",edDragCancel);handle.addEventListener("lostpointercapture",edDragCancel);
 }
 function edDragMove(e){
  const d=edDrag;if(!d||d.id!==e.pointerId)return;d.x=e.clientX;d.y=e.clientY;
  const distance=Math.hypot(d.x-d.startX,d.y-d.startY);
- if(!d.moved&&distance>8){
-  if(d.touch||!d.sortable){clearTimeout(d.hold);d.cancelled=true;d.handle.dataset.suppressClick="1";}
+ if(!d.moved&&distance>(d.touch?6:8)){
+  if(!d.sortable){d.cancelled=true;d.handle.dataset.suppressClick="1";}
   else edDragActivate(d);
  }
- if(d.moved)edDragTarget();
+ if(d.moved){if(e.cancelable)e.preventDefault();edDragTarget();}
 }
 function edDragEnd(e){
  const d=edDrag;if(!d||d.id!==e.pointerId)return;edDragMove(e);
