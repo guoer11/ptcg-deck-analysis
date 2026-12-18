@@ -20,7 +20,7 @@ function edApplyMapping(cards,v){
 }
 function edFromSource(v){const m=new Map((v.exact||[]).map(x=>[String(x.jp_card_id),x])),n=new Map((v.officialNames||[]).map(x=>[x.jp_name,x.zh_name]));if(v.deck?.total_cards!==60||!Array.isArray(v.deck.cards))throw Error("尚未收錄完整60張牌表");const cards=edMerge(v.deck.cards.map(c=>({market:"JP",card_id:String(c.card_id),name:c.name_jp,zh:m.get(String(c.card_id))?.zh_name||n.get(c.name_jp)||"",category:c.category,image_url:c.image_url,count:c.count,ace:/ACE\s*SPEC/i.test(c.name_jp)})));if(cards.reduce((n,c)=>n+c.count,0)!==60)throw Error("原始牌組張數不符");return cards;}
 function edConfirmReplace(){return !edDirty||confirm("目前牌組尚未儲存，要放棄這次修改嗎？");}
-function edSetBusy(b){edBusy=b;for(const id of ["myDeckImport","editorImport","editorImportGo","editorImportClose","editorImportCode","editorImportMarket","editorName","editorAdd","editorConvert","editorIssue","editorIssueReview","editorSave","editorRestore","editorCopy","editorCopyLive","editorPng","editorClose","myDeckNew","myDeckReload"])$(id).disabled=b;edRender();}
+function edSetBusy(b){edBusy=b;for(const id of ["myDeckImport","myDeckImportLive","editorImport","editorImportLive","editorImportAutoTw","editorImportGo","editorImportClose","editorImportCode","editorImportMarket","editorName","editorAdd","editorConvert","editorIssue","editorIssueReview","editorSave","editorRestore","editorCopy","editorCopyLive","editorPng","editorClose","myDeckNew","myDeckReload"])$(id).disabled=b;edRender();}
 function edBegin(deck){edResetIssue();$("editorLiveResult").hidden=true;ed={...deck,cards:edOrdered(deck.cards),source_cards:Array.isArray(deck.source_cards)?deck.source_cards.map(edCard):null};edDirty=!deck.id;$("editorName").value=deck.name;$("editorStatus").textContent="";edRender();const panel=$("editorPanel");if(!panel.open)panel.showModal();panel.scrollTop=0;edQueueFitPreview();}
 function edChanged(){$("editorLiveResult").hidden=true;if(ed)ed.cards=edOrdered(ed.cards);edClearIssueResult();edDirty=true;edRender();}
 function edImg(c){const img=elem("img");img.alt=edName(c);img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";if(safeCardImage(c.image_url))img.src=c.image_url;else img.alt="卡圖暫無："+edName(c);img.onerror=()=>{img.removeAttribute("src");img.alt="卡圖暫無："+edName(c);};return img;}
@@ -104,10 +104,37 @@ async function edReadOfficial(market,code,valid,status){
  if(!valid())return null;if(v.total!==60||!Array.isArray(v.cards)||v.market!==market||v.code!==code)throw Error("未能取得完整60張官方牌表");
  const cards=edMerge(v.cards);if(cards.reduce((n,c)=>n+c.count,0)!==60||cards.some(c=>c.market!==market))throw Error("官方牌組張數或市場不符");return cards;
 }
-function edOpenImport(){if(edBusy||!canResearch())return;$("editorImportStatus").textContent="";$("editorImportCode").value="";$("editorImportDialog").showModal();}
+function edImportMode(){
+ const english=$("editorImportMarket").value==="EN",auto=$("editorImportAutoTw").checked;
+ $("editorImportTitle").textContent=english?"匯入 LIVE／RK9 牌表":"匯入台日官方代碼";
+ $("editorImportInputLabel").textContent=english?"貼上完整英文牌表（60張）":"官方牌組代碼或網址";
+ $("editorImportCode").placeholder=english?"Pokémon (21) 或 Pokémon: 9\n3 Duskull PRE 35\n…\nTotal: 60":"貼上台灣或日本官方牌組代碼／網址";
+ $("editorImportEnglishOptions").hidden=!english;
+ $("editorImportGo").textContent=english?(auto?"匯入並轉換牌組":"匯入英文牌表"):"匯入並核對標準版本";
+ $("editorImportHelp").textContent=english?"支援 LIVE／RK9 及括號張數格式。保留英文原始印刷版本供還原；無法確認對照的卡保留英文原卡，可手動替換。不會自動發行官方代碼。":"日本牌組自動轉為台灣標準版本；台灣牌組核對標準清單。匯入為新草稿，不覆蓋原本已儲存的牌組。無法對照的卡保留原版本。";
+}
+function edOpenImport(market="JP"){
+ if(edBusy||!canResearch())return;
+ $("editorImportStatus").textContent="";$("editorImportCode").value="";
+ $("editorImportMarket").value=market==="EN"?"EN":market==="TW"?"TW":"JP";
+ $("editorImportAutoTw").checked=true;edImportMode();$("editorImportDialog").showModal();
+}
 async function edImportCode(){
  if(edBusy||!canResearch())return;
- const status=t=>$("editorImportStatus").textContent=t;if($("editorImportMarket").value==="EN"){try{const d=liveParse($("editorImportCode").value);if(!edConfirmReplace())return;const cards=liveEditorCards(d);$("editorImportDialog").close();edBegin({id:null,name:"英文匯入牌組",source_market:"EN",source_code:null,cards,source_cards:cards.map(edCard)});$("editorStatus").textContent="已匯入60張英文牌表；未指定版本的基本能量以 MEE 版本代入，轉換或輸出時核對。";}catch(err){status(err.message);}return;}let input;
+ const status=t=>$("editorImportStatus").textContent=t;
+ if($("editorImportMarket").value==="EN"){
+  const auto=$("editorImportAutoTw").checked;
+  try{
+   const d=liveParse($("editorImportCode").value),cards=liveEditorCards(d);
+   if(!edConfirmReplace())return;
+   $("editorImportDialog").close();
+   edBegin({id:null,name:"英文匯入牌組",source_market:"EN",source_code:null,cards,source_cards:cards.map(edCard)});
+   $("editorStatus").textContent="已匯入60張英文牌表；未指定版本的基本能量以 MEE 版本代入，轉換或輸出時核對。";
+  }catch(err){status(err.message);return;}
+  if(auto)await edConvert(false);
+  return;
+ }
+ let input;
  try{input=edImportInput($("editorImportCode").value,$("editorImportMarket").value);}catch(e){status(e.message);return;}
  if(!edConfirmReplace())return;
  const {market,code}=input,epoch=sessionEpoch,ticket=++edTicket,valid=()=>ticket===edTicket&&epoch===sessionEpoch;
@@ -320,7 +347,7 @@ function edClosePanel(force=false){if(!force&&(edBusy||!edConfirmReplace()))retu
 $("editorClose").onclick=()=>edClosePanel();
 $("editorPanel").addEventListener("cancel",e=>{e.preventDefault();edClosePanel();});
 $("editorName").oninput=()=>{if(ed){ed.name=$("editorName").value;edDirty=true;$("editorDirty").textContent="尚未儲存";}};
-$("myDeckImport").onclick=edOpenImport;$("editorImport").onclick=edOpenImport;$("editorImportGo").onclick=edImportCode;$("editorImportClose").onclick=()=>$("editorImportDialog").close();$("editorImportCode").onkeydown=e=>{if(e.key==="Enter"&&$("editorImportMarket").value!=="EN"){e.preventDefault();edImportCode();}};$("editorImportDialog").addEventListener("cancel",e=>{if(edBusy)e.preventDefault();});
+$("myDeckImport").onclick=$("editorImport").onclick=()=>edOpenImport("JP");$("myDeckImportLive").onclick=$("editorImportLive").onclick=()=>edOpenImport("EN");$("editorImportMarket").onchange=$("editorImportAutoTw").onchange=edImportMode;$("editorImportGo").onclick=edImportCode;$("editorImportClose").onclick=()=>$("editorImportDialog").close();$("editorImportCode").onkeydown=e=>{if(e.key==="Enter"&&$("editorImportMarket").value!=="EN"){e.preventDefault();edImportCode();}};$("editorImportDialog").addEventListener("cancel",e=>{if(edBusy)e.preventDefault();});
 $("editorAdd").onclick=()=>edOpenPicker();$("editorConvert").onclick=()=>edConvert(false);$("editorIssue").onclick=()=>edConvert(true);$("editorSave").onclick=edSave;$("editorRestore").onclick=edRestore;$("editorCopy").onclick=()=>edCopy();$("editorCopyLive").onclick=()=>liveEditorExport();$("editorPng").onclick=edPng;
 $("editorPickerGo").onclick=()=>{edPickOffset=0;edSearch();};$("editorPickerMarket").onchange=()=>{edPickOffset=0;edRefreshPickerSeries();edSearch();};$("editorPickerSeries").onchange=$("editorPickerCategory").onchange=()=>{edPickOffset=0;edSearch();};$("editorPickerQuery").addEventListener("input",e=>{edPickTicket++;clearTimeout(edSearchTimer);edPickOffset=0;edPickTotal=0;$("editorPickerRows").replaceChildren();$("editorPickerPrev").disabled=$("editorPickerNext").disabled=true;$("editorPickerPage").textContent="";if(!e.isComposing)edSearchTimer=setTimeout(edSearch,300);});$("editorPickerQuery").addEventListener("compositionend",()=>{clearTimeout(edSearchTimer);edSearchTimer=setTimeout(edSearch,300);});$("editorPickerQuery").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();edPickOffset=0;edSearch();}};$("editorPickerClose").onclick=()=>$("editorPicker").close();$("editorPicker").addEventListener("close",()=>{clearTimeout(edSearchTimer);edSearchTimer=0;edPickTicket++;edSeriesTicket++;if(typeof clearEditorEffects==="function")clearEditorEffects();});$("editorPickerPrev").onclick=()=>{edPickOffset=Math.max(0,edPickOffset-48);edSearch();};$("editorPickerNext").onclick=()=>{if(edPickOffset+48<edPickTotal){edPickOffset+=48;edSearch();}};
 for(const [id,convert] of [["editorModalConvert",true],["editorModalEdit",false]])$(id).onclick=()=>{if(activeDeck?.r){const code=activeDeck.r.deck_code,label=activeDeck.r.leaf_label||"";if(edBusy||!edConfirmReplace())return;edDirty=false;$("modal").close();if($("crossUsageDialog").open)$("crossUsageDialog").close();editorImport(code,convert,label);}};
