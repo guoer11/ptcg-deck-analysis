@@ -16,6 +16,6 @@ vm.runInContext(r.slice(r.indexOf('function researchSearchTimedOut('),r.indexOf(
  assert.match(j,/generation===edSearchGeneration&&data.cache_stale!==true/);
  assert.match(j,/researchSearchRetry\(\(\)=>edSearchResult/);
  assert.match(r,/researchSearchRetry\(\(\)=>researchCall\("search",payload\)/);
- assert.match(html,/research\.js\?v=5\.13\.5/);
+ assert.ok(html.includes('research.js?v='+fs.readFileSync('VERSION','utf8').trim()));
  console.log('PASS: one timeout-only retry, stale request cancellation, clear search message, stale snapshot not cached');
 })().catch(e=>{console.error(e);process.exitCode=1});

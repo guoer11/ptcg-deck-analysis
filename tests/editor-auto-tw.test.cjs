@@ -1,0 +1,20 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const j=fs.readFileSync('deck-editor.js','utf8'),a=fs.readFileSync('app.js','utf8'),h=fs.readFileSync('index.html','utf8');
+new vm.Script(j);new vm.Script(a);
+const nodes=new Map(),node=id=>{if(!nodes.has(id))nodes.set(id,{open:false,textContent:'',disabled:false,close(){this.open=false;}});return nodes.get(id);};
+const code='bcEFgf-ONDEhr-rOsFuv',cards=[{market:'JP',card_id:'123',count:60}],calls=[];
+const ctx=vm.createContext({$:node,canResearch:()=>true,codeOK:()=>true,edBusy:false,edTicket:0,sessionEpoch:0,edConfirmReplace:()=>true,edSetBusy:v=>calls.push(['busy',v]),showPage:()=>{},researchCall:async()=>({}),edFromSource:()=>cards,edCard:c=>({...c}),edBegin:d=>calls.push(['begin',d]),edConvert:async issue=>calls.push(['convert',issue])});
+vm.runInContext(j.slice(j.indexOf('async function editorImport(code,'),j.indexOf('// Issuance feedback')),ctx);
+(async()=>{
+ node('modal').open=true;await ctx.editorImport(code,'胡地');
+ assert.equal(calls[1][0],'begin');assert.equal(calls[1][1].name,'胡地－自訂');assert.equal(calls[1][1].source_cards[0].market,'JP');assert.notEqual(calls[1][1].source_cards[0],cards[0]);assert.equal(node('modal').open,false);
+ assert.deepEqual(calls[3],['convert',false]);assert.equal(node('editorModalEdit').disabled,false);
+ calls.length=0;ctx.researchCall=async()=>{throw Error('讀取異常')};node('modal').open=true;await ctx.editorImport(code);
+ assert.equal(calls.some(x=>x[0]==='begin'||x[0]==='convert'),false);assert.equal(node('modal').open,true);assert.match(node('modalCount').textContent,/讀取異常/);
+ assert.doesNotMatch(h,/id="editorModalConvert"/);assert.doesNotMatch(j,/editorModalConvert/);
+ assert.match(a,/editorImport\(r\.deck_code,labelText\)/);assert.match(j,/editorImport\(activeDeck\.r\.deck_code,activeDeck\.r\.leaf_label/);
+ assert.match(j,/if\(original\[i\]\.market==="JP"&&!edStandardOK\(mapped\)&&mapped\.market!=="JP"\)return original\[i\]/);
+ assert.match(j,/if\(c\.market!=="TW"\)\{if\(c\.market==="EN"\)/);
+ console.log('PASS: unified edit entry, auto Taiwan conversion without issuance, original cards retained, read failure preserves draft');
+})().catch(e=>{console.error(e);process.exitCode=1});
