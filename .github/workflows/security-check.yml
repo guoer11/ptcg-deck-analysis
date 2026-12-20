@@ -40,6 +40,7 @@ jobs:
       - run: node tests/editor-touch-drag.test.cjs
       - run: node tests/card-search-timeout.test.cjs
       - run: node tests/editor-auto-tw.test.cjs
+      - run: node tests/editor-copy-limit.test.cjs
   incremental-scan:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest

@@ -871,7 +871,7 @@ async function loadAccount(){
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
 
-const SITE_RELEASE="5.13.6",SITE_BUILD="20261220-editor-auto-tw-v5136";
+const SITE_RELEASE="5.13.7",SITE_BUILD="20261220-editor-copy-limit-cover-v5137";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);
