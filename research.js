@@ -13,6 +13,18 @@ async function researchCall(action,payload={}){
  const r=await fetch(BASE+"/functions/v1/jp-research",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json",...credential},body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(action==="editor_issue_official"?100000:["editor_standard_mapping","editor_import_official"].includes(action)?60000:45000)});
  const v=await r.json();if(!r.ok)throw Error(v.error||"研究資料 HTTP "+r.status);return v;
 }
+// Card browsing is read-only: retry one server-side statement timeout, never a write.
+function researchSearchTimedOut(e){return /資料庫查詢逾時|statement timeout|57014/i.test(String(e?.message||e));}
+function researchSearchError(e){return researchSearchTimedOut(e)?"卡牌搜尋暫時逾時，請再按一次搜尋。":String(e?.message||e);}
+async function researchSearchRetry(request,valid,onRetry,delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
+ try{return await request();}catch(e){
+  if(!researchSearchTimedOut(e)||!valid())throw e;
+  onRetry();await delay(1500);
+  if(!valid())throw e;
+  return request();
+ }
+}
+function researchSearchFreshness(v){return v.cache_stale===true?"；卡牌資料更新中，暫用上一份完整快取（新卡可能尚未出現）":"";}
 const marketName=x=>x==="JP"?"日本":x==="INT"?"國際":"台灣";
 function researchEnvironmentFor(market,date){return researchEnvs.filter(x=>x.market_code===market&&x.effective_from<=String(date).slice(0,10)).sort((a,b)=>b.effective_from.localeCompare(a.effective_from))[0]||null;}
 function researchEnvironmentLabel(e){
@@ -87,11 +99,13 @@ function updateFamilyUI(){$("familyFilter").hidden=!researchFamily;$("familyLabe
 async function searchResearchCards(){
  if(!canResearch())return;researchSetMode("cards");const ticket=++researchLoading,epoch=sessionEpoch;
  $("researchStatus").textContent="正在搜尋卡牌…";$("researchGrid").replaceChildren();$("researchGo").disabled=true;$("researchPrev").disabled=true;$("researchNext").disabled=true;
- try{if(!researchSeriesRows.length)loadResearchSeries().catch(()=>{});const v=await researchCall("search",{market:$("researchMarket").value,query:($("researchQuery").dataset.rawName&&displayCardText($("researchQuery").dataset.rawName)===$("researchQuery").value?$("researchQuery").dataset.rawName:$("researchQuery").value),series:$("researchSeries").value,category:$("researchCategory").value,family:researchFamily?.id??null,offset:researchOffset});if(ticket!==researchLoading||epoch!==sessionEpoch)return;
+ try{if(!researchSeriesRows.length)loadResearchSeries().catch(()=>{});const payload={market:$("researchMarket").value,query:($("researchQuery").dataset.rawName&&displayCardText($("researchQuery").dataset.rawName)===$("researchQuery").value?$("researchQuery").dataset.rawName:$("researchQuery").value),series:$("researchSeries").value,category:$("researchCategory").value,family:researchFamily?.id??null,offset:researchOffset};
+ const valid=()=>ticket===researchLoading&&epoch===sessionEpoch&&canResearch();
+ const v=await researchSearchRetry(()=>researchCall("search",payload),valid,()=>$("researchStatus").textContent="卡牌搜尋逾時，正在重新查詢一次…");if(!valid())return;
   researchTotal=Number(v.total);const root=$("researchGrid");root.replaceChildren();for(const card of v.rows){const box=elem("button",undefined,"research-tile");box.type="button";if(safeCardImage(card.image_url)){const img=elem("img",undefined,"card-image");img.src=card.image_url;img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";img.alt=displayCardText(card.name);img.onerror=()=>{img.removeAttribute("src");img.alt="官方卡圖暫時無法顯示";};box.append(img);}box.append(elem("strong",card.name,"card-name"),elem("span",marketName(card.market)+" · "+(card.set_code||"未分類")+" "+(card.collector_number||""),"research-card-meta"));if(card.other_name)box.append(elem("span",card.other_name,"research-other-name"));box.onclick=()=>openResearchCard(card);root.append(box);}
-  $("researchStatus").textContent="找到 "+researchTotal.toLocaleString("zh-TW")+" 張印刷版本"+(researchFamily?"（同進化家族）":"")+(researchTotal?"":"；請調整搜尋條件");$("researchPageText").textContent=researchTotal?"第 "+(Math.floor(researchOffset/researchPageSize)+1)+" / "+Math.ceil(researchTotal/researchPageSize)+" 頁":"無結果";
+  $("researchStatus").textContent="找到 "+researchTotal.toLocaleString("zh-TW")+" 張印刷版本"+(researchFamily?"（同進化家族）":"")+(researchTotal?"":"；請調整搜尋條件")+researchSearchFreshness(v);$("researchPageText").textContent=researchTotal?"第 "+(Math.floor(researchOffset/researchPageSize)+1)+" / "+Math.ceil(researchTotal/researchPageSize)+" 頁":"無結果";
   $("researchPrev").disabled=researchOffset===0;$("researchNext").disabled=researchOffset+researchPageSize>=researchTotal;
- }catch(e){if(ticket===researchLoading){$("researchStatus").textContent="查詢失敗："+e.message;$("researchGrid").replaceChildren();}}finally{if(ticket===researchLoading)$("researchGo").disabled=false;}
+ }catch(e){if(ticket===researchLoading){$("researchStatus").textContent="查詢失敗："+researchSearchError(e);$("researchGrid").replaceChildren();}}finally{if(ticket===researchLoading)$("researchGo").disabled=false;}
 }
 function researchNewSearch(){researchOffset=0;searchResearchCards();}
 $("researchQuery").addEventListener("input",()=>{delete $("researchQuery").dataset.rawName;});$("researchGo").onclick=researchNewSearch;$("researchQuery").onkeydown=e=>{if(e.key==="Enter")researchNewSearch();};

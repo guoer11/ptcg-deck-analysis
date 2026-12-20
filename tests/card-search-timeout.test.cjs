@@ -1,0 +1,21 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+const r=fs.readFileSync('research.js','utf8'),j=fs.readFileSync('deck-editor.js','utf8'),html=fs.readFileSync('index.html','utf8');
+new vm.Script(r);new vm.Script(j);
+const ctx=vm.createContext({});
+vm.runInContext(r.slice(r.indexOf('function researchSearchTimedOut('),r.indexOf('const marketName=')),ctx);
+(async()=>{
+ let calls=0,retries=0;
+ const request=async()=>{if(++calls===1)throw Error('資料庫查詢逾時，請稍後重新分析或縮小統計範圍。');return {total:6,rows:[]};};
+ const v=await ctx.researchSearchRetry(request,()=>true,()=>retries++,async ms=>assert.equal(ms,1500));assert.equal(v.total,6);assert.equal(calls,2);assert.equal(retries,1);
+ calls=0;await assert.rejects(ctx.researchSearchRetry(async()=>{calls++;throw Error('statement timeout')},()=>true,()=>{},async()=>{}),/statement timeout/);assert.equal(calls,2);
+ calls=0;await assert.rejects(ctx.researchSearchRetry(async()=>{calls++;throw Error('需要授權會員登入')},()=>true,()=>{},async()=>{}),/授權/);assert.equal(calls,1);
+ calls=0;let active=true;await assert.rejects(ctx.researchSearchRetry(async()=>{calls++;throw Error('57014')},()=>active,()=>{},async()=>{active=false}),/57014/);assert.equal(calls,1);
+ assert.equal(ctx.researchSearchFreshness({}),"");assert.match(ctx.researchSearchFreshness({cache_stale:true}),/上一份完整快取/);
+ assert.match(ctx.researchSearchError(Error('statement timeout')),/卡牌搜尋/);
+ assert.match(j,/generation===edSearchGeneration&&data.cache_stale!==true/);
+ assert.match(j,/researchSearchRetry\(\(\)=>edSearchResult/);
+ assert.match(r,/researchSearchRetry\(\(\)=>researchCall\("search",payload\)/);
+ assert.match(html,/research\.js\?v=5\.13\.5/);
+ console.log('PASS: one timeout-only retry, stale request cancellation, clear search message, stale snapshot not cached');
+})().catch(e=>{console.error(e);process.exitCode=1});
