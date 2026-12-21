@@ -41,6 +41,7 @@ class ScanSummaryTest(unittest.TestCase):
             "Match": 'if(verified?.effect_key==="' + value + '")anchors=await db("rpc/intl_editor_jp_anchors",{p_market:"TW",p_id:"14395"});',
         }
         self.assertEqual(summary.classify(row), "public_card_effect_digest")
+        self.assertEqual(summary.classify({**row, "Match": ""}), "public_card_effect_digest")
         for change in (
             {"File": "supabase/functions/other/index.ts"},
             {"RuleID": "another-rule"},
