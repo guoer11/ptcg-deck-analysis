@@ -30,14 +30,10 @@ CARD_EFFECT_FINGERPRINTS = {
     "eca26a5566484f02fdb80d19eec761e67930752464dec3395cc920848e11a2d3",
 }
 CARD_EFFECT_COMPARISON_FILE = "supabase/migrations/20261204024807_verified_crushing_hammer_wording_v220.sql"
-
-def private_file_identifier(path):
-    value = 14695981039346656037
-    for byte in path.encode("utf-8"):
-        value ^= byte
-        value = (value * 1099511628211) & 0xFFFFFFFFFFFFFFFF
-    return f"{value:016x}"
-
+# Exact SHA-256 gameplay fingerprint used by the reviewed Taiwan-to-Japan
+# print bridge in the international research function.
+CARD_EFFECT_EDGE_FUNCTION_FILE = "supabase/functions/international-research/index.ts"
+CARD_EFFECT_EDGE_FUNCTION_FINGERPRINT = "c37bde7f85670940c70f7e4d2dca7b0c7368a8e0d46a9f48b2dfdb68adac65b6"
 
 def classify(item):
     secret = str(item.get("Secret", "")).strip().strip("'\"")
@@ -69,6 +65,10 @@ def classify(item):
         if (item.get("File") == CARD_EFFECT_COMPARISON_FILE
                 and secret in CARD_EFFECT_FINGERPRINTS
                 and re.fullmatch(r"(?:j|k)\.effect_key\s*=\s*'" + re.escape(secret) + r"'", match.strip())):
+            return "public_card_effect_digest"
+        if (item.get("File") == CARD_EFFECT_EDGE_FUNCTION_FILE
+                and secret == CARD_EFFECT_EDGE_FUNCTION_FINGERPRINT
+                and re.search(r"verified\?\.effect_key\s*===\s*['\\"]" + re.escape(secret) + r"['\\"]", match)):
             return "public_card_effect_digest"
     return "unreviewed"
 
@@ -107,7 +107,6 @@ def main(path):
         raise ValueError("unexpected scanner report")
     category = collections.Counter()
     unresolved = collections.Counter()
-    unresolved_paths = collections.Counter()
     distinct = set()
     diagnostic = collections.defaultdict(set)
     # Report only counts by controlled categories or scanner rule names.
@@ -119,8 +118,6 @@ def main(path):
             if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", rule):
                 rule = "other"
             unresolved[rule] += 1
-            file_path = str(item.get("File", "")).replace("\\", "/")
-            unresolved_paths[private_file_identifier(file_path)] += 1
             secret = str(item.get("Secret", ""))
             if secret:
                 distinct.add(secret)
@@ -132,8 +129,6 @@ def main(path):
     print("UNREVIEWED_DISTINCT_VALUES=" + str(len(distinct)))
     for rule, n in sorted(unresolved.items()):
         print("UNREVIEWED_RULE " + rule + "=" + str(n))
-    for file_id, n in sorted(unresolved_paths.items()):
-        print("UNREVIEWED_FILE_ID " + file_id + "=" + str(n))
     for label, values in sorted(diagnostic.items()):
         print("UNREVIEWED_SHAPE " + label + "=" + str(len(values)))
     return 1 if unresolved else 0
