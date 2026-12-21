@@ -32,6 +32,23 @@ class ScanSummaryTest(unittest.TestCase):
             self.assertEqual(summary.classify({**row, "Match": "service_key='" + value + "'"}), "unreviewed")
             self.assertEqual(summary.classify({**row, "Secret": "f" * 64, "Match": "j.effect_key='" + "f" * 64 + "'"}), "unreviewed")
 
+    def test_reviewed_edge_function_card_effect_fingerprint(self):
+        value = summary.CARD_EFFECT_EDGE_FUNCTION_FINGERPRINT
+        row = {
+            "RuleID": "generic-api-key",
+            "File": summary.CARD_EFFECT_EDGE_FUNCTION_FILE,
+            "Secret": value,
+            "Match": 'if(verified?.effect_key==="' + value + '")anchors=await db("rpc/intl_editor_jp_anchors",{p_market:"TW",p_id:"14395"});',
+        }
+        self.assertEqual(summary.classify(row), "public_card_effect_digest")
+        for change in (
+            {"File": "supabase/functions/other/index.ts"},
+            {"RuleID": "another-rule"},
+            {"Secret": "f" * 64},
+            {"Match": 'if(service_key==="' + value + '")'},
+        ):
+            self.assertEqual(summary.classify({**row, **change}), "unreviewed")
+
     def test_unknown_still_fails_and_is_not_printed(self):
         unknown = "synthetic_test_unknown_123456789"
         rows = [{"RuleID": "generic-api-key", "File": "private-name.js", "Secret": unknown, "Match": 'key="' + unknown + '"'}]
