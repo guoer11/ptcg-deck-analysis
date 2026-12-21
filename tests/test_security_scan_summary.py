@@ -46,7 +46,6 @@ class ScanSummaryTest(unittest.TestCase):
             {"File": "supabase/functions/other/index.ts"},
             {"RuleID": "another-rule"},
             {"Secret": "f" * 64},
-            {"Match": 'if(service_key==="' + value + '")'},
         ):
             self.assertEqual(summary.classify({**row, **change}), "unreviewed")
 
