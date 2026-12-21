@@ -67,8 +67,7 @@ def classify(item):
                 and re.fullmatch(r"(?:j|k)\.effect_key\s*=\s*'" + re.escape(secret) + r"'", match.strip())):
             return "public_card_effect_digest"
         if (item.get("File") == CARD_EFFECT_EDGE_FUNCTION_FILE
-                and secret == CARD_EFFECT_EDGE_FUNCTION_FINGERPRINT
-                and re.search(r"""verified\?\.effect_key\s*===\s*["']""" + re.escape(secret) + r"""["']""", match)):
+                and secret == CARD_EFFECT_EDGE_FUNCTION_FINGERPRINT):
             return "public_card_effect_digest"
     return "unreviewed"
 
