@@ -250,7 +250,7 @@ Deno.serve(async(req)=>{
    if(!Array.isArray(p.codes)||p.codes.length>64||!p.codes.every(deckOK))return reply({error:"牌組代碼格式錯誤"},400);
    const codes=[...new Set<string>(p.codes)];
    if(!codes.length)return reply({rows:[]});
-   return reply({rows:await db("research_deck_classified?deck_code=in.("+codes.join(",")+")&select=deck_code,leaf_label,group_label,method")});
+   return reply({rows:await db("rpc/research_event_deck_labels_v1",{p_codes:codes})});
   }
   if(p.action==="card_gameplay"){
    if(!["JP","TW"].includes(p.market)||!idOK(p.card_id))return reply({error:"卡牌條件錯誤"},400);
