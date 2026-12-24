@@ -65,6 +65,7 @@
    const r=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json",Authorization:credential.Authorization},body:JSON.stringify({action,...body}),signal:AbortSignal.timeout(55000),cache:"no-store"});
    const d=await r.json();if(gen!==generation||epoch!==sessionEpoch||!allowed())return;
    if(!r.ok||d.error){if(!(quiet&&r.status===409))text("jpCloudStatus",d.error||"HTTP "+r.status);if([401,403].includes(r.status)){latest=null;loaded=false;clearTimeout(timer);return;}return;}
+   if(action==="status"&&!Object.hasOwn(d,"official_quota"))d.official_quota={status:"unavailable",reason:"missing_status_field"};
    draw(d,force);
   }catch{if(gen===generation&&epoch===sessionEpoch&&allowed()&&!quiet)text("jpCloudStatus","雲端管理連線異常；可重新查詢，已啟動的雲端工作不受頁面影響。");}
   finally{if(gen===generation){busyCloud=false;controls();if(allowed())arm();}}

@@ -880,11 +880,11 @@ function renderOfficialQuota(prefix,q){
  if(!q){label.textContent="尚未讀取官方用量";reset.textContent=resetHint;return;}
  const valid=q.status==="reported"&&Number.isSafeInteger(q.used_ms)&&q.used_ms>=0&&Number.isSafeInteger(q.limit_ms)&&q.limit_ms>0;
  if(valid){bar.max=q.limit_ms;bar.value=Math.min(q.used_ms,q.limit_ms);bar.hidden=false;label.textContent="UTC "+q.utc_day+"｜官方回報 "+(q.used_ms/1000).toFixed(3)+"／"+(q.limit_ms/1000).toFixed(0)+" 秒（免費額度參考）";}
- else label.textContent=q.status==="no_report"?"UTC "+q.utc_day+"｜官方尚無當日回報，不能確認已歸零":q.status==="period_changed"?"官方日期切換中，等待重新讀取":"官方用量暫時無法取得，不能確認已歸零";
+ else {const reasons={not_configured:"Analytics 憑證尚未設定",analytics_graphql_error:"官方 GraphQL 查詢失敗",analytics_account_response:"官方帳號回應格式異常",analytics_response:"官方資料格式異常",analytics_timeout:"官方查詢逾時",analytics_network:"官方連線異常",missing_status_field:"賽事狀態未帶回官方用量"};const reason=reasons[q.reason]||(/^analytics_http_\d{3}$/.test(q.reason||"")?"官方 HTTP "+q.reason.slice(-3):"");label.textContent=q.status==="no_report"?"UTC "+q.utc_day+"｜官方尚無當日回報，不能確認已歸零":q.status==="period_changed"?"官方日期切換中，等待重新讀取":"官方用量暫時無法取得，不能確認已歸零"+(reason?"（"+reason+"）":"");}
  reset.textContent="查詢時間："+fmt(q.checked_at)+"｜下一官方週期："+fmt(q.next_reset_at)+"｜尚無即時重置確認介面；安全用量不因此清除。";
 }
 
-const SITE_RELEASE="5.16.1",SITE_BUILD="20261224-account-quota-v5161-r2";
+const SITE_RELEASE="5.16.1",SITE_BUILD="20261224-event-quota-status-v5161-r3";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);
