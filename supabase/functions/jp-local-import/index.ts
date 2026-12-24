@@ -28,7 +28,7 @@ async function readBounded(req: Request) {
 }
 Deno.serve(async req => {
   if (req.method !== "POST" || req.headers.has("origin")) return reply({ok:false,error:"forbidden"},403);
-  const token = req.headers.get("x-collector-key") ?? "";
+  const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.get("authorization") ?? "")?.[1] ?? "";
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return reply({ok:false,error:"device_not_paired"},401);
   const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token)))].map(b=>b.toString(16).padStart(2,"0")).join("");
   try {

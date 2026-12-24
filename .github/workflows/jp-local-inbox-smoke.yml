@@ -1,0 +1,26 @@
+name: JP local inbox authorization smoke
+on:
+  push:
+    branches: ['feature/jp-local-upload-v030']
+    paths: ['.github/workflows/jp-local-inbox-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  deny:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Reject unpaired device without data
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, urllib.error, secrets
+          url='https://gizxguchmaatxaopfnxo.supabase.co/functions/v1/jp-local-import'
+          req=urllib.request.Request(url,data=json.dumps({'action':'status','receipt':'00000000-0000-0000-0000-000000000000'}).encode(),headers={'Content-Type':'application/json','Authorization':'Bearer '+secrets.token_urlsafe(32)},method='POST')
+          try:
+              with urllib.request.urlopen(req,timeout=30) as r:
+                  raise AssertionError('Unpaired request unexpectedly accepted')
+          except urllib.error.HTTPError as e:
+              data=json.loads(e.read(4096))
+              assert e.code==403 and data.get('error')=='device_not_paired',(e.code,data.get('error'))
+              print('PASS: deployed HTTP endpoint, device authentication denied, no write')
+          PY
