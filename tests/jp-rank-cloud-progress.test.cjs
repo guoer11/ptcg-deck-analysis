@@ -1,0 +1,16 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const j=fs.readFileSync('jp-player-research.js','utf8'),h=fs.readFileSync('index.html','utf8');
+const ctx=vm.createContext({});
+vm.runInContext(j.slice(j.indexOf('function jpprRankCheckpoint('),j.indexOf('function jpprRankPaintCloud(')),ctx);
+const now=Date.parse('2026-12-24T12:25:05Z'),old='2026-12-17T01:10:16Z',fresh='2026-12-24T11:42:26Z';
+assert.equal(ctx.jpprRankCheckpoint({pages:95,total_pages:97,refresh_next:30,oldest_captured_at:old},now).value,29);
+assert.equal(ctx.jpprRankCheckpoint({pages:95,total_pages:97,refresh_next:1,oldest_captured_at:fresh},now).value,95);
+assert.equal(ctx.jpprRankCheckpoint({pages:97,total_pages:97,refresh_next:1,oldest_captured_at:fresh},now).value,97);
+assert.equal(ctx.jpprRankCheckpoint({pages:95,total_pages:97,refresh_next:1,oldest_captured_at:old},now).value,0);
+assert.equal(ctx.jpprRankCheckpoint(null,now).max,1);
+assert.match(j,/jpprRankManageActive\(\)&&!document.hidden&&!jpprRankRunning&&!jpprRankPollPending/);
+assert.match(j,/edge\("jp_player_rank_status",\{league\}\)/);
+assert.match(h,/id="jpprRankCloudProgress"/);
+assert.match(h,/非 Worker 即時狀態/);
+console.log('PASS: rank cloud database checkpoint, admin-only visible polling, no source fetch');
