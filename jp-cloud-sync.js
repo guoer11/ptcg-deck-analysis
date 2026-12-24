@@ -1,6 +1,6 @@
 "use strict";
 (()=>{
- const el=id=>document.getElementById(id),endpoint=BASE+"/functions/v1/jp-cloud-admin",quotaEndpoint="https://jp-cloud-collector-preview.guoer1139.workers.dev/site-quota";
+ const el=id=>document.getElementById(id),endpoint=BASE+"/functions/v1/jp-cloud-admin";
  const day=n=>new Date(Date.now()+8*3600000+n*86400000).toISOString().slice(0,10);
  const active=new Set(["list","compare","detail","submit","monitor","alarm_test"]);
  const names={list:"讀取官方清單",compare:"比對資料庫",detail:"收集新賽果",submit:"即時匯入",monitor:"確認完整卡表",alarm_test:"雲端排程自測",done:"完成",stopped:"停止"};
@@ -63,9 +63,9 @@
   const current=()=>gen===generation&&epoch===sessionEpoch&&allowed();
   const failure=reason=>({status:"unavailable",reason,checked_at:new Date().toISOString(),next_reset_at:new Date(Math.floor(Date.now()/86400000)*86400000+86400000).toISOString()});
   try{
-   const r=await fetch(quotaEndpoint,{method:"POST",headers:{"Content-Type":"application/json",Authorization:credential.Authorization},body:"{}",signal:AbortSignal.timeout(26000),cache:"no-store"});
+   const r=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json",Authorization:credential.Authorization},body:JSON.stringify({action:"status",quota_only:true}),signal:AbortSignal.timeout(50000),cache:"no-store"});
    const d=await r.json();if(!current())return;
-   const q=r.ok&&d?.official_quota&&typeof d.official_quota.status==="string"?d.official_quota:failure(r.status===401||r.status===403?"quota_route_auth":"quota_route_http_"+r.status);
+   const q=r.ok&&d?.official_quota&&typeof d.official_quota.status==="string"?d.official_quota:failure(r.status===401||r.status===403?"quota_route_auth":r.ok?"missing_status_field":"quota_proxy_http_"+r.status);
    renderOfficialQuota("jpCloud",q);
    if(latest){latest.official_quota=q;text("jpCloudJson",JSON.stringify(latest,null,2));}
   }catch(e){if(current())renderOfficialQuota("jpCloud",failure(e?.name==="TimeoutError"||e?.name==="AbortError"?"quota_route_timeout":"quota_route_network"));}
