@@ -18,6 +18,7 @@ insert into jp_local_ingest.deck_worker(singleton) values(true);
 alter table jp_local_ingest.deck_worker enable row level security;
 revoke all on jp_local_ingest.deck_worker from public,anon,authenticated;
 grant select,update on jp_local_ingest.deck_worker to service_role;
+grant update(missing_decks) on jp_local_ingest.jobs to service_role;
 
 create view jp_local_ingest.deck_events with (security_invoker=true) as
  select distinct e.event_id
@@ -113,6 +114,8 @@ begin
  sync_error=case when c.missing=0 then null else '仍有公開牌組待補' end,last_sync_at=now()
  from counts c where e.event_id=c.event_id and (e.sync_state is distinct from case when c.missing=0 then 'complete' else 'partial' end or e.sync_error is distinct from case when c.missing=0 then null else '仍有公開牌組待補' end);
  get diagnostics updated=row_count;
+ update jp_local_ingest.jobs j set missing_decks=(select count(distinct r.deck_code)::int from public.jp_results r where r.event_id=j.event_id and r.deck_code is not null and not exists(select 1 from public.jp_decks d where d.deck_code=r.deck_code and d.total_cards=60))
+ where (j.state='imported' or (j.state='skipped' and j.reason='existing_snapshot_preserved')) and exists(select 1 from jp_local_ingest.deck_events e where e.event_id=j.event_id);
  update jp_local_ingest.deck_worker set paused=p_reason is not null,reason=left(p_reason,100),lease=null,lease_until=null,codes='{}',last_done_at=now() where singleton;
  return jsonb_build_object('ok',true,'saved',w.last_saved,'updated_events',updated,'paused',p_reason is not null);
 end $$;
