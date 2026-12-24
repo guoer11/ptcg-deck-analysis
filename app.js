@@ -871,7 +871,20 @@ async function loadAccount(){
 }
 const GOOGLE_REDIRECT="https://guoer11.github.io/ptcg-deck-analysis/",PKCE_KEY="jp-analysis-pkce-v1";
 
-const SITE_RELEASE="5.16.1",SITE_BUILD="20261224-event-usage-bar-v5161";
+function renderOfficialQuota(prefix,q){
+ const label=document.getElementById(prefix+"OfficialUsage"),bar=document.getElementById(prefix+"OfficialUsageBar"),reset=document.getElementById(prefix+"OfficialReset");
+ if(!label||!bar||!reset||q===undefined)return;
+ const fmt=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false}):"—";
+ const resetHint="官方週期：台灣時間每日 08:00（UTC 00:00）；分析資料可能延遲，不等同即時剩餘額度。";
+ bar.hidden=true;bar.removeAttribute("value");
+ if(!q){label.textContent="尚未讀取官方用量";reset.textContent=resetHint;return;}
+ const valid=q.status==="reported"&&Number.isSafeInteger(q.used_ms)&&q.used_ms>=0&&Number.isSafeInteger(q.limit_ms)&&q.limit_ms>0;
+ if(valid){bar.max=q.limit_ms;bar.value=Math.min(q.used_ms,q.limit_ms);bar.hidden=false;label.textContent="UTC "+q.utc_day+"｜官方回報 "+(q.used_ms/1000).toFixed(3)+"／"+(q.limit_ms/1000).toFixed(0)+" 秒（免費額度參考）";}
+ else label.textContent=q.status==="no_report"?"UTC "+q.utc_day+"｜官方尚無當日回報，不能確認已歸零":q.status==="period_changed"?"官方日期切換中，等待重新讀取":"官方用量暫時無法取得，不能確認已歸零";
+ reset.textContent="查詢時間："+fmt(q.checked_at)+"｜下一官方週期："+fmt(q.next_reset_at)+"｜尚無即時重置確認介面；安全用量不因此清除。";
+}
+
+const SITE_RELEASE="5.16.1",SITE_BUILD="20261224-account-quota-v5161-r2";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);
