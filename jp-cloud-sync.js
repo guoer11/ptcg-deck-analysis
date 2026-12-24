@@ -1,0 +1,65 @@
+"use strict";
+(()=>{
+ const el=id=>document.getElementById(id),endpoint=BASE+"/functions/v1/jp-cloud-admin";
+ const day=n=>new Date(Date.now()+8*3600000+n*86400000).toISOString().slice(0,10);
+ const active=new Set(["list","compare","detail","submit","monitor","alarm_test"]);
+ const names={list:"讀取官方清單",compare:"比對資料庫",detail:"收集新賽果",submit:"即時匯入",monitor:"確認完整卡表",alarm_test:"雲端排程自測",done:"完成",stopped:"停止"};
+ let timer=null,busyCloud=false,generation=0,loaded=false,latest=null;
+ const allowed=()=>role==="admin"&&!!credential?.Authorization&&activePage==="sync"&&!el("app").hidden;
+ function range(days){el("jpCloudFrom").value=day(1-days);el("jpCloudTo").value=day(0);}
+ function timeRow(time,days){
+  const row=document.createElement("div");row.className="row";row.style.margin="8px 0";
+  const t=document.createElement("input");t.type="time";t.value=time;t.className="jp-cloud-time";t.setAttribute("aria-label","更新時間（台灣時間）");
+  const n=document.createElement("input");n.type="number";n.min="1";n.max="7";n.value=days;n.style.width="82px";n.className="jp-cloud-days";n.setAttribute("aria-label","查詢天數");
+  const x=document.createElement("button");x.type="button";x.textContent="刪除";x.onclick=()=>{if(el("jpCloudTimes").children.length>1)row.remove();};
+  row.append(t,document.createTextNode(" 查詢 "),n,document.createTextNode(" 天 "),x);el("jpCloudTimes").append(row);
+ }
+ function defaults(){range(2);el("jpCloudTimes").replaceChildren();timeRow("06:00",7);timeRow("20:00",2);el("jpCloudAuto").checked=false;}
+ function text(id,v){el(id).textContent=String(v);}
+ function draw(d,force){
+  latest=d;const j=d.batch,c=d.schedule;
+  text("jpCloudJson",JSON.stringify(d,null,2));
+  text("jpCloudStatus",j?(names[j.phase]||j.phase)+"｜"+(j.mode==="preview"?"唯讀檢查":j.mode==="test"?"排程自測":"正式更新")+"｜"+j.from+" ～ "+j.to+(j.reason?"｜"+j.reason:""):"尚無批次工作");
+  text("jpCloudList",j?j.discovered+" / "+(j.list_total??"未知"):"—");
+  text("jpCloudExisting",j?j.existing+" / "+j.pending:"—");
+  text("jpCloudCollected",j?j.collected+" / "+j.new_events:"—");
+  text("jpCloudImported",j?j.imported+" / "+j.submitted:"—");
+  text("jpCloudDecks",j?j.deck_complete+" / "+j.deck_total:"—");
+  text("jpCloudMs",j?(j.measured_ms/1000).toFixed(3)+" 秒":"—");
+  el("jpCloudProgress").value=j?.new_events?100*j.collected/j.new_events:j?.phase==="done"&&j.mode==="live"?100:0;
+  el("jpCloudDeckProgress").value=j?.deck_total?100*j.deck_complete/j.deck_total:j?.phase==="done"&&j.mode==="live"?100:0;
+  text("jpCloudUsage","本程式 24 小時額度控管："+(d.rolling_browser_ms/1000).toFixed(2)+" / "+d.budget_ms/1000+" 秒｜請求 "+d.rolling_live_requests+" / "+d.request_cap+"；不含其他 Worker。");
+  if(c){if(force||!loaded){el("jpCloudAuto").checked=c.enabled;el("jpCloudTimes").replaceChildren();c.times.forEach(x=>timeRow(x.time,x.days));loaded=true;}
+   text("jpCloudEnabled",c.enabled?"自動更新已啟用":"自動更新已停用");
+   text("jpCloudNext","下次更新："+(c.next_at?new Date(c.next_at.at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false}):"未設定")+"｜排程自測："+(d.alarm_test_passed?"通過":"未完成")+"｜清單比對："+(d.preview_passed?"通過":"未完成"));
+  }
+ }
+ function controls(){const running=!!latest?.batch&&active.has(latest.batch.phase);
+  for(const id of ["jpCloudPreview","jpCloudRun","jpCloudAlarm"])el(id).disabled=busyCloud||running||!loaded;
+  for(const id of ["jpCloudSave","jpCloudStop","jpCloudAdd"])el(id).disabled=busyCloud||!loaded;
+  el("jpCloudReload").disabled=busyCloud;
+ }
+ function arm(){clearTimeout(timer);if(allowed())timer=setTimeout(()=>request("status",{},false,true),latest?.batch&&active.has(latest.batch.phase)?10000:30000);}
+ async function request(action,body={},force=false,quiet=false){
+  if(!allowed())return;if(busyCloud){if(quiet)arm();return;}
+  const gen=generation,epoch=sessionEpoch;busyCloud=true;controls();if(!quiet)text("jpCloudStatus","處理中…");
+  try{await refreshCredential();if(gen!==generation||epoch!==sessionEpoch||!allowed())return;
+   const r=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json",Authorization:credential.Authorization},body:JSON.stringify({action,...body}),signal:AbortSignal.timeout(55000),cache:"no-store"});
+   const d=await r.json();if(gen!==generation||epoch!==sessionEpoch||!allowed())return;
+   if(!r.ok||d.error){if(!(quiet&&r.status===409))text("jpCloudStatus",d.error||"HTTP "+r.status);if([401,403].includes(r.status)){latest=null;loaded=false;clearTimeout(timer);return;}return;}
+   draw(d,force);
+  }catch{if(gen===generation&&epoch===sessionEpoch&&allowed()&&!quiet)text("jpCloudStatus","雲端管理連線異常；可重新查詢，已啟動的雲端工作不受頁面影響。");}
+  finally{if(gen===generation){busyCloud=false;controls();if(allowed())arm();}}
+ }
+ function start(mode){const from=el("jpCloudFrom").value,to=el("jpCloudTo").value;if(!from||!to||from>to||to>day(0)||Date.parse(to)-Date.parse(from)>6*86400000){text("jpCloudStatus","請選擇最多七天且不含未來的日期");return;}if(mode==="live"&&!confirm("正式收集並匯入尚未收錄的城市賽？"))return;request("start",{mode,from,to,confirm:mode==="live"});}
+ window.jpCloudLoad=force=>request("status",{},!!force);
+ window.jpCloudOnPage=page=>{clearTimeout(timer);if(page==="sync"&&allowed()){if(!loaded)request("status",{},true);else request("status",{},false,true);}};
+ window.jpCloudReset=()=>{generation++;clearTimeout(timer);busyCloud=false;loaded=false;latest=null;defaults();for(const id of ["jpCloudList","jpCloudExisting","jpCloudCollected","jpCloudImported","jpCloudDecks","jpCloudMs"])text(id,"—");text("jpCloudJson","尚未查詢");text("jpCloudStatus","尚未查詢");text("jpCloudEnabled","尚未讀取");text("jpCloudNext","時間以台灣時間為準");text("jpCloudUsage","");el("jpCloudProgress").value=0;el("jpCloudDeckProgress").value=0;controls();};
+ el("jpCloudTwo").onclick=()=>range(2);el("jpCloudSeven").onclick=()=>range(7);
+ el("jpCloudPreview").onclick=()=>start("preview");el("jpCloudRun").onclick=()=>start("live");
+ el("jpCloudReload").onclick=()=>window.jpCloudLoad(true);el("jpCloudAlarm").onclick=()=>request("alarm-test");
+ el("jpCloudStop").onclick=()=>{if(confirm("停止批次與自動排程？已提交資料仍會由 Supabase 處理。"))request("stop",{},true);};
+ el("jpCloudAdd").onclick=()=>{if(el("jpCloudTimes").children.length<6)timeRow("12:00",2);};
+ el("jpCloudSave").onclick=()=>{const times=[...el("jpCloudTimes").children].map(row=>({time:row.querySelector(".jp-cloud-time").value,days:Number(row.querySelector(".jp-cloud-days").value)}));if(times.some(x=>!x.time||!Number.isInteger(x.days)||x.days<1||x.days>7)||new Set(times.map(x=>x.time)).size!==times.length){text("jpCloudStatus","請設定有效且不重複的時間及 1～7 天");return;}const enabled=el("jpCloudAuto").checked;if(enabled&&!confirm("啟用每日正式自動更新？"))return;request("config",{enabled,times},true);};
+ defaults();controls();
+})();
