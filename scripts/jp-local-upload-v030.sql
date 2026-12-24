@@ -189,7 +189,7 @@ begin
  update jp_local_ingest.jobs set state='failed',reason='payload_expired',payload=null,updated_at=now()
   where payload is not null and state in ('queued','retry') and updated_at<now()-interval '3 days';
  update jp_local_ingest.jobs set payload=null where payload is not null and state in ('review','failed') and updated_at<now()-interval '3 days';
- delete from jp_local_ingest.batches b where b.created_at<now()-interval '30 days' and not exists(select 1 from jp_local_ingest.jobs j where j.receipt=b.receipt and j.state in ('queued','retry'));
+ delete from jp_local_ingest.batches b where b.created_at<now()-interval '30 days' and not exists(select 1 from jp_local_ingest.jobs pending_job where pending_job.receipt=b.receipt and pending_job.state in ('queued','retry'));
  return processed;
 end $$;
 revoke all on function jp_local_ingest.process_due(integer) from public,anon,authenticated,service_role;
