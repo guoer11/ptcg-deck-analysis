@@ -1,0 +1,25 @@
+name: JP Playwright one-time public page diagnostic
+on:
+  push:
+    branches: ['research/jp-playwright-live-once']
+    paths: ['.github/workflows/jp-playwright-live-once.yml']
+permissions:
+  contents: read
+concurrency:
+  group: jp-playwright-live-once
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install pinned Playwright
+        run: |
+          python3 -m venv "$RUNNER_TEMP/jp-playwright"
+          "$RUNNER_TEMP/jp-playwright/bin/pip" install playwright==1.57.0
+          "$RUNNER_TEMP/jp-playwright/bin/python" -m playwright install --with-deps chromium
+      - name: Ordinary anonymous visit, aggregate-only diagnostic
+        run: xvfb-run -a "$RUNNER_TEMP/jp-playwright/bin/python" scripts/jp-playwright-live-once.py
