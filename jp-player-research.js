@@ -282,6 +282,7 @@ function jpprRankOnPage(page){
  if(!jpprRankRunning)void jpprRankLoadManageStatus();if(!jpprRunning)void jpprLoadQueue();void jpprWcsLoadManage();
 }
 async function jpprRankUpdate(){
+ if(typeof jpRankCloudCanLegacy==="function"&&!jpRankCloudCanLegacy()){$("jpprRankUpdateStatus").textContent="請先確認雲端工作已停止，再使用備援。";return;}
  if(!jpprRankManageActive()||busy||jpprRunning||jpprRankRunning)return;
  const league=$("jpprRankUpdateLeague").value,scope=Number($("jpprRankScope").value),mode=$("jpprRankMode").value;
  if(!Object.hasOwn(jpprRankLeagues,league)||![10,50].includes(scope)||!["continue","refresh","full"].includes(mode))return;
@@ -334,7 +335,7 @@ $("jpprRankUpdateLeague").onchange=()=>jpprRankLoadManageStatus();$("jpprRankMod
 $("jpprRankUpdate").onclick=jpprRankUpdate;
 $("jpprRankStop").onclick=()=>{jpprRankStopRequested=true;$("jpprRankStop").disabled=true;};
 $("jpprRankPollNow").onclick=()=>{if(!jpprRankPollPending)void jpprRankLoadManageStatus(true);};
-setInterval(()=>{if(jpprRankManageActive()&&!document.hidden&&!jpprRankRunning&&!jpprRankPollPending)void jpprRankLoadManageStatus(true);},15000);
+setInterval(()=>{if(jpprRankManageActive()&&!document.hidden&&!jpprRankRunning&&!jpprRankPollPending&&$("jpRankLegacy").open)void jpprRankLoadManageStatus(true);},15000);
 
 
 /* Japan player deck comparison: existing archived decks only, no new official fetch. */
