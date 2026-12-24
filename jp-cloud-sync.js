@@ -1,10 +1,10 @@
 "use strict";
 (()=>{
- const el=id=>document.getElementById(id),endpoint=BASE+"/functions/v1/jp-cloud-admin";
+ const el=id=>document.getElementById(id),endpoint=BASE+"/functions/v1/jp-cloud-admin",quotaEndpoint="https://jp-cloud-collector-preview.guoer1139.workers.dev/site-quota";
  const day=n=>new Date(Date.now()+8*3600000+n*86400000).toISOString().slice(0,10);
  const active=new Set(["list","compare","detail","submit","monitor","alarm_test"]);
  const names={list:"讀取官方清單",compare:"比對資料庫",detail:"收集新賽果",submit:"即時匯入",monitor:"確認完整卡表",alarm_test:"雲端排程自測",done:"完成",stopped:"停止"};
- let timer=null,busyCloud=false,generation=0,loaded=false,latest=null,lineLoaded=false;
+ let timer=null,busyCloud=false,generation=0,loaded=false,latest=null,lineLoaded=false,quotaBusy=false,quotaAt=0;
  const allowed=()=>role==="admin"&&!!credential?.Authorization&&activePage==="sync"&&!el("app").hidden;
  function range(days){el("jpCloudFrom").value=day(1-days);el("jpCloudTo").value=day(0);}
  function timeRow(time,days){
@@ -43,7 +43,7 @@
   text("jpCloudMs",j?(j.measured_ms/1000).toFixed(3)+" 秒":"—");
   el("jpCloudProgress").value=j?.new_events?100*j.collected/j.new_events:j?.phase==="done"&&j.mode==="live"?100:0;
   el("jpCloudDeckProgress").value=j?.deck_total?100*j.deck_complete/j.deck_total:j?.phase==="done"&&j.mode==="live"?100:0;
-  const used=Number(d.rolling_browser_ms),limit=Number(d.budget_ms);const valid=Number.isFinite(used)&&used>=0&&Number.isFinite(limit)&&limit>0;el("jpCloudUsageBar").max=valid?limit:540000;el("jpCloudUsageBar").value=valid?Math.min(used,limit):0;text("jpCloudUsage",valid?"本程式 24 小時："+(used/1000).toFixed(3)+"／"+(limit/1000).toFixed(3)+" 秒｜請求 "+d.rolling_live_requests+"／"+d.request_cap+" 次；不含其他 Worker。":"額度資料尚未取得");renderOfficialQuota("jpCloud",d.official_quota);
+  const used=Number(d.rolling_browser_ms),limit=Number(d.budget_ms);const valid=Number.isFinite(used)&&used>=0&&Number.isFinite(limit)&&limit>0;el("jpCloudUsageBar").max=valid?limit:540000;el("jpCloudUsageBar").value=valid?Math.min(used,limit):0;text("jpCloudUsage",valid?"本程式 24 小時："+(used/1000).toFixed(3)+"／"+(limit/1000).toFixed(3)+" 秒｜請求 "+d.rolling_live_requests+"／"+d.request_cap+" 次；不含其他 Worker。":"額度資料尚未取得");
   if(c){if(force||!loaded){el("jpCloudAuto").checked=c.enabled;el("jpCloudTimes").replaceChildren();c.times.forEach(x=>timeRow(x.time,x.days));loaded=true;}
    text("jpCloudEnabled",c.enabled?"自動更新已啟用":"自動更新已停用");
    text("jpCloudNext","下次更新："+(c.next_at?new Date(c.next_at.at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false}):"未設定")+"｜排程自測："+(d.alarm_test_passed?"通過":"未完成")+"｜清單比對："+(d.preview_passed?"通過":"未完成"));
@@ -57,6 +57,20 @@
   el("jpCloudLineTest").disabled=busyCloud||!latest?.line?.configured||running;
   el("jpCloudLineSave").disabled=busyCloud||!latest?.line?.configured||(!latest?.line?.test_passed&& !latest?.line?.enabled);
  }
+ async function loadQuota(force=false){
+  if(!allowed()||quotaBusy||(!force&&Date.now()-quotaAt<30000))return;
+  const gen=generation,epoch=sessionEpoch;quotaBusy=true;quotaAt=Date.now();
+  const current=()=>gen===generation&&epoch===sessionEpoch&&allowed();
+  const failure=reason=>({status:"unavailable",reason,checked_at:new Date().toISOString(),next_reset_at:new Date(Math.floor(Date.now()/86400000)*86400000+86400000).toISOString()});
+  try{
+   const r=await fetch(quotaEndpoint,{method:"POST",headers:{"Content-Type":"application/json",Authorization:credential.Authorization},body:"{}",signal:AbortSignal.timeout(26000),cache:"no-store"});
+   const d=await r.json();if(!current())return;
+   const q=r.ok&&d?.official_quota&&typeof d.official_quota.status==="string"?d.official_quota:failure(r.status===401||r.status===403?"quota_route_auth":"quota_route_http_"+r.status);
+   renderOfficialQuota("jpCloud",q);
+   if(latest){latest.official_quota=q;text("jpCloudJson",JSON.stringify(latest,null,2));}
+  }catch(e){if(current())renderOfficialQuota("jpCloud",failure(e?.name==="TimeoutError"||e?.name==="AbortError"?"quota_route_timeout":"quota_route_network"));}
+  finally{if(gen===generation)quotaBusy=false;}
+ }
  function arm(){clearTimeout(timer);if(allowed())timer=setTimeout(()=>request("status",{},false,true),latest?.batch&&active.has(latest.batch.phase)?10000:30000);}
  async function request(action,body={},force=false,quiet=false){
   if(!allowed())return;if(busyCloud){if(quiet)arm();return;}
@@ -65,15 +79,15 @@
    const r=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json",Authorization:credential.Authorization},body:JSON.stringify({action,...body}),signal:AbortSignal.timeout(55000),cache:"no-store"});
    const d=await r.json();if(gen!==generation||epoch!==sessionEpoch||!allowed())return;
    if(!r.ok||d.error){if(!(quiet&&r.status===409))text("jpCloudStatus",d.error||"HTTP "+r.status);if([401,403].includes(r.status)){latest=null;loaded=false;clearTimeout(timer);return;}return;}
-   if(action==="status"&&!Object.hasOwn(d,"official_quota"))d.official_quota={status:"unavailable",reason:"missing_status_field"};
    draw(d,force);
+   if(action==="status")void loadQuota(force);
   }catch{if(gen===generation&&epoch===sessionEpoch&&allowed()&&!quiet)text("jpCloudStatus","雲端管理連線異常；可重新查詢，已啟動的雲端工作不受頁面影響。");}
   finally{if(gen===generation){busyCloud=false;controls();if(allowed())arm();}}
  }
  function start(mode){const from=el("jpCloudFrom").value,to=el("jpCloudTo").value;if(!from||!to||from>to||to>day(0)||Date.parse(to)-Date.parse(from)>6*86400000){text("jpCloudStatus","請選擇最多七天且不含未來的日期");return;}if(mode==="live"&&!confirm("正式收集並匯入尚未收錄的城市賽？"))return;request("start",{mode,from,to,confirm:mode==="live"});}
  window.jpCloudLoad=force=>request("status",{},!!force);
  window.jpCloudOnPage=page=>{clearTimeout(timer);if(page==="sync"&&allowed()){if(!loaded)request("status",{},true);else request("status",{},false,true);}};
- window.jpCloudReset=()=>{generation++;clearTimeout(timer);busyCloud=false;loaded=false;latest=null;lineLoaded=false;el("jpCloudLineEnabled").checked=false;text("jpCloudLineState","尚未讀取");text("jpCloudLineLast","");defaults();for(const id of ["jpCloudList","jpCloudExisting","jpCloudCollected","jpCloudImported","jpCloudDecks","jpCloudMs"])text(id,"—");text("jpCloudJson","尚未查詢");text("jpCloudStatus","尚未查詢");text("jpCloudEnabled","尚未讀取");text("jpCloudNext","時間以台灣時間為準");text("jpCloudUsage","尚未讀取");renderOfficialQuota("jpCloud",null);el("jpCloudUsageBar").max=540000;el("jpCloudUsageBar").value=0;text("jpCloudState","尚未查詢");el("jpCloudState").style.color="";text("jpCloudLast","—");text("jpCloudSource","—");text("jpCloudNextTime","—");text("jpCloudProgressTitle","上次執行結果");el("jpCloudPanel").style.removeProperty("--jp-progress-color");el("jpCloudHistory").open=false;drawHistory([]);el("jpCloudProgress").value=0;el("jpCloudDeckProgress").value=0;controls();};
+ window.jpCloudReset=()=>{generation++;clearTimeout(timer);quotaBusy=false;quotaAt=0;busyCloud=false;loaded=false;latest=null;lineLoaded=false;el("jpCloudLineEnabled").checked=false;text("jpCloudLineState","尚未讀取");text("jpCloudLineLast","");defaults();for(const id of ["jpCloudList","jpCloudExisting","jpCloudCollected","jpCloudImported","jpCloudDecks","jpCloudMs"])text(id,"—");text("jpCloudJson","尚未查詢");text("jpCloudStatus","尚未查詢");text("jpCloudEnabled","尚未讀取");text("jpCloudNext","時間以台灣時間為準");text("jpCloudUsage","尚未讀取");renderOfficialQuota("jpCloud",null);el("jpCloudUsageBar").max=540000;el("jpCloudUsageBar").value=0;text("jpCloudState","尚未查詢");el("jpCloudState").style.color="";text("jpCloudLast","—");text("jpCloudSource","—");text("jpCloudNextTime","—");text("jpCloudProgressTitle","上次執行結果");el("jpCloudPanel").style.removeProperty("--jp-progress-color");el("jpCloudHistory").open=false;drawHistory([]);el("jpCloudProgress").value=0;el("jpCloudDeckProgress").value=0;controls();};
  el("jpCloudTwo").onclick=()=>range(2);el("jpCloudSeven").onclick=()=>range(7);
  el("jpCloudPreview").onclick=()=>start("preview");el("jpCloudRun").onclick=()=>start("live");
  el("jpCloudReload").onclick=()=>window.jpCloudLoad(true);el("jpCloudAlarm").onclick=()=>request("alarm-test");
