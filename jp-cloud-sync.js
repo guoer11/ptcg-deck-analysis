@@ -22,7 +22,45 @@
  function colorFor(j){return j?.phase==="stopped"?"#b42318":j?.phase==="done"?"#16803d":"#1474d4";}
  const lineLabel=x=>!x?"—":x.state==="accepted"?"LINE 已受理":x.state==="failed"?"失敗（HTTP "+x.http_status+"）":x.state==="uncertain"?"傳送結果不明":x.state==="pending"?"傳送中／未確認":"—";
  function drawLine(d,force){const l=d.line;if(!l)return;text("jpCloudLineState",!l.configured?"尚未設定 LINE 憑證":l.enabled?"通知已啟用":l.test_passed?"測試通過，通知未啟用":"已設定憑證，請先測試通知");if(force||!lineLoaded){el("jpCloudLineEnabled").checked=l.enabled;lineLoaded=true;}text("jpCloudLineLast","測試："+lineLabel(l.test)+(l.test?.at?"｜"+time(l.test.at):"")+"；最近正式通知："+lineLabel(l.last)+(l.last?.at?"｜"+time(l.last.at):""));}
- function drawHistory(history){const rows=el("jpCloudHistoryRows");rows.replaceChildren();text("jpCloudHistoryCount",history.length+" 筆");if(!history.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=9;td.textContent="目前無已保存的更新紀錄";tr.append(td);rows.append(tr);return;}for(const x of history){const tr=document.createElement("tr");const vals=[time(x.updated),source(x),x.from+" ～ "+x.to,outcome(x),x.mode==="preview"?"不寫入":x.imported+" / "+x.submitted,x.mode==="preview"?"—":x.deck_complete+" / "+x.deck_total,(x.measured_ms/1000).toFixed(3)+" 秒",lineLabel(x.line_notice),x.reason||"—"];vals.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===3){td.style.color=colorFor(x);td.style.fontWeight="600";}tr.append(td);});rows.append(tr);}}
+ function historyEventGroups(x){
+  const events=x?.imported_events;
+  if(!Array.isArray(events)||events.length!==x.imported||!events.every(e=>Number.isSafeInteger(e.event_id)&&e.event_id>0&&typeof e.event_date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(e.event_date))||new Set(events.map(e=>e.event_id)).size!==events.length)return null;
+  const groups=new Map();for(const e of events){if(!groups.has(e.event_date))groups.set(e.event_date,[]);groups.get(e.event_date).push(e);}
+  return [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
+ }
+ function drawHistoryEvents(history){
+  const root=el("jpCloudHistoryEvents"),expanded=new Set([...root.querySelectorAll("details[data-job-id][open]")].map(d=>d.dataset.jobId));
+  const eligible=history.filter(x=>x.mode==="live"&&Number.isInteger(x.imported)&&x.imported>0);
+  const stamp=JSON.stringify(eligible.map(x=>[x.id,x.updated,x.origin,x.imported,x.imported_events]));
+  if(root.dataset.stamp===stamp)return;root.dataset.stamp=stamp;root.replaceChildren();
+  if(!eligible.length)return;
+  const heading=document.createElement("h3");heading.textContent="新增賽事明細";root.append(heading);
+  const line=(tag,value,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;n.textContent=value;return n;};
+  for(const x of eligible){
+   const details=document.createElement("details");details.dataset.jobId=String(x.id);details.open=expanded.has(String(x.id));details.style.margin="10px 0";
+   const groups=historyEventGroups(x),dates=groups?groups.map(([d,es])=>d.slice(5).replace("-","/")+"（"+es.length+" 場）").join("、"):"舊紀錄未保存明細";
+   details.append(line("summary",time(x.updated)+"｜"+source(x)+"｜新增 "+x.imported+" 場"));
+   details.append(line("p",dates,"muted"));
+   if(groups===null){details.append(line("p","此批次沒有保存逐場入庫紀錄，無法確認明細。","muted"));}
+   else for(const [date,events] of groups){
+    const section=document.createElement("div");section.style.margin="12px 0";
+    section.append(line("strong",date+"（"+events.length+" 場）"));
+    for(const e of events){
+     const item=document.createElement("div");item.style.padding="8px 0";item.style.borderBottom="1px solid var(--line,#dce2ea)";
+     item.append(line("div",[e.prefecture,e.division].filter(Boolean).join("｜")||"城市賽"));
+     item.append(line("div",e.shop_name||e.title||("賽事 "+e.event_id)));
+     const metrics=[];if(Number.isInteger(e.results)&&e.results>=0)metrics.push("賽果 "+e.results+" 筆");
+     if(Number.isInteger(e.deck_total)&&e.deck_total>=0){metrics.push(Number.isInteger(e.deck_complete)&&e.deck_complete>=0&&e.deck_complete<=e.deck_total?"完整卡表 "+e.deck_complete+" / "+e.deck_total+" 副":"牌組代碼 "+e.deck_total+" 副");}
+     if(metrics.length)item.append(line("div",metrics.join("｜"),"muted"));
+     else item.append(line("div","舊批次未保存逐場統計","muted"));
+     const link=document.createElement("a");link.href="https://players.pokemon-card.com/event/detail/"+e.event_id+"/result";link.target="_blank";link.rel="noopener noreferrer";link.textContent="查看官方賽事";item.append(link);section.append(item);
+    }
+    details.append(section);
+   }
+   root.append(details);
+  }
+ }
+ function drawHistory(history){drawHistoryEvents(history);const rows=el("jpCloudHistoryRows");rows.replaceChildren();text("jpCloudHistoryCount",history.length+" 筆");if(!history.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=9;td.textContent="目前無已保存的更新紀錄";tr.append(td);rows.append(tr);return;}for(const x of history){const tr=document.createElement("tr");const vals=[time(x.updated),source(x),x.from+" ～ "+x.to,outcome(x),x.mode==="preview"?"不寫入":x.imported+" / "+x.submitted,x.mode==="preview"?"—":x.deck_complete+" / "+x.deck_total,(x.measured_ms/1000).toFixed(3)+" 秒",lineLabel(x.line_notice),x.reason||"—"];vals.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===3){td.style.color=colorFor(x);td.style.fontWeight="600";}tr.append(td);});rows.append(tr);}}
  function draw(d,force){
   latest=d;const j=d.batch,c=d.schedule;const running=!!j&&active.has(j.phase);const last=d.last_update||(j?.mode==="live"&&!running?j:null);
   text("jpCloudState",running?(j.mode==="preview"?"檢查中":j.mode==="test"?"自測中":"更新中"):j?.phase==="stopped"?"異常／停止":j?.phase==="done"?"閒置（"+outcome(j)+"）":"閒置");

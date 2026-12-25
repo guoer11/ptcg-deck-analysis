@@ -887,7 +887,7 @@ function renderOfficialQuota(prefix,q){
  reset.textContent="查詢時間："+fmt(q.checked_at)+"｜下一官方週期："+fmt(q.next_reset_at)+"｜"+(noReport?"官方查詢成功，但未回傳當日用量；可能尚未使用或統計延遲。":"分析資料不等同即時剩餘額度。")+"安全用量不因此清除。";
 }
 
-const SITE_RELEASE="5.16.1",SITE_BUILD="20261225-quota-empty-report-v5161-r7";
+const SITE_RELEASE="5.16.2",SITE_BUILD="20261226-event-history-details-v5162";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);

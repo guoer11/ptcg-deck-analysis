@@ -25,3 +25,21 @@ vm.createContext(context);vm.runInContext(helper,context);
  failure=Error('test database failure');await context.jpprSyncFromEvent(123,v);assert(logs.at(-1).includes('保留已儲存賽果'));
  console.log('PASS: Japanese event synchronization uses existing result snapshot, preserves consent and review queue, and collapses historical tools');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+
+// Japanese cloud history: only actual imported events, grouped by date.
+{
+ const code=fs.readFileSync("jp-cloud-sync.js","utf8");
+ const historySource=code.slice(code.indexOf("function historyEventGroups("),code.indexOf("function drawHistoryEvents("));
+ const historyCtx={};vm.runInNewContext(historySource,historyCtx);
+ const item=(event_id,event_date)=>({event_id,event_date});
+ const valid={imported:3,imported_events:[item(3,"2026-12-25"),item(1,"2026-12-23"),item(2,"2026-12-25")]};
+ assert.deepEqual(JSON.parse(JSON.stringify(historyCtx.historyEventGroups(valid))).map(([d,es])=>[d,es.length]),[["2026-12-23",1],["2026-12-25",2]]);
+ assert.equal(historyCtx.historyEventGroups({imported:1}),null);
+ assert.equal(historyCtx.historyEventGroups({...valid,imported:4}),null);
+ assert.equal(historyCtx.historyEventGroups({imported:2,imported_events:[item(1,"2026-12-23"),item(1,"2026-12-23")]}),null);
+ assert.match(code,/drawHistoryEvents\(history\);const rows=/);
+ assert.match(code,/link\.rel="noopener noreferrer"/);
+ assert.equal((html.match(/id="jpCloudHistoryEvents"/g)||[]).length,1);
+ console.log("PASS: event history groups, legacy missing details, mismatch and duplicate handling");
+}
