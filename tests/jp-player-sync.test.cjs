@@ -43,3 +43,21 @@ vm.createContext(context);vm.runInContext(helper,context);
  assert.equal((html.match(/id="jpCloudHistoryEvents"/g)||[]).length,1);
  console.log("PASS: event history groups, legacy missing details, mismatch and duplicate handling");
 }
+
+
+// The manual range is inclusive and independent of scheduled 1–7 day settings.
+{
+ const code=fs.readFileSync("jp-cloud-sync.js","utf8");
+ const source=code.slice(code.indexOf("function validManualRange("),code.indexOf("function range(days)"));
+ const ctx={};vm.runInNewContext(source,ctx);
+ assert.equal(ctx.validManualRange("2026-12-01","2026-12-31","2026-12-31"),true);
+ assert.equal(ctx.validManualRange("2026-11-30","2026-12-31","2026-12-31"),false);
+ assert.equal(ctx.validManualRange("2026-12-01","2026-12-20","2026-12-26"),true);
+ assert.equal(ctx.validManualRange("2026-12-01","2026-12-27","2026-12-26"),false);
+ assert.equal(ctx.validManualRange("2026-12-20","2026-12-01","2026-12-26"),false);
+ assert.equal(ctx.validManualRange("2026-02-30","2026-03-01","2026-12-26"),false);
+ assert.match(code,/j\.reused_preview/);
+ assert.match(code,/x\.days>7/);
+ assert.equal((html.match(/id="jpCloudActionHint"/g)||[]).length,1);
+ console.log("PASS: inclusive manual 31 day range, invalid ranges, schedule unaffected, reuse status");
+}
