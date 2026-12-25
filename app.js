@@ -878,13 +878,16 @@ function renderOfficialQuota(prefix,q){
  const resetHint="官方週期：台灣時間每日 08:00（UTC 00:00）；分析資料可能延遲，不等同即時剩餘額度。";
  bar.hidden=true;bar.removeAttribute("value");
  if(!q){label.textContent="尚未讀取官方用量";reset.textContent=resetHint;return;}
- const valid=q.status==="reported"&&Number.isSafeInteger(q.used_ms)&&q.used_ms>=0&&Number.isSafeInteger(q.limit_ms)&&q.limit_ms>0;
+ const validLimit=Number.isSafeInteger(q.limit_ms)&&q.limit_ms>0;
+ const valid=q.status==="reported"&&Number.isSafeInteger(q.used_ms)&&q.used_ms>=0&&validLimit;
+ const noReport=q.status==="no_report"&&q.used_ms==null&&validLimit&&typeof q.utc_day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(q.utc_day)&&Number.isFinite(Date.parse(q.checked_at))&&new Date(q.checked_at).toISOString().slice(0,10)===q.utc_day;
  if(valid){bar.max=q.limit_ms;bar.value=Math.min(q.used_ms,q.limit_ms);bar.hidden=false;label.textContent="UTC "+q.utc_day+"｜官方回報 "+(q.used_ms/1000).toFixed(3)+"／"+(q.limit_ms/1000).toFixed(0)+" 秒（免費額度參考）";}
- else {const reasons={not_configured:"Analytics 憑證尚未設定",analytics_graphql_error:"官方 GraphQL 查詢失敗",analytics_account_response:"官方帳號回應格式異常",analytics_response:"官方資料格式異常",analytics_timeout:"官方查詢逾時",analytics_network:"官方連線異常",analytics_connection_lost:"官方連線中斷",analytics_fetch_failed:"官方請求失敗",analytics_invalid_json:"官方回應非 JSON",analytics_internal:"官方查詢處理異常",quota_route_auth:"管理者驗證失敗",quota_route_timeout:"獨立查詢逾時",quota_route_network:"獨立查詢連線異常",missing_status_field:"賽事狀態未帶回官方用量"};const reason=reasons[q.reason]||(/^analytics_http_\d{3}$/.test(q.reason||"")?"官方 HTTP "+q.reason.slice(-3):/^quota_route_http_\d{3}$/.test(q.reason||"")?"獨立查詢 HTTP "+q.reason.slice(-3):/^quota_proxy_http_\d{3}$/.test(q.reason||"")?"管理轉接 HTTP "+q.reason.slice(-3):"");label.textContent=q.status==="no_report"?"UTC "+q.utc_day+"｜官方尚無當日回報，不能確認已歸零":q.status==="period_changed"?"官方日期切換中，等待重新讀取":"官方用量暫時無法取得，不能確認已歸零"+(reason?"（"+reason+"）":"");}
- reset.textContent="查詢時間："+fmt(q.checked_at)+"｜下一官方週期："+fmt(q.next_reset_at)+"｜尚無即時重置確認介面；安全用量不因此清除。";
+ else if(noReport){bar.max=q.limit_ms;bar.value=0;bar.hidden=false;label.textContent="UTC "+q.utc_day+"｜尚無當日用量紀錄，暫以 0.000／"+(q.limit_ms/1000).toFixed(0)+" 秒顯示（非確認歸零）";}
+ else {const reasons={not_configured:"Analytics 憑證尚未設定",analytics_graphql_error:"官方 GraphQL 查詢失敗",analytics_account_response:"官方帳號回應格式異常",analytics_response:"官方資料格式異常",analytics_timeout:"官方查詢逾時",analytics_network:"官方連線異常",analytics_connection_lost:"官方連線中斷",analytics_fetch_failed:"官方請求失敗",analytics_invalid_json:"官方回應非 JSON",analytics_internal:"官方查詢處理異常",quota_route_auth:"管理者驗證失敗",quota_route_timeout:"獨立查詢逾時",quota_route_network:"獨立查詢連線異常",missing_status_field:"賽事狀態未帶回官方用量"};const reason=reasons[q.reason]||(/^analytics_http_\d{3}$/.test(q.reason||"")?"官方 HTTP "+q.reason.slice(-3):/^quota_route_http_\d{3}$/.test(q.reason||"")?"獨立查詢 HTTP "+q.reason.slice(-3):/^quota_proxy_http_\d{3}$/.test(q.reason||"")?"管理轉接 HTTP "+q.reason.slice(-3):"");label.textContent=q.status==="no_report"?"官方當日回報尚未完整，不能確認已歸零":q.status==="period_changed"?"官方日期切換中，等待重新讀取":"官方用量暫時無法取得，不能確認已歸零"+(reason?"（"+reason+"）":"");}
+ reset.textContent="查詢時間："+fmt(q.checked_at)+"｜下一官方週期："+fmt(q.next_reset_at)+"｜"+(noReport?"官方查詢成功，但未回傳當日用量；可能尚未使用或統計延遲。":"分析資料不等同即時剩餘額度。")+"安全用量不因此清除。";
 }
 
-const SITE_RELEASE="5.16.1",SITE_BUILD="20261225-rank-quota-v5161-r6";
+const SITE_RELEASE="5.16.1",SITE_BUILD="20261225-quota-empty-report-v5161-r7";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);

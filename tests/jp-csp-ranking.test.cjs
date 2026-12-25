@@ -61,3 +61,32 @@ assert.match(j,/expected=v\.snapshot\?\.captured_at\|\|null/);
 assert.doesNotMatch(j,/確認儲存此次排名快照/);
 assert.match(e,/p\.action==="jp_player_rank_save"\)return reply/);
 console.log("PASS: independent checkpoint, resume page 11, refresh cursor, auto batch save");
+
+
+// Shared quota renderer: empty daily analytics is not a verified reset.
+{
+ const quotaSource=app.slice(app.indexOf("function renderOfficialQuota("),app.indexOf("const SITE_RELEASE="));
+ const nodes=new Map();
+ const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:true,value:null,max:0,textContent:"",removeAttribute(k){if(k==="value")this.value=null;}});return nodes.get(id);};
+ const quotaCtx={document:{getElementById:node}};
+ require("node:vm").runInNewContext(quotaSource,quotaCtx);
+ const base={utc_day:"2026-12-25",checked_at:"2026-12-25T09:00:00Z",next_reset_at:"2026-12-26T00:00:00Z",limit_ms:600000,reset_verified:false};
+ for(const prefix of ["jpCloud","jpRankCloud"]){
+  const label=node(prefix+"OfficialUsage"),bar=node(prefix+"OfficialUsageBar"),reset=node(prefix+"OfficialReset");
+  quotaCtx.renderOfficialQuota(prefix,{...base,status:"no_report",used_ms:null});
+  assert.equal(bar.hidden,false);assert.equal(bar.value,0);assert.equal(bar.max,600000);
+  assert.match(label.textContent,/暫以 0\.000／600 秒顯示（非確認歸零）/);
+  assert.match(reset.textContent,/統計延遲.*安全用量不因此清除/);
+  quotaCtx.renderOfficialQuota(prefix,{...base,status:"reported",used_ms:25180});
+  assert.equal(bar.hidden,false);assert.equal(bar.value,25180);assert.match(label.textContent,/25\.180／600 秒/);
+  quotaCtx.renderOfficialQuota(prefix,{...base,status:"reported",used_ms:0});
+  assert.equal(bar.hidden,false);assert.equal(bar.value,0);assert.match(label.textContent,/官方回報 0\.000/);
+  quotaCtx.renderOfficialQuota(prefix,{...base,status:"unavailable",reason:"analytics_http_503",used_ms:null});
+  assert.equal(bar.hidden,true);assert.equal(bar.value,null);assert.match(label.textContent,/官方 HTTP 503/);
+  quotaCtx.renderOfficialQuota(prefix,{...base,status:"no_report",used_ms:null,utc_day:"2026-12-24"});
+  assert.equal(bar.hidden,true);assert.equal(bar.value,null);
+  quotaCtx.renderOfficialQuota(prefix,null);
+  assert.equal(bar.hidden,true);assert.match(label.textContent,/尚未讀取/);
+ }
+ console.log("PASS: quota empty, actual zero, actual usage, stale date, and errors; both prefixes");
+}
