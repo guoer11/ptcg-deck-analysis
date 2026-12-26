@@ -61,3 +61,17 @@ vm.createContext(context);vm.runInContext(helper,context);
  assert.equal((html.match(/id="jpCloudActionHint"/g)||[]).length,1);
  console.log("PASS: inclusive manual 31 day range, invalid ranges, schedule unaffected, reuse status");
 }
+
+
+// Event schedule UI supports holiday selection, weekly calendar status and old rows.
+{
+ const code=fs.readFileSync("jp-cloud-sync.js","utf8");
+ for(const type of ["daily","weekday","weekend","holiday","weekend_holiday"])assert.match(code,new RegExp(type+":"));
+ assert.match(code,/timeRow\(x\.time,x\.days,x\.type\)/);
+ assert.match(code,/type:row\.querySelector\("\.jp-cloud-day-type"\)\.value/);
+ assert.match(code,/timeRow\("15:00",1,"weekend_holiday"\)/);
+ assert.match(code,/holiday\.next_check_at/);
+ assert.match(html,/id="jpCloudHolidayStatus"/);
+ assert.match(html,/每七天同步一次/);
+ console.log("PASS: event schedule day-type UI and weekly holiday calendar");
+}
