@@ -76,7 +76,7 @@ console.log("PASS: independent checkpoint, resume page 11, refresh cursor, auto 
   quotaCtx.renderOfficialQuota(prefix,{...base,status:"no_report",used_ms:null});
   assert.equal(bar.hidden,false);assert.equal(bar.value,0);assert.equal(bar.max,600000);
   assert.match(label.textContent,/暫以 0\.000／600 秒顯示（非確認歸零）/);
-  assert.match(reset.textContent,/統計延遲.*安全用量不因此清除/);
+  assert.match(reset.textContent,/統計延遲.*安全用量依程式自身紀錄計算/);
   quotaCtx.renderOfficialQuota(prefix,{...base,status:"reported",used_ms:25180});
   assert.equal(bar.hidden,false);assert.equal(bar.value,25180);assert.match(label.textContent,/25\.180／600 秒/);
   quotaCtx.renderOfficialQuota(prefix,{...base,status:"reported",used_ms:0});
@@ -85,6 +85,17 @@ console.log("PASS: independent checkpoint, resume page 11, refresh cursor, auto 
   assert.equal(bar.hidden,true);assert.equal(bar.value,null);assert.match(label.textContent,/官方 HTTP 503/);
   quotaCtx.renderOfficialQuota(prefix,{...base,status:"no_report",used_ms:null,utc_day:"2026-12-24"});
   assert.equal(bar.hidden,true);assert.equal(bar.value,null);
+  const legacy={used:478425,requests:646,limit:540000,cap:prefix==="jpCloud"?500:650};
+  quotaCtx.renderSafetyQuota(prefix,{quota_period:"utc_day",quota_day:"2026-12-26",daily_usage_ms:47809,daily_requests:66},legacy);
+  assert.equal(node(prefix+"UsageBar").value,47809);
+  assert.match(node(prefix+"Usage").textContent,/UTC 2026-12-26.*47\.809／540\.000 秒｜請求 66／/);
+  assert.match(node(prefix+"SafetyTitle").textContent,/每日 UTC/);
+  quotaCtx.renderSafetyQuota(prefix,{quota_period:"utc_day",quota_day:"2026-12-26",daily_usage_ms:0,daily_requests:0},legacy);
+  assert.equal(node(prefix+"UsageBar").value,0);assert.match(node(prefix+"Usage").textContent,/0\.000／540\.000/);
+  quotaCtx.renderSafetyQuota(prefix,{quota_period:"utc_day",quota_day:"2026-12-26"},legacy);
+  assert.match(node(prefix+"Usage").textContent,/尚未取得/);
+  quotaCtx.renderSafetyQuota(prefix,{},legacy);
+  assert.equal(node(prefix+"UsageBar").value,478425);assert.match(node(prefix+"SafetyTitle").textContent,/滾動 24 小時/);
   quotaCtx.renderOfficialQuota(prefix,null);
   assert.equal(bar.hidden,true);assert.match(label.textContent,/尚未讀取/);
  }

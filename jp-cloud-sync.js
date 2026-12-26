@@ -96,7 +96,7 @@
   text("jpCloudMs",j?(j.measured_ms/1000).toFixed(3)+" 秒":"—");
   el("jpCloudProgress").value=j?.new_events?100*j.collected/j.new_events:j?.phase==="done"&&j.mode==="live"?100:0;
   el("jpCloudDeckProgress").value=j?.deck_total?100*j.deck_complete/j.deck_total:j?.phase==="done"&&j.mode==="live"?100:0;
-  const used=Number(d.rolling_browser_ms),limit=Number(d.budget_ms);const valid=Number.isFinite(used)&&used>=0&&Number.isFinite(limit)&&limit>0;el("jpCloudUsageBar").max=valid?limit:540000;el("jpCloudUsageBar").value=valid?Math.min(used,limit):0;text("jpCloudUsage",valid?"本程式 24 小時："+(used/1000).toFixed(3)+"／"+(limit/1000).toFixed(3)+" 秒｜請求 "+d.rolling_live_requests+"／"+d.request_cap+" 次；不含其他 Worker。":"額度資料尚未取得");
+  renderSafetyQuota("jpCloud",d,{used:d.rolling_browser_ms,requests:d.rolling_live_requests,limit:d.budget_ms||540000,cap:d.request_cap||500});
   if(c){if(force||!loaded){el("jpCloudAuto").checked=c.enabled;el("jpCloudTimes").replaceChildren();c.times.forEach(x=>timeRow(x.time,x.days));loaded=true;}
    text("jpCloudEnabled",c.enabled?"自動更新已啟用":"自動更新已停用");
    text("jpCloudNext","下次更新："+(c.next_at?new Date(c.next_at.at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false}):"未設定")+"｜排程自測："+(d.alarm_test_passed?"通過":"未完成")+"｜清單比對："+(d.preview_passed?"通過":"未完成"));

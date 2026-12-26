@@ -884,10 +884,26 @@ function renderOfficialQuota(prefix,q){
  if(valid){bar.max=q.limit_ms;bar.value=Math.min(q.used_ms,q.limit_ms);bar.hidden=false;label.textContent="UTC "+q.utc_day+"｜官方回報 "+(q.used_ms/1000).toFixed(3)+"／"+(q.limit_ms/1000).toFixed(0)+" 秒（免費額度參考）";}
  else if(noReport){bar.max=q.limit_ms;bar.value=0;bar.hidden=false;label.textContent="UTC "+q.utc_day+"｜尚無當日用量紀錄，暫以 0.000／"+(q.limit_ms/1000).toFixed(0)+" 秒顯示（非確認歸零）";}
  else {const reasons={not_configured:"Analytics 憑證尚未設定",analytics_graphql_error:"官方 GraphQL 查詢失敗",analytics_account_response:"官方帳號回應格式異常",analytics_response:"官方資料格式異常",analytics_timeout:"官方查詢逾時",analytics_network:"官方連線異常",analytics_connection_lost:"官方連線中斷",analytics_fetch_failed:"官方請求失敗",analytics_invalid_json:"官方回應非 JSON",analytics_internal:"官方查詢處理異常",quota_route_auth:"管理者驗證失敗",quota_route_timeout:"獨立查詢逾時",quota_route_network:"獨立查詢連線異常",missing_status_field:"賽事狀態未帶回官方用量"};const reason=reasons[q.reason]||(/^analytics_http_\d{3}$/.test(q.reason||"")?"官方 HTTP "+q.reason.slice(-3):/^quota_route_http_\d{3}$/.test(q.reason||"")?"獨立查詢 HTTP "+q.reason.slice(-3):/^quota_proxy_http_\d{3}$/.test(q.reason||"")?"管理轉接 HTTP "+q.reason.slice(-3):"");label.textContent=q.status==="no_report"?"官方當日回報尚未完整，不能確認已歸零":q.status==="period_changed"?"官方日期切換中，等待重新讀取":"官方用量暫時無法取得，不能確認已歸零"+(reason?"（"+reason+"）":"");}
- reset.textContent="查詢時間："+fmt(q.checked_at)+"｜下一官方週期："+fmt(q.next_reset_at)+"｜"+(noReport?"官方查詢成功，但未回傳當日用量；可能尚未使用或統計延遲。":"分析資料不等同即時剩餘額度。")+"安全用量不因此清除。";
+ reset.textContent="查詢時間："+fmt(q.checked_at)+"｜下一官方週期："+fmt(q.next_reset_at)+"｜"+(noReport?"官方查詢成功，但未回傳當日用量；可能尚未使用或統計延遲。":"分析資料不等同即時剩餘額度。")+"安全用量依程式自身紀錄計算，不受分析回報影響。";
 }
 
-const SITE_RELEASE="5.17.0",SITE_BUILD="20261226-event-range-reuse-v5170";
+
+function renderSafetyQuota(prefix,d,legacy){
+ const title=document.getElementById(prefix+"SafetyTitle"),label=document.getElementById(prefix+"Usage"),bar=document.getElementById(prefix+"UsageBar"),note=document.getElementById(prefix+"SafetyNote");
+ if(!title||!label||!bar||!note)return;
+ const isCount=x=>Number.isSafeInteger(x)&&x>=0;
+ const daily=d.quota_period==="utc_day";
+ const used=daily?d.daily_usage_ms:legacy.used,requests=daily?d.daily_requests:legacy.requests;
+ const valid=isCount(used)&&isCount(requests)&&isCount(legacy.limit)&&legacy.limit>0&&isCount(legacy.cap)&&legacy.cap>0&&(!daily||typeof d.quota_day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d.quota_day));
+ const fmt=x=>(x/1000).toFixed(3);
+ title.textContent=daily?"程式安全用量（每日 UTC 週期）":"程式安全用量（滾動 24 小時）";
+ bar.max=isCount(legacy.limit)&&legacy.limit>0?legacy.limit:540000;
+ bar.value=valid?Math.min(bar.max,used):0;
+ label.textContent=valid?(daily?"UTC "+d.quota_day+"｜本程式當日：":"本程式 24 小時：")+fmt(used)+"／"+fmt(legacy.limit)+" 秒｜請求 "+requests+"／"+legacy.cap+" 次；不含其他 Worker。":"額度資料尚未取得";
+ note.textContent="安全上限 "+(legacy.limit/1000)+" 秒／"+legacy.cap+" 次；"+(daily?"台灣時間每日 08:00 切換週期，跨日請求保守計入；不依官方分析回報清除紀錄。":"舊版 Worker 仍使用滾動 24 小時，尚未切換每日週期。");
+}
+
+const SITE_RELEASE="5.17.1",SITE_BUILD="20261226-utc-quota-v5171";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);
