@@ -83,6 +83,39 @@
  E("twReportRaw").oninput=clearPreview;E("twReportClear").onclick=()=>{E("twReportRaw").value="";clearPreview();txt("twReportStatus","");};E("twReportPreview").onclick=previewReports;E("twReportSave").onclick=saveReports;E("twReportReload").onclick=()=>load("tw",true);E("twReportLeague").onchange=()=>load("tw");E("twAnalysisReload").onclick=()=>load("twAnalysis",true);E("twLeague").onchange=()=>load("twAnalysis");for(const id of ["twEnv","twDivision","twLevel","twTop","twDays","twTrendMetric","twWeeks","twTrendSort","twTrendQuery"])E(id).onchange=()=>render();E("twDays").addEventListener("change",()=>{if(E("twDays").value==="custom"){if(!E("twStart").value)E("twStart").value=shift(today(),-29);if(!E("twEnd").value)E("twEnd").value=today();render();}});E("twDatesApply").onclick=render;E("twTrendRun").onclick=render;E("twTrendDeck").onchange=drawTrend;E("twTierTab").onclick=()=>setTab("tier");E("twCrossTab").onclick=()=>setTab("cross");E("twTrendTab").onclick=()=>setTab("trend");E("twShare").onclick=()=>setMode("share");E("twWeighted").onclick=()=>setMode("weighted");E("twTierBack").onclick=closeTierDetail;E("twPresetWeek").onclick=()=>preset("week");E("twPresetWeekend").onclick=()=>preset("weekend");E("twPresetDay").onclick=()=>preset("day");E("twWeightApply").onclick=()=>{const w=Array.from({length:5},(_,i)=>E("twWeight"+i).value.trim()===""?NaN:Number(E("twWeight"+i).value));if(!weightSet(w)){txt("twWeightStatus","請輸入合理的非遞增加權（0–100 整數）。");return;}syncWeights();render();};E("twWeightReset").onclick=()=>{weightSet(weightDefault);syncWeights();render();};E("twTierExport").onclick=tierExportTW;E("twTrendExport").onclick=()=>downloadCanvas(E("twTrendChart"),"taiwan-trend.png");window.addEventListener("resize",()=>{if(activePage==="twAnalysis"&&tab==="trend")drawTrend();});
 
  let detailId="",detailTicket=0,detailData=null,detailBusy=false,imageTicket=0,imageTarget=null,imageDraft=null,imageUrl="",imageBusy=false;
+ let thumbGeneration=0,thumbQueue=[],thumbActive=0;
+ const thumbCache=new Map(),thumbPending=new Map(),thumbUrls=new Set();
+ function resetThumbs(){
+  thumbGeneration++;thumbQueue=[];thumbCache.clear();thumbPending.clear();
+  for(const url of thumbUrls)URL.revokeObjectURL(url);thumbUrls.clear();
+ }
+ function thumbCurrent(g,id,epoch){return g===thumbGeneration&&id===detailId&&epoch===sessionEpoch&&activePage==="twDetail";}
+ function pumpThumbs(){
+  while(thumbActive<2&&thumbQueue.length){
+   const task=thumbQueue.shift();if(!thumbCurrent(task.g,task.id,task.epoch))continue;
+   thumbActive++;runThumb(task).finally(()=>{thumbActive--;pumpThumbs();});
+  }
+ }
+ async function runThumb(t){
+  const {g,id,epoch,slot,button,img,status}=t;
+  const key=id+":"+slot;
+  try{
+   const p=imageCall("read",{event_id:id,slot},true);thumbPending.set(key,p);
+   const blob=await p;if(!thumbCurrent(g,id,epoch)||!button.isConnected)return;
+   if(!blob.size||blob.type!=="image/jpeg")throw Error("圖片格式異常");
+   thumbCache.set(key,blob);const url=URL.createObjectURL(blob);thumbUrls.add(url);
+   img.onload=()=>{if(thumbCurrent(g,id,epoch)){img.hidden=false;status.hidden=true;}};
+   img.onerror=()=>{if(thumbCurrent(g,id,epoch)){img.hidden=true;status.hidden=false;status.textContent="縮圖無法顯示，點此查看";}};
+   img.src=url;
+  }catch(e){if(thumbCurrent(g,id,epoch)&&button.isConnected)status.textContent="縮圖暫時無法讀取，點此查看";}
+  finally{if(thumbCurrent(g,id,epoch))thumbPending.delete(key);}
+ }
+ function addThumb(card,id,slot,name){
+  const button=el("button",undefined,"tw-deck-thumb");button.type="button";button.setAttribute("aria-label","放大查看 "+name+" 卡表");button.onclick=()=>openImage(slot,false);
+  const img=el("img");img.alt=name+" 卡表縮圖";img.hidden=true;img.decoding="async";
+  const status=el("span","載入卡表縮圖…","muted");button.append(img,status);card.append(button);
+  thumbQueue.push({g:thumbGeneration,id,epoch:sessionEpoch,slot,button,img,status});
+ }
  async function imageCall(action,payload={},binary=false){
   await refreshCredential();if(!canResearch()||!credential?.Authorization)throw Error("需授權會員登入");
   const res=await fetch(BASE+"/functions/v1/tw-report-images",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json",...credential},body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(60000)});
@@ -91,8 +124,8 @@
  }
  function openDetail(id){if(!/^\d{3,12}$/.test(String(id)))return;detailId=String(id);showPage("twDetail");}
  function resetImage(){imageTicket++;imageTarget=null;imageDraft=null;imageBusy=false;if(imageUrl)URL.revokeObjectURL(imageUrl);imageUrl="";E("twImagePreview").removeAttribute("src");E("twImagePreview").hidden=true;E("twImageFile").value="";E("twImageFile").disabled=false;E("twImageSave").disabled=true;E("twImageControls").hidden=true;txt("twImageStatus","");if(E("twImageDialog").open)E("twImageDialog").close();}
- function closeDetail(){detailTicket++;detailData=null;resetImage();}
- async function loadDetail(){const id=detailId,mine=++detailTicket,epoch=sessionEpoch;if(!id||!canResearch())return;detailData=null;E("twDetailRows").replaceChildren();E("twDetailOfficial").replaceChildren();txt("twDetailTitle","台灣賽事詳情");txt("twDetailMeta","");txt("twDetailStatus","正在讀取賽事…");for(const i of ["twDetailCount","twDetailImages","twDetailAttendance"])txt(i,"—");
+ function closeDetail(){detailTicket++;detailData=null;resetThumbs();resetImage();}
+ async function loadDetail(){const id=detailId,mine=++detailTicket,epoch=sessionEpoch;resetThumbs();if(!id||!canResearch())return;detailData=null;E("twDetailRows").replaceChildren();E("twDetailOfficial").replaceChildren();txt("twDetailTitle","台灣賽事詳情");txt("twDetailMeta","");txt("twDetailStatus","正在讀取賽事…");for(const i of ["twDetailCount","twDetailImages","twDetailAttendance"])txt(i,"—");
   try{const v=await imageCall("detail",{event_id:id});if(mine!==detailTicket||epoch!==sessionEpoch||activePage!=="twDetail"||id!==detailId)return;detailData=v;renderDetailTW();}
   catch(e){if(mine===detailTicket&&epoch===sessionEpoch&&activePage==="twDetail")txt("twDetailStatus","讀取失敗："+e.message+"；可按右上重新讀取。");}
  }
@@ -101,6 +134,7 @@
   txt("twDetailTitle",r.venue+"｜"+leagues[r.league]+"聯盟賽");txt("twDetailMeta",r.event_date+"｜"+r.region+"｜"+divisions[r.division]+"｜活動 ID "+r.event_id);txt("twDetailStatus","已收錄 "+r.rows.length+" 筆入賞牌型。"+(detailData.image_error?"｜圖片功能暫時無法讀取："+detailData.image_error+"；請重新讀取。":""));txt("twDetailCount",r.rows.length);txt("twDetailImages",detailData.image_error?"暫時無法讀取":images.size+" / "+r.rows.length);txt("twDetailAttendance",(r.attendance??"未知")+" / "+(r.capacity??"未知"));E("twDetailOfficial").replaceChildren(officialLink(r.event_id));
   const seen={};for(const [slot,row] of r.rows.entries()){seen[row.band]=(seen[row.band]||0)+1;const count=r.rows.filter(x=>x.band===row.band).length,rank=ranks[row.band]+(count>1?"（"+seen[row.band]+"/"+count+"）":""),has=images.has(slot),card=el("article",undefined,"browser-deck-card tw-detail-deck"),head=el("div",undefined,"browser-card-head");
    head.append(el("span",rank,"browser-division"),el("span",detailData.image_error?"圖片狀態未知":has?"已有卡表圖片":"尚無卡表圖片",has?"browser-complete":"muted"));card.append(head,el("strong",row.archetype,"browser-event-title"));if(row.original_archetype!==undefined)card.append(el("small","原始戰報："+row.original_archetype,"muted"));
+   if(has&&!detailData.image_error)addThumb(card,r.event_id,slot,row.archetype);
    const actions=el("div",undefined,"row");
    if(has){const view=el("button","查看卡表");view.type="button";view.onclick=()=>openImage(slot,false);actions.append(view);}
    if(role==="admin"&&!detailData.image_error){const upload=el("button",has?"更換圖片":"匯入圖片");upload.type="button";upload.onclick=()=>openImage(slot,true);actions.append(upload);if(has){const remove=el("button","移除圖片");remove.type="button";remove.onclick=()=>removeImage(slot);actions.append(remove);}}
@@ -109,6 +143,7 @@
    }
    card.append(actions);root.append(card);
   }
+  pumpThumbs();
  }
  function showImageBlob(blob){if(imageUrl)URL.revokeObjectURL(imageUrl);imageUrl=URL.createObjectURL(blob);E("twImagePreview").src=imageUrl;E("twImagePreview").hidden=false;}
  function editName(card,actions,slot,row){
@@ -131,7 +166,7 @@
   panel.onsubmit=e=>{e.preventDefault();apply(input.value);};
  }
  async function openImage(slot,edit){if(!detailData||detailData.image_error||detailBusy||activePage!=="twDetail"||edit&&role!=="admin")return;const row=detailData.event.rows[slot];if(!row)return;resetImage();const id=detailId,replace=detailData.images.some(x=>x.slot===slot),mine=++imageTicket,epoch=sessionEpoch;imageTarget={id,slot,replace,edit};txt("twImageTitle",ranks[row.band]+"｜"+row.archetype);E("twImageControls").hidden=!edit;E("twImageDialog").showModal();
-  if(!edit||replace){txt("twImageStatus","正在讀取圖片…");try{const blob=await imageCall("read",{event_id:id,slot},true);if(mine!==imageTicket||epoch!==sessionEpoch||imageDraft||!E("twImageDialog").open)return;showImageBlob(blob);txt("twImageStatus",edit?"目前圖片；選擇新圖後才會更換。":"");}catch(e){if(mine===imageTicket&&epoch===sessionEpoch&&!imageDraft)txt("twImageStatus",e.message);}}
+  if(!edit||replace){txt("twImageStatus","正在讀取圖片…");try{const key=id+":"+slot;const blob=thumbCache.get(key)||await (thumbPending.get(key)||imageCall("read",{event_id:id,slot},true));if(mine!==imageTicket||epoch!==sessionEpoch||imageDraft||!E("twImageDialog").open)return;showImageBlob(blob);txt("twImageStatus",edit?"目前圖片；選擇新圖後才會更換。":"");}catch(e){if(mine===imageTicket&&epoch===sessionEpoch&&!imageDraft)txt("twImageStatus",e.message);}}
   else txt("twImageStatus","請選擇或貼上卡表圖片。");
  }
  async function prepareImage(file){const target=imageTarget;if(!target?.edit||role!=="admin"||imageBusy||!E("twImageDialog").open)return;const mine=++imageTicket,epoch=sessionEpoch;imageDraft=null;E("twImageSave").disabled=true;txt("twImageStatus","正在處理圖片…");if(!file||!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>20*1024*1024){txt("twImageStatus","請選擇 20 MB 以內的 PNG、JPEG 或 WebP。");return;}

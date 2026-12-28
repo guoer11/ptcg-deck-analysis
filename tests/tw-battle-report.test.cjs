@@ -18,7 +18,7 @@ for(const id of ["twReportRaw","twReportPreview","twReportSave","twLeague","twTi
 assert.match(html,/data-page="twAnalysis"/);assert.match(html,/id="twReportImport" data-admin hidden/);
 assert.match(ui,/tierLevel\(g,leader,mode\)/);assert.match(ui,/trendComparison\(a,b,m\)/);
 assert.match(api,/a\.role!=="admin"/);assert.match(api,/resolution=ignore-duplicates/);assert.match(api,/\/auth\/v1\/user/);
-assert.match(app,/typeof twReportReset==="function"/);assert.match(app,/SITE_RELEASE="6\.2\.0"/);
+assert.match(app,/typeof twReportReset==="function"/);assert.match(app,/SITE_RELEASE="6\.2\.1"/);
 assert(!ui.includes("innerHTML"));console.log("PASS: Taiwan view integration, Japanese shared statistics, admin writer and duplicate protection");
 
 assert.match(html,/<div id="twReportList" class="browser-grid">/);
@@ -37,3 +37,11 @@ assert.match(ui,/修改牌組名稱/);
 assert.match(ui,/imageCall\("rename"/);
 assert.match(api,/rows:rows\.map\(effectiveReport\)/);
 assert.match(api,/select=event_id,rows&event_id=in/);
+
+assert.match(ui,/if\(has&&!detailData\.image_error\)addThumb/);
+assert.match(ui,/thumbActive<2/);
+assert.match(ui,/thumbCache\.get\(key\)/);
+assert.match(ui,/function closeDetail\(\)\{detailTicket\+\+;detailData=null;resetThumbs/);
+assert.match(ui,/URL\.revokeObjectURL\(url\)/);
+assert.match(fs.readFileSync("layout.css","utf8"),/\.tw-deck-thumb img\{[^}]*object-fit:contain/);
+console.log("PASS: authenticated image previews, two concurrent reads, full image proportions, cleanup and modal cache reuse");
