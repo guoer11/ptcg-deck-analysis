@@ -21,6 +21,7 @@ const navCardInputs=["researchMarket","researchSeries","researchQuery","research
 function navCapture(){
  const s={page:activePage,scroll:window.scrollY,international:typeof intNavCapture==="function"?intNavCapture():null,dialogs:navDialogs.filter(x=>$(x.id).open).map(x=>({...x,scroll:$(x.id).scrollTop}))};
  if(typeof prCapture==="function")s.player=prCapture();
+ if(s.page==="twDetail"&&typeof twReportDetailTarget==="function")s.twEvent=twReportDetailTarget();
  if(s.page==="jp")s.browser={mode:browserMode,group:browserGroup,sub:browserSubgroup,offset:browserOffset,data:browserData,key:browserKey,inputs:navInputs(navBrowserInputs)};
  if(s.page==="eventDetail")s.event={target:eventDetailTarget,current:current&&Number(current.event.event_id)===Number(eventDetailTarget?.event_id)?current:null,search:$("deckSearch").value,byId:new Map(catalogById),byName:new Map(catalogByName),manual:new Map(manualNames)};
  if(s.page==="analysis"&&canResearch()){
@@ -31,7 +32,7 @@ function navCapture(){
  if(s.page==="cards")s.cards={inputs:navInputs(navCardInputs),mode:researchMode,family:researchFamily,offset:researchOffset,total:researchTotal,rows:navNodes("researchGrid"),products:navNodes("researchProducts"),texts:navTexts(["researchStatus","researchPageText"]),series:navOptions("researchSeries"),prev:$("researchPrev").disabled,next:$("researchNext").disabled,raw:$("researchQuery").dataset.rawName};
  return s;
 }
-function navRouteKey(s){return JSON.stringify([s.page,s.event?.target?.event_id,s.browser?.mode,s.browser?.group,s.analysis?.tab,s.analysis?.tab==="tier"?s.analysis.group:"",s.cards?.mode,s.international?.event,s.international?.division,s.international?.mode,s.international?.deckKey,s.player?.key]);}
+function navRouteKey(s){return JSON.stringify([s.page,s.twEvent,s.event?.target?.event_id,s.browser?.mode,s.browser?.group,s.analysis?.tab,s.analysis?.tab==="tier"?s.analysis.group:"",s.cards?.mode,s.international?.event,s.international?.division,s.international?.mode,s.international?.deckKey,s.player?.key]);}
 function navKey(s){return JSON.stringify([navRouteKey(s),s.dialogs.map(x=>x.id)]);}
 function navHistoryState(entry){return {ptcgNav:navToken,id:entry.id,depth:entry.depth};}
 let navDockTarget=null,navReturnFrame=0;
@@ -147,6 +148,7 @@ openResearchCard=function(...args){return navDialog("researchModal",()=>navOpenR
 crossUsageOpen=function(...args){return navDialog("crossUsageDialog",()=>navOpenUsage(...args));};
 async function navRestorePage(s){
  const visited=navSeen.has(s.page);
+ if(s.page==="twDetail"&&typeof twReportSetDetailTarget==="function")twReportSetDetailTarget(s.twEvent);
  if(s.page==="eventDetail"&&s.event?.target){
   const e=s.event;
   if(e.current){eventLoadTicket++;eventMappingTicket++;eventDetailTarget=e.target;current=e.current;catalogById=new Map(e.byId);catalogByName=new Map(e.byName);manualNames=new Map(e.manual);$("deckSearch").value=e.search;navBaseShow(s.page,{restore:true});renderDetail();renderAnalysisEvents();$("eventDetailStatus").textContent="已載入 "+current.results.length+" 筆排名｜"+current.decks.length+" 副完整牌組";$("eventDetailRetry").hidden=true;$("eventMappingStatus").textContent="";if(current.deckLabelState==="loading")loadEventDeckLabels(current).catch(()=>{});}

@@ -18,5 +18,15 @@ for(const id of ["twReportRaw","twReportPreview","twReportSave","twLeague","twTi
 assert.match(html,/data-page="twAnalysis"/);assert.match(html,/id="twReportImport" data-admin hidden/);
 assert.match(ui,/tierLevel\(g,leader,mode\)/);assert.match(ui,/trendComparison\(a,b,m\)/);
 assert.match(api,/a\.role!=="admin"/);assert.match(api,/resolution=ignore-duplicates/);assert.match(api,/\/auth\/v1\/user/);
-assert.match(app,/typeof twReportReset==="function"/);assert.match(app,/SITE_RELEASE="6\.0\.0"/);
+assert.match(app,/typeof twReportReset==="function"/);assert.match(app,/SITE_RELEASE="6\.1\.0"/);
 assert(!ui.includes("innerHTML"));console.log("PASS: Taiwan view integration, Japanese shared statistics, admin writer and duplicate protection");
+
+assert.match(html,/<div id="twReportList" class="browser-grid">/);
+assert(html.indexOf('id="twReportImport"')>html.indexOf('data-view="sync"'));
+assert(html.indexOf('id="twReportImport"')<html.indexOf('data-view="members"'));
+assert.match(ui,/eventDateHeader\(date,leagues\[r\.league\]/);
+assert.match(ui,/openDetail\(r\.event_id\)/);
+assert.match(ui,/tw-report-images/);
+assert.match(html,/data-view="twDetail"/);
+assert.match(ui,/prepareImage\(file\)/);
+console.log("PASS: Taiwan reports relocated, shared event card layout, detail and image controls");
