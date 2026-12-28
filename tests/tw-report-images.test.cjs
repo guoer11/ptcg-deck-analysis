@@ -1,12 +1,13 @@
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const code=fs.readFileSync("supabase/functions/tw-report-images/index.ts","utf8");
-let handler,role="admin",bucket=null,files=new Map(),calls=[],listFailure=false;
+let handler,role="admin",bucket=null,files=new Map(),calls=[],listFailure=false,overrides={};
 const response=(data,status=200)=>Response.json(data,{status});
 const mock=async(url,opt={})=>{const path=url.replace("https://mock.invalid",""),method=opt.method||"GET";calls.push([path,method]);
  if(path==="/auth/v1/user")return response({id:"test"});
  if(path.endsWith("/analysis_access_v530"))return response({role});
  if(path.endsWith("/analysis_api_rate_allow"))return response(true);
- if(path.startsWith("/rest/v1/tw_battle_report_v600?"))return response([{event_id:"72712",rows:[{band:1,archetype:"test"},{band:4,archetype:"test"},{band:4,archetype:"test"}]}]);
+ if(path.endsWith("/tw_report_rename_v610")){const p=JSON.parse(opt.body);if(p.p_name===null||p.p_name==="test")delete overrides[p.p_slot];else overrides[p.p_slot]=p.p_name;return response(true);}
+ if(path.startsWith("/rest/v1/tw_battle_report_v600?"))return response([{event_id:"72712",name_overrides:overrides,rows:[{band:1,archetype:"test"},{band:4,archetype:"test"},{band:4,archetype:"test"}]}]);
  if(path==="/storage/v1/bucket/tw-battle-report-images")return response({message:"Bucket not found"},400);
  if(path==="/storage/v1/bucket"&&method==="GET")return listFailure?response({},503):response(bucket?[bucket]:[]);
  if(path==="/storage/v1/bucket"&&method==="POST"){bucket=JSON.parse(opt.body);return response({});}
@@ -32,5 +33,9 @@ const request=(action,p={},auth=true)=>handler(new Request("https://mock.invalid
  assert.equal((await request("save",{slot:1,image,replace:true,confirm:true})).status,200);
  role="member";r=await request("detail");assert.equal((await r.json()).images.length,2);r=await request("read",{slot:1});assert.equal(r.headers.get("content-type"),"image/jpeg");assert.equal((await request("remove",{slot:1,confirm:true})).status,403);
  role="admin";assert.equal((await request("remove",{slot:1,confirm:true})).status,200);assert.equal(files.size,1);assert(files.has("2.jpg"));
+ role="member";assert.equal((await request("rename",{slot:1,name:"紅錘多龍",confirm:true})).status,403);
+ role="admin";assert.equal((await request("rename",{slot:3,name:"紅錘多龍",confirm:true})).status,400);assert.equal((await request("rename",{slot:1,name:" ",confirm:true})).status,400);assert.equal((await request("rename",{slot:1,name:"紅錘多龍",confirm:true})).status,200);
+ r=await request("detail");let renamed=await r.json();assert.equal(renamed.event.rows[1].archetype,"紅錘多龍");assert.equal(renamed.event.rows[1].original_archetype,"test");assert.equal(renamed.event.rows[2].archetype,"test");assert.equal(renamed.images.length,1);
+ assert.equal((await request("rename",{slot:1,name:null,confirm:true})).status,200);r=await request("detail");assert.equal((await r.json()).event.rows[1].archetype,"test");
  console.log("PASS: auth, private bucket, no creation on read, same-rank separate slots, duplicate guard, replacement, read and removal");
 })().catch(e=>{console.error(e);process.exitCode=1;});

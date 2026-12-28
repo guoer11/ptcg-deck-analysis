@@ -26,7 +26,11 @@ async function ensureBucket(){
  if(!await bucketInfo())throw Error("私人圖片空間未建立（HTTP "+status+"）");
 }
 function jpeg(s){if(typeof s!=="string"||s.length>Math.ceil(MAX/3)*4||!/^[A-Za-z0-9+/]+={0,2}$/.test(s))return null;let b;try{b=Uint8Array.from(atob(s),x=>x.charCodeAt(0));}catch{return null;}if(b.length<8||b.length>MAX||b[0]!==255||b[1]!==216||b[2]!==255||b[b.length-2]!==255||b[b.length-1]!==217)return null;return b;}
-async function report(eventId){const rows=await json("/rest/v1/tw_battle_report_v600?select=event_id,event_date,league,division,venue,region,title,capacity,attendance,rows,created_at&event_id=eq."+eventId+"&limit=1");return rows[0]||null;}
+function effectiveReport(event){
+ const {name_overrides,...rest}=event;
+ return {...rest,rows:event.rows.map((row,slot)=>{const name=name_overrides?.[String(slot)];return typeof name==="string"&&name!==row.archetype?{...row,original_archetype:row.archetype,archetype:name}:row;})};
+}
+async function report(eventId){const rows=await json("/rest/v1/tw_battle_report_v600?select=event_id,event_date,league,division,venue,region,title,capacity,attendance,rows,name_overrides,created_at&event_id=eq."+eventId+"&limit=1");return rows[0]||null;}
 async function imageSlots(id,len){if(!await bucketInfo())return [];const rows=await json("/storage/v1/object/list/"+BUCKET,{prefix:id,limit:100,offset:0,sortBy:{column:"name",order:"asc"}});if(!Array.isArray(rows))throw Error("圖片清單異常");return rows.filter(x=>/^(?:[0-9]|1[0-5])\.jpg$/.test(x.name)&&Number(x.name.slice(0,-4))<len).map(x=>({slot:Number(x.name.slice(0,-4)),updated_at:x.updated_at||null,bytes:Number(x.metadata?.size)||null}));}
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
@@ -36,12 +40,19 @@ Deno.serve(async(req)=>{
   const cap=Math.ceil(MAX/3)*4+4096;if(Number(req.headers.get("content-length")||0)>cap)return reply({error:"圖片超過 2 MB"},413);
   const text=await req.text();if(text.length>cap)return reply({error:"圖片超過 2 MB"},413);
   let p;try{p=JSON.parse(text);}catch{return reply({error:"格式錯誤"},400);}
-  if(!p||typeof p!=="object"||typeof p.event_id!=="string"||!/^\d{3,12}$/.test(p.event_id)||!["detail","read","save","remove"].includes(p.action))return reply({error:"賽事或操作無效"},400);
-  if(["save","remove"].includes(p.action)&&a.role!=="admin")return reply({error:"僅管理者可管理圖片"},403);
+  if(!p||typeof p!=="object"||typeof p.event_id!=="string"||!/^\d{3,12}$/.test(p.event_id)||!["detail","read","save","remove","rename"].includes(p.action))return reply({error:"賽事或操作無效"},400);
+  if(["save","remove","rename"].includes(p.action)&&a.role!=="admin")return reply({error:"僅管理者可修改牌組名稱及圖片"},403);
   if(await json("/rest/v1/rpc/analysis_api_rate_allow",{p_user:a.id,p_scope:"jp-research",p_cost:5})!==true)return reply({error:"查詢頻率過高"},429);
   const id=p.event_id,event=await report(id);if(!event)return reply({error:"查無已收錄賽事"},404);
-  if(p.action==="detail"){try{return reply({event,images:await imageSlots(id,event.rows.length),image_error:null});}catch(e){return reply({event,images:[],image_error:String(e?.message||"圖片清單暫時無法讀取").slice(0,180)});}}
+  if(p.action==="detail"){const display=effectiveReport(event);try{return reply({event:display,images:await imageSlots(id,event.rows.length),image_error:null});}catch(e){return reply({event:display,images:[],image_error:String(e?.message||"圖片清單暫時無法讀取").slice(0,180)});}}
   if(!Number.isInteger(p.slot)||p.slot<0||p.slot>=event.rows.length||p.slot>15)return reply({error:"入賞牌組位置錯誤"},400);
+  if(p.action==="rename"){
+   if(p.confirm!==true||p.name!==null&&(typeof p.name!=="string"||p.name.trim().length<1||Array.from(p.name.trim()).length>80||/[\x00-\x1f\x7f-\x9f<>]/.test(p.name)))return reply({error:"請輸入 1～80 字的牌組名稱"},400);
+   const name=p.name===null?null:p.name.trim();
+   const ok=await json("/rest/v1/rpc/tw_report_rename_v610",{p_event_id:id,p_slot:p.slot,p_name:name});
+   if(ok!==true)return reply({error:"未找到該筆牌組"},404);
+   return reply({saved:true,slot:p.slot});
+  }
   const path=BUCKET+"/"+id+"/"+p.slot+".jpg";
   if(p.action==="read"){
    if(!await bucketInfo())return reply({error:"尚未匯入卡表圖片"},404);

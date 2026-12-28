@@ -6,7 +6,11 @@ const table="tw_battle_report_v600";
 async function db(path:string,body?:unknown,prefer?:string){const r=await fetch(BASE+"/rest/v1/"+path,{method:body===undefined?"GET":"POST",headers:{apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json",...(prefer?{Prefer:prefer}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(15000)});if(!r.ok){await r.body?.cancel();throw Error("資料庫 HTTP "+r.status);}return await r.json();}
 async function auth(req:Request){const bearer=req.headers.get("authorization");if(!bearer?.startsWith("Bearer "))return null;const r=await fetch(BASE+"/auth/v1/user",{headers:{apikey:KEY,Authorization:bearer},signal:AbortSignal.timeout(10000)});if(!r.ok){await r.body?.cancel();return null;}const u=await r.json(),a=await db("rpc/analysis_access_v530",{p_user:u.id});return ["admin","member"].includes(a?.role)?{id:u.id,role:a.role}:null;}
 async function schedule(){const r=await fetch("https://guoer11.github.io/ptcg-ranking/data/tournaments.json",{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error("排名站賽程讀取失敗 HTTP "+r.status);const t=await r.text();if(t.length>15000000)throw Error("排名站賽程過大");return scheduleEvents(JSON.parse(t));}
-const fields="event_id,event_date,league,division,venue,region,title,capacity,attendance,rows,created_at";
+function effectiveReport(event){
+ const {name_overrides,...rest}=event;
+ return {...rest,rows:event.rows.map((row,slot)=>{const name=name_overrides?.[String(slot)];return typeof name==="string"&&name!==row.archetype?{...row,original_archetype:row.archetype,archetype:name}:row;})};
+}
+const fields="event_id,event_date,league,division,venue,region,title,capacity,attendance,rows,name_overrides,created_at";
 async function existing(ids:string[]){if(!ids.length)return [];return await db(table+"?select=event_id,rows&event_id=in.("+[...new Set(ids)].join(",")+")&limit=1000");}
 async function types(){const [decks,families,members]=await Promise.all([db("research_deck_type?select=key,label,parent_key,image_url,secondary_image_url&retired=eq.false&limit=1000"),db("research_tier_family?select=key,label,image_url,secondary_image_url&limit=1000"),db("research_tier_family_member?select=group_key,family_key&limit=1000")]);return {decks,families,members};}
 Deno.serve(async(req)=>{
@@ -19,7 +23,7 @@ Deno.serve(async(req)=>{
  if(await db("rpc/analysis_api_rate_allow",{p_user:a.id,p_scope:"jp-research",p_cost:5})!==true)return reply({error:"請稍後再試"},429);
  if(p.action==="list"){
   if(!Object.hasOwn(LEAGUES,p.league)||!dateOK(p.start)||!dateOK(p.end)||p.start>p.end||p.end>todayTW()||(Date.parse(p.end)-Date.parse(p.start))/86400000>730)return reply({error:"查詢條件錯誤"},400);
-  const rows=[];for(let offset=0;offset<5000;offset+=500){const chunk=await db(table+"?select="+fields+"&league=eq."+p.league+"&event_date=gte."+p.start+"&event_date=lte."+p.end+"&order=event_date.desc,event_id.asc&limit=500&offset="+offset);rows.push(...chunk);if(chunk.length<500)return reply({rows,...await types()});}
+  const rows=[];for(let offset=0;offset<5000;offset+=500){const chunk=await db(table+"?select="+fields+"&league=eq."+p.league+"&event_date=gte."+p.start+"&event_date=lte."+p.end+"&order=event_date.desc,event_id.asc&limit=500&offset="+offset);rows.push(...chunk);if(chunk.length<500)return reply({rows:rows.map(effectiveReport),...await types()});}
   return reply({error:"資料超過 5000 場，請縮小日期"},400);
  }
  if(!["preview","save"].includes(p.action))return reply({error:"未知操作"},400);
