@@ -30,3 +30,5 @@ assert.match(ui,/tw-report-images/);
 assert.match(html,/data-view="twDetail"/);
 assert.match(ui,/prepareImage\(file\)/);
 console.log("PASS: Taiwan reports relocated, shared event card layout, detail and image controls");
+
+assert.match(ui,/detailData\.image_error/);

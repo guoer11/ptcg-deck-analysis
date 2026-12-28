@@ -8,8 +8,23 @@ async function request(path,method="GET",body,extra={}){
 }
 async function json(path,body){const r=await request(path,body===undefined?"GET":"POST",body===undefined?undefined:JSON.stringify(body),{"Content-Type":"application/json"});if(!r.ok){await r.body?.cancel();throw Error("資料服務 HTTP "+r.status);}return r.json();}
 async function authenticate(req){const bearer=req.headers.get("authorization");if(!bearer?.startsWith("Bearer "))return null;const r=await request("/auth/v1/user","GET",undefined,{Authorization:bearer});if(!r.ok){await r.body?.cancel();return null;}const u=await r.json(),a=await json("/rest/v1/rpc/analysis_access_v530",{p_user:u.id});return ["admin","member"].includes(a?.role)?{id:u.id,role:a.role}:null;}
-async function bucketInfo(){const r=await request("/storage/v1/bucket/"+BUCKET);if(r.status===404){await r.body?.cancel();return null;}if(!r.ok){await r.body?.cancel();throw Error("圖片儲存空間 HTTP "+r.status);}const b=await r.json();if(b.public!==false||b.id!==BUCKET||Number(b.file_size_limit)!==MAX||!Array.isArray(b.allowed_mime_types)||b.allowed_mime_types.length!==1||b.allowed_mime_types[0]!=="image/jpeg")throw Error("圖片儲存空間設定不符，已停止");return b;}
-async function ensureBucket(){if(await bucketInfo())return;const r=await request("/storage/v1/bucket","POST",JSON.stringify({id:BUCKET,name:BUCKET,public:false,file_size_limit:MAX,allowed_mime_types:["image/jpeg"]}),{"Content-Type":"application/json"});if(!r.ok&&r.status!==409){await r.body?.cancel();throw Error("建立私人圖片空間 HTTP "+r.status);}await r.body?.cancel();if(!await bucketInfo())throw Error("私人圖片空間未建立");}
+async function bucketInfo(){
+ // List buckets using server credentials: an absent bucket is a successful empty match,
+ // not a guess based on a generic 400 or 404 from the individual bucket endpoint.
+ const r=await request("/storage/v1/bucket");if(!r.ok){await r.body?.cancel();throw Error("圖片儲存空間 HTTP "+r.status);}
+ const list=await r.json();if(!Array.isArray(list))throw Error("圖片儲存空間清單異常");
+ const b=list.find(x=>x.id===BUCKET);if(!b)return null;
+ if(b.public!==false||Number(b.file_size_limit)!==MAX||!Array.isArray(b.allowed_mime_types)||b.allowed_mime_types.length!==1||b.allowed_mime_types[0]!=="image/jpeg")throw Error("圖片儲存空間設定不符，已停止");
+ return b;
+}
+async function ensureBucket(){
+ if(await bucketInfo())return;
+ const r=await request("/storage/v1/bucket","POST",JSON.stringify({id:BUCKET,name:BUCKET,public:false,file_size_limit:MAX,allowed_mime_types:["image/jpeg"]}),{"Content-Type":"application/json"});
+ const status=r.status;await r.body?.cancel();
+ // A parallel creation may return 400 or 409; only accept a separately verified private bucket.
+ if(!r.ok&&status!==400&&status!==409)throw Error("建立私人圖片空間 HTTP "+status);
+ if(!await bucketInfo())throw Error("私人圖片空間未建立（HTTP "+status+"）");
+}
 function jpeg(s){if(typeof s!=="string"||s.length>Math.ceil(MAX/3)*4||!/^[A-Za-z0-9+/]+={0,2}$/.test(s))return null;let b;try{b=Uint8Array.from(atob(s),x=>x.charCodeAt(0));}catch{return null;}if(b.length<8||b.length>MAX||b[0]!==255||b[1]!==216||b[2]!==255||b[b.length-2]!==255||b[b.length-1]!==217)return null;return b;}
 async function report(eventId){const rows=await json("/rest/v1/tw_battle_report_v600?select=event_id,event_date,league,division,venue,region,title,capacity,attendance,rows,created_at&event_id=eq."+eventId+"&limit=1");return rows[0]||null;}
 async function imageSlots(id,len){if(!await bucketInfo())return [];const rows=await json("/storage/v1/object/list/"+BUCKET,{prefix:id,limit:100,offset:0,sortBy:{column:"name",order:"asc"}});if(!Array.isArray(rows))throw Error("圖片清單異常");return rows.filter(x=>/^(?:[0-9]|1[0-5])\.jpg$/.test(x.name)&&Number(x.name.slice(0,-4))<len).map(x=>({slot:Number(x.name.slice(0,-4)),updated_at:x.updated_at||null,bytes:Number(x.metadata?.size)||null}));}
@@ -25,7 +40,7 @@ Deno.serve(async(req)=>{
   if(["save","remove"].includes(p.action)&&a.role!=="admin")return reply({error:"僅管理者可管理圖片"},403);
   if(await json("/rest/v1/rpc/analysis_api_rate_allow",{p_user:a.id,p_scope:"jp-research",p_cost:5})!==true)return reply({error:"查詢頻率過高"},429);
   const id=p.event_id,event=await report(id);if(!event)return reply({error:"查無已收錄賽事"},404);
-  if(p.action==="detail")return reply({event,images:await imageSlots(id,event.rows.length)});
+  if(p.action==="detail"){try{return reply({event,images:await imageSlots(id,event.rows.length),image_error:null});}catch(e){return reply({event,images:[],image_error:String(e?.message||"圖片清單暫時無法讀取").slice(0,180)});}}
   if(!Number.isInteger(p.slot)||p.slot<0||p.slot>=event.rows.length||p.slot>15)return reply({error:"入賞牌組位置錯誤"},400);
   const path=BUCKET+"/"+id+"/"+p.slot+".jpg";
   if(p.action==="read"){

@@ -1,13 +1,14 @@
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const code=fs.readFileSync("supabase/functions/tw-report-images/index.ts","utf8");
-let handler,role="admin",bucket=null,files=new Map(),calls=[];
+let handler,role="admin",bucket=null,files=new Map(),calls=[],listFailure=false;
 const response=(data,status=200)=>Response.json(data,{status});
 const mock=async(url,opt={})=>{const path=url.replace("https://mock.invalid",""),method=opt.method||"GET";calls.push([path,method]);
  if(path==="/auth/v1/user")return response({id:"test"});
  if(path.endsWith("/analysis_access_v530"))return response({role});
  if(path.endsWith("/analysis_api_rate_allow"))return response(true);
  if(path.startsWith("/rest/v1/tw_battle_report_v600?"))return response([{event_id:"72712",rows:[{band:1,archetype:"test"},{band:4,archetype:"test"},{band:4,archetype:"test"}]}]);
- if(path==="/storage/v1/bucket/tw-battle-report-images")return bucket?response(bucket):response({},404);
+ if(path==="/storage/v1/bucket/tw-battle-report-images")return response({message:"Bucket not found"},400);
+ if(path==="/storage/v1/bucket"&&method==="GET")return listFailure?response({},503):response(bucket?[bucket]:[]);
  if(path==="/storage/v1/bucket"&&method==="POST"){bucket=JSON.parse(opt.body);return response({});}
  if(path==="/storage/v1/object/list/tw-battle-report-images")return response([...files.keys()].map(name=>({name,metadata:{size:8}})));
  if(path.startsWith("/storage/v1/object/authenticated/")){const name=path.split("/").pop();return files.has(name)?new Response(files.get(name),{headers:{"Content-Type":"image/jpeg"}}):response({},404);}
@@ -20,10 +21,13 @@ const request=(action,p={},auth=true)=>handler(new Request("https://mock.invalid
 (async()=>{
  assert.equal((await request("detail",{},false)).status,401);
  let r=await request("detail");assert.equal(r.status,200);assert.deepEqual((await r.json()).images,[]);assert.equal(bucket,null);
+ listFailure=true;r=await request("detail");assert.equal(r.status,200);let failed=await r.json();assert.equal(failed.event.rows.length,3);assert.match(failed.image_error,/503/);assert.equal(bucket,null);listFailure=false;
+ assert(!calls.some(([p])=>p==="/storage/v1/bucket/tw-battle-report-images"));
  const image=Buffer.from([255,216,255,0,0,0,255,217]).toString("base64");
  role="member";assert.equal((await request("save",{slot:1,image,replace:false,confirm:true})).status,403);assert.equal(bucket,null);
  role="admin";assert.equal((await request("save",{slot:3,image,replace:false,confirm:true})).status,400);assert.equal((await request("save",{slot:1,image:"PHN2Zz4=",replace:false,confirm:true})).status,400);assert.equal(bucket,null);
  assert.equal((await request("save",{slot:1,image,replace:false,confirm:true})).status,200);assert.equal(bucket.public,false);assert.equal(bucket.file_size_limit,2097152);
+ bucket.public=true;r=await request("detail");assert.match((await r.json()).image_error,/設定不符/);assert.equal((await request("save",{slot:0,image,replace:false,confirm:true})).status,502);bucket.public=false;
  assert.equal((await request("save",{slot:2,image,replace:false,confirm:true})).status,200);assert.equal(files.size,2);assert.equal((await request("save",{slot:1,image,replace:false,confirm:true})).status,409);
  assert.equal((await request("save",{slot:1,image,replace:true,confirm:true})).status,200);
  role="member";r=await request("detail");assert.equal((await r.json()).images.length,2);r=await request("read",{slot:1});assert.equal(r.headers.get("content-type"),"image/jpeg");assert.equal((await request("remove",{slot:1,confirm:true})).status,403);

@@ -98,17 +98,17 @@
  }
  function renderDetailTW(){
   if(!detailData||activePage!=="twDetail")return;const r=detailData.event,images=new Map(detailData.images.map(x=>[x.slot,x])),root=E("twDetailRows");root.replaceChildren();
-  txt("twDetailTitle",r.venue+"｜"+leagues[r.league]+"聯盟賽");txt("twDetailMeta",r.event_date+"｜"+r.region+"｜"+divisions[r.division]+"｜活動 ID "+r.event_id);txt("twDetailStatus","已收錄 "+r.rows.length+" 筆入賞牌型。");txt("twDetailCount",r.rows.length);txt("twDetailImages",images.size+" / "+r.rows.length);txt("twDetailAttendance",(r.attendance??"未知")+" / "+(r.capacity??"未知"));E("twDetailOfficial").replaceChildren(officialLink(r.event_id));
+  txt("twDetailTitle",r.venue+"｜"+leagues[r.league]+"聯盟賽");txt("twDetailMeta",r.event_date+"｜"+r.region+"｜"+divisions[r.division]+"｜活動 ID "+r.event_id);txt("twDetailStatus","已收錄 "+r.rows.length+" 筆入賞牌型。"+(detailData.image_error?"｜圖片功能暫時無法讀取："+detailData.image_error+"；請重新讀取。":""));txt("twDetailCount",r.rows.length);txt("twDetailImages",detailData.image_error?"暫時無法讀取":images.size+" / "+r.rows.length);txt("twDetailAttendance",(r.attendance??"未知")+" / "+(r.capacity??"未知"));E("twDetailOfficial").replaceChildren(officialLink(r.event_id));
   const seen={};for(const [slot,row] of r.rows.entries()){seen[row.band]=(seen[row.band]||0)+1;const count=r.rows.filter(x=>x.band===row.band).length,rank=ranks[row.band]+(count>1?"（"+seen[row.band]+"/"+count+"）":""),has=images.has(slot),card=el("article",undefined,"browser-deck-card tw-detail-deck"),head=el("div",undefined,"browser-card-head");
-   head.append(el("span",rank,"browser-division"),el("span",has?"已有卡表圖片":"尚無卡表圖片",has?"browser-complete":"muted"));card.append(head,el("strong",row.archetype,"browser-event-title"));
+   head.append(el("span",rank,"browser-division"),el("span",detailData.image_error?"圖片狀態未知":has?"已有卡表圖片":"尚無卡表圖片",has?"browser-complete":"muted"));card.append(head,el("strong",row.archetype,"browser-event-title"));
    const actions=el("div",undefined,"row");
    if(has){const view=el("button","查看卡表");view.type="button";view.onclick=()=>openImage(slot,false);actions.append(view);}
-   if(role==="admin"){const upload=el("button",has?"更換圖片":"匯入圖片");upload.type="button";upload.onclick=()=>openImage(slot,true);actions.append(upload);if(has){const remove=el("button","移除圖片");remove.type="button";remove.onclick=()=>removeImage(slot);actions.append(remove);}}
+   if(role==="admin"&&!detailData.image_error){const upload=el("button",has?"更換圖片":"匯入圖片");upload.type="button";upload.onclick=()=>openImage(slot,true);actions.append(upload);if(has){const remove=el("button","移除圖片");remove.type="button";remove.onclick=()=>removeImage(slot);actions.append(remove);}}
    card.append(actions);root.append(card);
   }
  }
  function showImageBlob(blob){if(imageUrl)URL.revokeObjectURL(imageUrl);imageUrl=URL.createObjectURL(blob);E("twImagePreview").src=imageUrl;E("twImagePreview").hidden=false;}
- async function openImage(slot,edit){if(!detailData||detailBusy||activePage!=="twDetail"||edit&&role!=="admin")return;const row=detailData.event.rows[slot];if(!row)return;resetImage();const id=detailId,replace=detailData.images.some(x=>x.slot===slot),mine=++imageTicket,epoch=sessionEpoch;imageTarget={id,slot,replace,edit};txt("twImageTitle",ranks[row.band]+"｜"+row.archetype);E("twImageControls").hidden=!edit;E("twImageDialog").showModal();
+ async function openImage(slot,edit){if(!detailData||detailData.image_error||detailBusy||activePage!=="twDetail"||edit&&role!=="admin")return;const row=detailData.event.rows[slot];if(!row)return;resetImage();const id=detailId,replace=detailData.images.some(x=>x.slot===slot),mine=++imageTicket,epoch=sessionEpoch;imageTarget={id,slot,replace,edit};txt("twImageTitle",ranks[row.band]+"｜"+row.archetype);E("twImageControls").hidden=!edit;E("twImageDialog").showModal();
   if(!edit||replace){txt("twImageStatus","正在讀取圖片…");try{const blob=await imageCall("read",{event_id:id,slot},true);if(mine!==imageTicket||epoch!==sessionEpoch||imageDraft||!E("twImageDialog").open)return;showImageBlob(blob);txt("twImageStatus",edit?"目前圖片；選擇新圖後才會更換。":"");}catch(e){if(mine===imageTicket&&epoch===sessionEpoch&&!imageDraft)txt("twImageStatus",e.message);}}
   else txt("twImageStatus","請選擇或貼上卡表圖片。");
  }
