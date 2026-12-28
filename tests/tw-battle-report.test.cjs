@@ -18,7 +18,7 @@ for(const id of ["twReportRaw","twReportPreview","twReportSave","twLeague","twTi
 assert.match(html,/data-page="twAnalysis"/);assert.match(html,/id="twReportImport" data-admin hidden/);
 assert.match(ui,/tierLevel\(g,leader,mode\)/);assert.match(ui,/trendComparison\(a,b,m\)/);
 assert.match(api,/a\.role!=="admin"/);assert.match(api,/resolution=ignore-duplicates/);assert.match(api,/\/auth\/v1\/user/);
-assert.match(app,/typeof twReportReset==="function"/);assert.match(app,/SITE_RELEASE="6\.3\.2"/);
+assert.match(app,/typeof twReportReset==="function"/);assert.match(app,/SITE_RELEASE="6\.3\.3"/);
 assert(!ui.includes("innerHTML"));console.log("PASS: Taiwan view integration, Japanese shared statistics, admin writer and duplicate protection");
 
 assert.match(html,/<div id="twReportList" class="browser-grid">/);
@@ -71,3 +71,7 @@ assert.match(exporter,/tierShareDraw\(ctx,s,layout,images,icon\)/);
 assert.match(exporter,/tierExportDraw\(ctx,s,layout,images\)/);
 assert.match(exporter,/tierExportExternal=null;tierExportRun\+\+/);
 console.log("PASS: Taiwan uses Japan full/share renderer, actual data dates, weighted average instead of CSP");
+
+assert(!ui.includes('card.append(el("small","原始戰報：'));
+assert(ui.includes('panel.append(el("small","原始戰報：'));
+assert(ui.includes('el("button","還原原名")'));
