@@ -18,7 +18,7 @@ for(const id of ["twReportRaw","twReportPreview","twReportSave","twLeague","twTi
 assert.match(html,/data-page="twAnalysis"/);assert.match(html,/id="twReportImport" data-admin hidden/);
 assert.match(ui,/tierLevel\(g,leader,mode\)/);assert.match(ui,/trendComparison\(a,b,m\)/);
 assert.match(api,/a\.role!=="admin"/);assert.match(api,/resolution=ignore-duplicates/);assert.match(api,/\/auth\/v1\/user/);
-assert.match(app,/typeof twReportReset==="function"/);assert.match(app,/SITE_RELEASE="6\.2\.1"/);
+assert.match(app,/typeof twReportReset==="function"/);assert.match(app,/SITE_RELEASE="6\.2\.2"/);
 assert(!ui.includes("innerHTML"));console.log("PASS: Taiwan view integration, Japanese shared statistics, admin writer and duplicate protection");
 
 assert.match(html,/<div id="twReportList" class="browser-grid">/);
@@ -45,3 +45,16 @@ assert.match(ui,/function closeDetail\(\)\{detailTicket\+\+;detailData=null;rese
 assert.match(ui,/URL\.revokeObjectURL\(url\)/);
 assert.match(fs.readFileSync("layout.css","utf8"),/\.tw-deck-thumb img\{[^}]*object-fit:contain/);
 console.log("PASS: authenticated image previews, two concurrent reads, full image proportions, cleanup and modal cache reuse");
+
+for(const key of ["JP","Intl","TW"]){assert.equal((html.match(new RegExp('id="syncRegionPanel'+key+'"','g'))||[]).length,1);assert.match(html,new RegExp('aria-controls="syncRegionPanel'+key+'"'));}
+const pos=id=>html.indexOf('id="'+id+'"');
+assert(pos("syncRegionPanelJP")<pos("jpCloudPanel")&&pos("jpCloudLegacy")<pos("syncRegionPanelIntl"));
+assert(pos("syncRegionPanelIntl")<pos("intlAutoPanel")&&pos("archivePanel")<pos("syncRegionPanelTW"));
+assert(pos("syncRegionPanelTW")<pos("twReportImport"));
+assert.match(ui,/syncRegionSelect\("TW"\);showPage\("sync"\)/);
+const syncCode=app.slice(app.indexOf('let syncRegion="JP";'),app.indexOf("function showPage("));
+const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,classList:{toggle(){}},setAttribute(k,v){this[k]=v;}});return nodes.get(id);};
+const ctxSync={$:get,activePage:"sync",window:{scrollTo(){}}};
+vm.runInNewContext(syncCode+'\nthis.select=syncRegionSelect;',ctxSync);
+for(const key of ["JP","Intl","TW"]){ctxSync.select(key);for(const other of ["JP","Intl","TW"]){assert.equal(get("syncRegionPanel"+other).hidden,other!==key);assert.equal(get("syncRegion"+other)["aria-pressed"],String(other===key));}assert.equal(get("reload").hidden,key==="TW");}
+console.log("PASS: region tabs, one panel visible, correct shortcut and header refresh state");
