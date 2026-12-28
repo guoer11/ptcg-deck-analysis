@@ -1,0 +1,50 @@
+import {LEAGUES,norm,dateOK,todayTW,parseReports,candidateEvents,matchReport,scheduleEvents,signature} from "./report-core.js";
+const ORIGIN="https://guoer11.github.io", BASE=Deno.env.get("SUPABASE_URL")!, KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const cors={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Headers":"content-type,apikey,authorization","Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin","Cache-Control":"no-store"};
+const reply=(v:unknown,status=200)=>Response.json(v,{status,headers:cors});
+const table="tw_battle_report_v600";
+async function db(path:string,body?:unknown,prefer?:string){const r=await fetch(BASE+"/rest/v1/"+path,{method:body===undefined?"GET":"POST",headers:{apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json",...(prefer?{Prefer:prefer}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(15000)});if(!r.ok){await r.body?.cancel();throw Error("資料庫 HTTP "+r.status);}return await r.json();}
+async function auth(req:Request){const bearer=req.headers.get("authorization");if(!bearer?.startsWith("Bearer "))return null;const r=await fetch(BASE+"/auth/v1/user",{headers:{apikey:KEY,Authorization:bearer},signal:AbortSignal.timeout(10000)});if(!r.ok){await r.body?.cancel();return null;}const u=await r.json(),a=await db("rpc/analysis_access_v530",{p_user:u.id});return ["admin","member"].includes(a?.role)?{id:u.id,role:a.role}:null;}
+async function schedule(){const r=await fetch("https://guoer11.github.io/ptcg-ranking/data/tournaments.json",{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error("排名站賽程讀取失敗 HTTP "+r.status);const t=await r.text();if(t.length>15000000)throw Error("排名站賽程過大");return scheduleEvents(JSON.parse(t));}
+const fields="event_id,event_date,league,division,venue,region,title,capacity,attendance,rows,created_at";
+async function existing(ids:string[]){if(!ids.length)return [];return await db(table+"?select=event_id,rows&event_id=in.("+[...new Set(ids)].join(",")+")&limit=1000");}
+async function types(){const [decks,families,members]=await Promise.all([db("research_deck_type?select=key,label,parent_key,image_url,secondary_image_url&retired=eq.false&limit=1000"),db("research_tier_family?select=key,label,image_url,secondary_image_url&limit=1000"),db("research_tier_family_member?select=group_key,family_key&limit=1000")]);return {decks,families,members};}
+Deno.serve(async(req)=>{
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
+ if(req.method!=="POST"||(req.headers.get("origin")&&req.headers.get("origin")!==ORIGIN))return reply({error:"Forbidden"},403);
+ try{
+ const a=await auth(req);if(!a)return reply({error:"需授權會員登入"},401);
+ const text=await req.text();if(text.length>250000)return reply({error:"戰報過大"},413);
+ let p;try{p=JSON.parse(text)}catch{return reply({error:"格式錯誤"},400);}
+ if(await db("rpc/analysis_api_rate_allow",{p_user:a.id,p_scope:"jp-research",p_cost:5})!==true)return reply({error:"請稍後再試"},429);
+ if(p.action==="list"){
+  if(!Object.hasOwn(LEAGUES,p.league)||!dateOK(p.start)||!dateOK(p.end)||p.start>p.end||p.end>todayTW()||(Date.parse(p.end)-Date.parse(p.start))/86400000>730)return reply({error:"查詢條件錯誤"},400);
+  const rows=[];for(let offset=0;offset<5000;offset+=500){const chunk=await db(table+"?select="+fields+"&league=eq."+p.league+"&event_date=gte."+p.start+"&event_date=lte."+p.end+"&order=event_date.desc,event_id.asc&limit=500&offset="+offset);rows.push(...chunk);if(chunk.length<500)return reply({rows,...await types()});}
+  return reply({error:"資料超過 5000 場，請縮小日期"},400);
+ }
+ if(!["preview","save"].includes(p.action))return reply({error:"未知操作"},400);
+ if(a.role!=="admin")return reply({error:"戰報匯入僅限管理者"},403);
+ let reports;try{reports=parseReports(p.raw)}catch(e){return reply({error:e.message},400);}
+ const events=await schedule(),matches=reports.map(r=>({...r,...matchReport(r,events)}));
+ if(p.action==="preview"){
+  const old=new Map((await existing(matches.flatMap(r=>r.candidates.map(e=>e.event_id)))).map(x=>[x.event_id,signature(x.rows)]));
+  return reply({reports:matches.map(r=>({...r,status:r.event&&old.has(r.event.event_id)?old.get(r.event.event_id)===signature(r.rows)?"duplicate":"conflict":r.status,candidates:r.candidates.map(e=>({...e,stored:old.has(e.event_id)?old.get(e.event_id)===signature(r.rows)?"duplicate":"conflict":null}))}))});
+ }
+ if(p.confirm!==true||!Array.isArray(p.selections)||!p.selections.length||p.selections.length>50)return reply({error:"請先確認預覽結果"},400);
+ const seen=new Set(),selected=[],result=[];
+ for(const x of p.selections){
+  if(!Number.isInteger(x.index)||x.index<0||x.index>=reports.length||seen.has(x.index)||typeof x.event_id!=="string"||!/^\d{3,12}$/.test(x.event_id))return reply({error:"選擇無效"},400);
+  seen.add(x.index);const r=matches[x.index],e=candidateEvents(r,events).find(v=>v.event_id===x.event_id);
+  if(r.issues.length||!e||r.region&&norm(r.region).replace(/市$|縣$/,"")!==norm(e.region).replace(/市$|縣$/,"")||r.capacity&&e.capacity&&r.capacity!==e.capacity||r.attendance!==null&&e.capacity&&r.attendance>e.capacity){result.push({index:x.index,status:"invalid"});continue;}
+  selected.push({index:x.index,event:{event_id:e.event_id,event_date:e.date,league:e.league,division:e.division,venue:e.venue,region:e.region,title:e.title,capacity:e.capacity,attendance:r.attendance,rows:r.rows,created_by:a.id}});
+ }
+ const byId=new Map<string,any[]>();for(const x of selected){const id=x.event.event_id;if(!byId.has(id))byId.set(id,[]);byId.get(id)!.push(x);}
+ const valid=[];for(const group of byId.values()){if(new Set(group.map(x=>signature(x.event.rows))).size>1){for(const x of group)result.push({index:x.index,event_id:x.event.event_id,status:"conflict"});}else valid.push(group);}
+ const old=new Map((await existing(valid.map(g=>g[0].event.event_id))).map(x=>[x.event_id,signature(x.rows)]));
+ const pending=valid.filter(g=>!old.has(g[0].event.event_id)).map(g=>g[0].event);
+ const saved=pending.length?await db(table+"?on_conflict=event_id",pending,"resolution=ignore-duplicates,return=representation"):[];
+ const inserted=new Set(saved.map(x=>x.event_id)),after=new Map((await existing(valid.map(g=>g[0].event.event_id))).map(x=>[x.event_id,signature(x.rows)]));
+ for(const g of valid){const e=g[0].event,id=e.event_id,sig=signature(e.rows);g.forEach((x,i)=>result.push({index:x.index,event_id:id,status:after.get(id)!==sig?"conflict":inserted.has(id)&&i===0?"inserted":"duplicate"}));}
+ return reply({results:result.sort((x,y)=>x.index-y.index)});
+ }catch(e){return reply({error:String(e?.message||"戰報操作失敗").slice(0,200)},502);}
+});

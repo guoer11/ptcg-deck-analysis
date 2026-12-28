@@ -1,0 +1,13 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const code=fs.readFileSync("supabase/functions/tw-battle-report/report-core.js","utf8").replaceAll("export ","");
+const ctx={};vm.runInNewContext(code+"\nthis.core={parseReports,matchReport,scheduleEvents,signature};",ctx);
+const f=ctx.core;
+const report=d=>["台灣(Taiwan)","2026~27寶可夢亞洲冠軍系列賽",d,"超級球聯盟賽(GREAT BALL LEAGUE)","賽季②","高雄-B ONE","人數:?/70人","冠軍","紅錘多龍【[投稿](https://facebook.com/example)】","亞軍","火焰雞多龍","四強","紅錘多龍","紅錘多龍","八強","紅錘多龍","紅錘多龍","化隱","瑪俐的長毛巨魔"].join("\n");
+const rows=f.parseReports(report("2026/12/27")+"\n"+report("2026/12/28"));
+assert.equal(rows.length,2);assert.equal(rows[0].rows.length,8);assert.equal(rows[0].rows.filter(r=>r.archetype==="紅錘多龍").length,5);assert.equal(rows[0].attendance,null);
+const events=f.scheduleEvents({events:[{event_id:"72712",date:"2026-12-27",league:"Great",group:"Open",venue:"B ONE桌遊",region:"高雄市",capacity:70,title:"2026-27 Taiwan Great Ball League Season 2",official_status:"active"}]});
+assert.equal(f.matchReport(rows[0],events).event.event_id,"72712");assert.equal(f.matchReport(rows[1],events).status,"unmatched");
+assert.equal(f.signature(rows[0].rows),f.signature(rows[0].rows.slice().reverse()));
+assert(f.parseReports(report("2026/12/27")+"\n紅錘多龍")[0].issues.length);
+const dup=[...events,{...events[0],event_id:"72713"}];assert.equal(f.matchReport(rows[0],dup).status,"review");
+console.log("PASS: multi-report, rank multiplicity, metadata stripping, exact official match, unmatched and ambiguous, overflow, order-independent duplicate signature");
