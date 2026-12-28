@@ -18,7 +18,7 @@ for(const id of ["twReportRaw","twReportPreview","twReportSave","twLeague","twTi
 assert.match(html,/data-page="twAnalysis"/);assert.match(html,/id="twReportImport" data-admin hidden/);
 assert.match(ui,/tierLevel\(g,leader,mode\)/);assert.match(ui,/trendComparison\(a,b,m\)/);
 assert.match(api,/a\.role!=="admin"/);assert.match(api,/resolution=ignore-duplicates/);assert.match(api,/\/auth\/v1\/user/);
-assert.match(app,/typeof twReportReset==="function"/);assert.match(app,/SITE_RELEASE="6\.3\.0"/);
+assert.match(app,/typeof twReportReset==="function"/);assert.match(app,/SITE_RELEASE="6\.3\.1"/);
 assert(!ui.includes("innerHTML"));console.log("PASS: Taiwan view integration, Japanese shared statistics, admin writer and duplicate protection");
 
 assert.match(html,/<div id="twReportList" class="browser-grid">/);
@@ -60,3 +60,14 @@ for(const key of ["JP","Intl","TW"]){ctxSync.select(key);for(const other of ["JP
 console.log("PASS: region tabs, one panel visible, correct shortcut and header refresh state");
 
 assert.match(ui,/金球 FB 戰報/);assert.match(ui,/imageCall\("source"/);assert.match(ui,/link\.rel="noopener noreferrer"/);
+
+const exporter=fs.readFileSync("tier-export.js","utf8");
+assert.match(ui,/tierExportOpenTaiwan\(s,/);
+assert.match(ui,/actualFrom:d\.first_date/);
+assert.match(exporter,/external\?external\.snapshot:tierExportSnapshot\(\)/);
+assert.match(exporter,/s\.market==="TW"\?"台灣 "\+s\.league/);
+assert.match(exporter,/s\.market==="TW"\?"均分 "/);
+assert.match(exporter,/tierShareDraw\(ctx,s,layout,images,icon\)/);
+assert.match(exporter,/tierExportDraw\(ctx,s,layout,images\)/);
+assert.match(exporter,/tierExportExternal=null;tierExportRun\+\+/);
+console.log("PASS: Taiwan uses Japan full/share renderer, actual data dates, weighted average instead of CSP");
