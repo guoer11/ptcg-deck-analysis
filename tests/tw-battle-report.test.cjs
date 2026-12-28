@@ -18,7 +18,7 @@ for(const id of ["twReportRaw","twReportPreview","twReportSave","twLeague","twTi
 assert.match(html,/data-page="twAnalysis"/);assert.match(html,/id="twReportImport" data-admin hidden/);
 assert.match(ui,/tierLevel\(g,leader,mode\)/);assert.match(ui,/trendComparison\(a,b,m\)/);
 assert.match(api,/a\.role!=="admin"/);assert.match(api,/resolution=ignore-duplicates/);assert.match(api,/\/auth\/v1\/user/);
-assert.match(app,/typeof twReportReset==="function"/);assert.match(app,/SITE_RELEASE="6\.3\.1"/);
+assert.match(app,/typeof twReportReset==="function"/);assert.match(app,/SITE_RELEASE="6\.3\.2"/);
 assert(!ui.includes("innerHTML"));console.log("PASS: Taiwan view integration, Japanese shared statistics, admin writer and duplicate protection");
 
 assert.match(html,/<div id="twReportList" class="browser-grid">/);
