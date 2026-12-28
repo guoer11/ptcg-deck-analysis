@@ -11,3 +11,12 @@ assert.equal(f.signature(rows[0].rows),f.signature(rows[0].rows.slice().reverse(
 assert(f.parseReports(report("2026/12/27")+"\n紅錘多龍")[0].issues.length);
 const dup=[...events,{...events[0],event_id:"72713"}];assert.equal(f.matchReport(rows[0],dup).status,"review");
 console.log("PASS: multi-report, rank multiplicity, metadata stripping, exact official match, unmatched and ambiguous, overflow, order-independent duplicate signature");
+
+const html=fs.readFileSync("index.html","utf8"),ui=fs.readFileSync("tw-battle-report.js","utf8"),api=fs.readFileSync("supabase/functions/tw-battle-report/index.ts","utf8"),app=fs.readFileSync("app.js","utf8");
+new vm.Script(ui);
+for(const id of ["twReportRaw","twReportPreview","twReportSave","twLeague","twTierRows","twTrendChart","twAnalysisPage"])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
+assert.match(html,/data-page="twAnalysis"/);assert.match(html,/id="twReportImport" data-admin hidden/);
+assert.match(ui,/tierLevel\(g,leader,mode\)/);assert.match(ui,/trendComparison\(a,b,m\)/);
+assert.match(api,/a\.role!=="admin"/);assert.match(api,/resolution=ignore-duplicates/);assert.match(api,/\/auth\/v1\/user/);
+assert.match(app,/typeof twReportReset==="function"/);assert.match(app,/SITE_RELEASE="6\.0\.0"/);
+assert(!ui.includes("innerHTML"));console.log("PASS: Taiwan view integration, Japanese shared statistics, admin writer and duplicate protection");

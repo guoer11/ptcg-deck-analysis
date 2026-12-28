@@ -436,3 +436,6 @@ img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
  #editorCards[data-touch-sort="on"] .ed-card-image-action[data-sortable="true"]{touch-action:none}
  #editorCards[data-touch-sort="off"] .ed-card-image-action{touch-action:pan-y}
 }
+
+/* Taiwan report and analysis: reuse the Japanese tier and trend components. */
+#twReportRaw{width:100%;min-height:200px;resize:vertical;font:inherit;line-height:1.5;padding:10px;border:1px solid #c8d3df;border-radius:8px} .tw-report-card{padding:12px;margin:10px 0;border:1px solid #dce4ed;border-radius:10px;background:#fff;overflow-wrap:anywhere}.tw-report-card summary{cursor:pointer;font-weight:600}.tw-report-card select{max-width:100%;margin:6px 0}.tw-rank-list{display:grid;gap:5px;margin:10px 0}.tw-rank-row{display:grid;grid-template-columns:60px minmax(0,1fr);gap:10px;padding:5px 0;border-bottom:1px solid #edf1f5}.tw-report-warning{color:#a23b24}#twTrendChartWrap{width:100%;overflow:hidden}#twTrendChart{display:block;width:100%;height:auto}#twTrendLegend{display:flex;flex-wrap:wrap;gap:8px}#twAnalysisPage .analysis-tabs button[aria-selected=true]{font-weight:700;background:#e6effc;color:#183c69}#twReportPreviewRows label{overflow-wrap:anywhere}#twAnalysisPage .tier-filters{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
