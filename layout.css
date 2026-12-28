@@ -454,3 +454,5 @@ img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
 
 /* Region tabs isolate update controls without unmounting in-flight jobs or draft text. */
 #syncRegionTabs{display:flex;gap:8px}#syncRegionTabs button{flex:1;min-width:0}#syncRegionTabs button[aria-pressed=true]{font-weight:700}#syncRegionPanelJP[hidden],#syncRegionPanelIntl[hidden],#syncRegionPanelTW[hidden]{display:none!important}
+
+#twDetailOfficial{display:flex;align-items:center;gap:12px;flex-wrap:wrap}#twDetailOfficial a{font-weight:600}#twDetailOfficial button{font-size:13px}

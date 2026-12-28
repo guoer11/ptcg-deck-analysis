@@ -18,7 +18,7 @@ for(const id of ["twReportRaw","twReportPreview","twReportSave","twLeague","twTi
 assert.match(html,/data-page="twAnalysis"/);assert.match(html,/id="twReportImport" data-admin hidden/);
 assert.match(ui,/tierLevel\(g,leader,mode\)/);assert.match(ui,/trendComparison\(a,b,m\)/);
 assert.match(api,/a\.role!=="admin"/);assert.match(api,/resolution=ignore-duplicates/);assert.match(api,/\/auth\/v1\/user/);
-assert.match(app,/typeof twReportReset==="function"/);assert.match(app,/SITE_RELEASE="6\.2\.2"/);
+assert.match(app,/typeof twReportReset==="function"/);assert.match(app,/SITE_RELEASE="6\.3\.0"/);
 assert(!ui.includes("innerHTML"));console.log("PASS: Taiwan view integration, Japanese shared statistics, admin writer and duplicate protection");
 
 assert.match(html,/<div id="twReportList" class="browser-grid">/);
@@ -58,3 +58,5 @@ const ctxSync={$:get,activePage:"sync",window:{scrollTo(){}}};
 vm.runInNewContext(syncCode+'\nthis.select=syncRegionSelect;',ctxSync);
 for(const key of ["JP","Intl","TW"]){ctxSync.select(key);for(const other of ["JP","Intl","TW"]){assert.equal(get("syncRegionPanel"+other).hidden,other!==key);assert.equal(get("syncRegion"+other)["aria-pressed"],String(other===key));}assert.equal(get("reload").hidden,key==="TW");}
 console.log("PASS: region tabs, one panel visible, correct shortcut and header refresh state");
+
+assert.match(ui,/金球 FB 戰報/);assert.match(ui,/imageCall\("source"/);assert.match(ui,/link\.rel="noopener noreferrer"/);

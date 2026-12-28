@@ -1,12 +1,17 @@
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const code=fs.readFileSync("supabase/functions/tw-report-images/index.ts","utf8");
-let handler,role="admin",bucket=null,files=new Map(),calls=[],listFailure=false,overrides={};
+let handler,role="admin",bucket=null,files=new Map(),calls=[],listFailure=false,overrides={},source=null,sourceFailure=false;
 const response=(data,status=200)=>Response.json(data,{status});
 const mock=async(url,opt={})=>{const path=url.replace("https://mock.invalid",""),method=opt.method||"GET";calls.push([path,method]);
  if(path==="/auth/v1/user")return response({id:"test"});
  if(path.endsWith("/analysis_access_v530"))return response({role});
  if(path.endsWith("/analysis_api_rate_allow"))return response(true);
  if(path.endsWith("/tw_report_rename_v610")){const p=JSON.parse(opt.body);if(p.p_name===null||p.p_name==="test")delete overrides[p.p_slot];else overrides[p.p_slot]=p.p_name;return response(true);}
+ if(path.startsWith("/rest/v1/tw_report_source_v630?")){
+  if(method==="GET")return sourceFailure?response({},503):response(source?[{facebook_url:source}]:[]);
+  if(method==="POST"){source=JSON.parse(opt.body).facebook_url;return response({});}
+  if(method==="DELETE"){source=null;return response({});}
+ }
  if(path.startsWith("/rest/v1/tw_battle_report_v600?"))return response([{event_id:"72712",name_overrides:overrides,rows:[{band:1,archetype:"test"},{band:4,archetype:"test"},{band:4,archetype:"test"}]}]);
  if(path==="/storage/v1/bucket/tw-battle-report-images")return response({message:"Bucket not found"},400);
  if(path==="/storage/v1/bucket"&&method==="GET")return listFailure?response({},503):response(bucket?[bucket]:[]);
@@ -37,5 +42,11 @@ const request=(action,p={},auth=true)=>handler(new Request("https://mock.invalid
  role="admin";assert.equal((await request("rename",{slot:3,name:"紅錘多龍",confirm:true})).status,400);assert.equal((await request("rename",{slot:1,name:" ",confirm:true})).status,400);assert.equal((await request("rename",{slot:1,name:"紅錘多龍",confirm:true})).status,200);
  r=await request("detail");let renamed=await r.json();assert.equal(renamed.event.rows[1].archetype,"紅錘多龍");assert.equal(renamed.event.rows[1].original_archetype,"test");assert.equal(renamed.event.rows[2].archetype,"test");assert.equal(renamed.images.length,1);
  assert.equal((await request("rename",{slot:1,name:null,confirm:true})).status,200);r=await request("detail");assert.equal((await r.json()).event.rows[1].archetype,"test");
+ role="member";assert.equal((await request("source",{url:"https://www.facebook.com/share/p/example/",confirm:true})).status,403);
+ role="admin";for(const url of ["https://facebook.com.evil.invalid/post","javascript:alert(1)","https://evil@facebook.com/post","http://facebook.com/post"])assert.equal((await request("source",{url,confirm:true})).status,400);
+ const sourceUrl="https://www.facebook.com/share/p/example/";assert.equal((await request("source",{url:sourceUrl,confirm:true})).status,200);
+ role="member";r=await request("detail");assert.equal((await r.json()).facebook_url,sourceUrl);
+ sourceFailure=true;r=await request("detail");const sourceFailed=await r.json();assert.equal(r.status,200);assert.equal(sourceFailed.event.rows.length,3);assert(sourceFailed.source_error);sourceFailure=false;
+ role="admin";assert.equal((await request("source",{url:null,confirm:true})).status,200);assert.equal(source,null);
  console.log("PASS: auth, private bucket, no creation on read, same-rank separate slots, duplicate guard, replacement, read and removal");
 })().catch(e=>{console.error(e);process.exitCode=1;});

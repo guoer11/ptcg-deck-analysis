@@ -129,9 +129,27 @@
   try{const v=await imageCall("detail",{event_id:id});if(mine!==detailTicket||epoch!==sessionEpoch||activePage!=="twDetail"||id!==detailId)return;detailData=v;renderDetailTW();}
   catch(e){if(mine===detailTicket&&epoch===sessionEpoch&&activePage==="twDetail")txt("twDetailStatus","讀取失敗："+e.message+"；可按右上重新讀取。");}
  }
+ function validSourceLink(value){try{const u=new URL(value);return u.protocol==="https:"&&["www.facebook.com","facebook.com"].includes(u.hostname)&&!u.username&&!u.password&&!u.port&&u.pathname!=="/"?u.href:null;}catch{return null;}}
+ function renderSourceLink(){
+  const root=E("twDetailOfficial"),url=validSourceLink(detailData.facebook_url);
+  if(url){const link=el("a","金球 FB 戰報 ↗");link.href=url;link.target="_blank";link.rel="noopener noreferrer";root.append(link);}
+  if(detailData.source_error){root.append(el("span",detailData.source_error,"muted"));return;}
+  if(role!=="admin")return;
+  const btn=el("button",url?"修改 FB 連結":"新增 FB 連結");btn.type="button";btn.onclick=async()=>{
+   if(detailBusy||activePage!=="twDetail"||role!=="admin")return;
+   const val=prompt("貼上金球戰車 Facebook 戰報網址（清空可移除）",url||"");if(val===null)return;
+   const next=val.trim(),safe=next?validSourceLink(next):null;
+   if(next&&!safe){alert("請輸入有效的 Facebook HTTPS 貼文網址。");return;}
+   if(!next&&(!url||!confirm("確定移除這場賽事的 FB 戰報連結？")))return;
+   const id=detailId,epoch=sessionEpoch;detailBusy=true;btn.disabled=true;
+   try{await imageCall("source",{event_id:id,url:safe,confirm:true});if(epoch===sessionEpoch&&detailId===id&&activePage==="twDetail")await loadDetail();}
+   catch(e){if(epoch===sessionEpoch&&detailId===id)txt("twDetailStatus","連結儲存失敗："+e.message);}
+   finally{detailBusy=false;btn.disabled=false;}
+  };root.append(btn);
+ }
  function renderDetailTW(){
   if(!detailData||activePage!=="twDetail")return;const r=detailData.event,images=new Map(detailData.images.map(x=>[x.slot,x])),root=E("twDetailRows");root.replaceChildren();
-  txt("twDetailTitle",r.venue+"｜"+leagues[r.league]+"聯盟賽");txt("twDetailMeta",r.event_date+"｜"+r.region+"｜"+divisions[r.division]+"｜活動 ID "+r.event_id);txt("twDetailStatus","已收錄 "+r.rows.length+" 筆入賞牌型。"+(detailData.image_error?"｜圖片功能暫時無法讀取："+detailData.image_error+"；請重新讀取。":""));txt("twDetailCount",r.rows.length);txt("twDetailImages",detailData.image_error?"暫時無法讀取":images.size+" / "+r.rows.length);txt("twDetailAttendance",(r.attendance??"未知")+" / "+(r.capacity??"未知"));E("twDetailOfficial").replaceChildren(officialLink(r.event_id));
+  txt("twDetailTitle",r.venue+"｜"+leagues[r.league]+"聯盟賽");txt("twDetailMeta",r.event_date+"｜"+r.region+"｜"+divisions[r.division]+"｜活動 ID "+r.event_id);txt("twDetailStatus","已收錄 "+r.rows.length+" 筆入賞牌型。"+(detailData.image_error?"｜圖片功能暫時無法讀取："+detailData.image_error+"；請重新讀取。":""));txt("twDetailCount",r.rows.length);txt("twDetailImages",detailData.image_error?"暫時無法讀取":images.size+" / "+r.rows.length);txt("twDetailAttendance",(r.attendance??"未知")+" / "+(r.capacity??"未知"));E("twDetailOfficial").replaceChildren(officialLink(r.event_id));renderSourceLink();
   const seen={};for(const [slot,row] of r.rows.entries()){seen[row.band]=(seen[row.band]||0)+1;const count=r.rows.filter(x=>x.band===row.band).length,rank=ranks[row.band]+(count>1?"（"+seen[row.band]+"/"+count+"）":""),has=images.has(slot),card=el("article",undefined,"browser-deck-card tw-detail-deck"),head=el("div",undefined,"browser-card-head");
    head.append(el("span",rank,"browser-division"),el("span",detailData.image_error?"圖片狀態未知":has?"已有卡表圖片":"尚無卡表圖片",has?"browser-complete":"muted"));card.append(head,el("strong",row.archetype,"browser-event-title"));if(row.original_archetype!==undefined)card.append(el("small","原始戰報："+row.original_archetype,"muted"));
    if(has&&!detailData.image_error)addThumb(card,r.event_id,slot,row.archetype);
