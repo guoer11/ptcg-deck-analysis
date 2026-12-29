@@ -4,7 +4,7 @@ const visitMarkets=["JP","INT","TW"],visitNames={JP:"日本",INT:"國際",TW:"�
 let visitUser=null,visitEpoch=0,visitReady=false,visitBusy=false,visitError="",visitLast=0,visitSeen=new Set(),visitPending=new Map(),visitHide={JP:false,INT:false,TW:false};
 const visitKey=(market,id,division="")=>market==="INT"?String(id)+":"+division:String(id);
 const visitToken=(market,key)=>market+"|"+key;
-const visitValid=(market,key)=>visitMarkets.includes(market)&&(market==="INT"?/^[1-9]\d{0,15}:(JR|SR|MA)$/:/^[1-9]\d{0,15}$/).test(key);
+const visitValid=(market,key)=>typeof key==="string"&&visitMarkets.includes(market)&&(market==="INT"?/^[1-9]\d{0,15}:(JR|SR|MA)$/:/^[1-9]\d{0,15}$/).test(key);
 const visitHas=(market,key)=>visitSeen.has(visitToken(market,key));
 const visitOnly=market=>!!visitUser&&visitReady&&visitHide[market];
 function visitCurrent(epoch,user){return epoch===visitEpoch&&user===visitUser&&user===analysisUserId&&canResearch();}
@@ -22,7 +22,7 @@ function visitToolbar(m,total,read){
  const bar=$("visitBar"+m),box=$("visitOnly"+m);
  bar.hidden=!visitUser||m==="JP"&&typeof browserMode!=="undefined"&&browserMode!=="events";
  box.checked=visitHide[m];box.disabled=!visitReady;
- $("visitReset"+m).disabled=!visitReady||visitBusy||visitPending.size>0;
+ $("visitReset"+m).disabled=!visitReady||visitBusy;
  $("visitSync"+m).disabled=visitBusy;
  $("visitProgress"+m).textContent=visitReady?"已瀏覽 "+read+" / "+total+" 場（目前篩選）":"瀏覽紀錄尚未同步";
  $("visitState"+m).textContent=visitError?"同步未完成："+visitError:visitBusy?"同步中…":visitReady?(visitPending.size?"尚有 "+visitPending.size+" 筆待同步":"已同步"):"讀取中…";
@@ -83,13 +83,13 @@ function visitMark(market,id,division=""){
  visitSeen.add(token);visitPending.set(token,{market,key});visitSync();
 }
 async function visitResetRegion(market){
- if(!visitUser||!visitReady||visitBusy||visitPending.size||!confirm("清除你在"+visitNames[market]+"的全部瀏覽標記？不會刪除賽事或牌組。"))return;
- const epoch=visitEpoch,user=visitUser;visitBusy=true;visitError="";visitRefresh();
- try{const data=await visitCall("reset",{market,confirm:true},epoch,user);if(!visitCurrent(epoch,user))return;if(data.saved!==true)throw Error("清除未完成");visitSeen=new Set([...visitSeen].filter(k=>!k.startsWith(market+"|")));for(const k of visitPending.keys())visitSeen.add(k);visitHide[market]=false;visitLast=0;}
+ if(!visitUser||!visitReady||visitBusy||!confirm("清除你在"+visitNames[market]+"的全部瀏覽標記？不會刪除賽事或牌組。"))return;
+ const epoch=visitEpoch,user=visitUser,discarded=[...visitPending.keys()].filter(k=>k.startsWith(market+"|"));visitBusy=true;visitError="";visitRefresh();
+ try{const data=await visitCall("reset",{market,confirm:true},epoch,user);if(!visitCurrent(epoch,user))return;if(data.saved!==true)throw Error("清除未完成");for(const k of discarded)visitPending.delete(k);visitSeen=new Set([...visitSeen].filter(k=>!k.startsWith(market+"|")));for(const k of visitPending.keys())visitSeen.add(k);visitHide[market]=false;visitLast=0;}
  catch(e){if(visitCurrent(epoch,user))visitError=e.message;}
  finally{if(visitCurrent(epoch,user)){visitBusy=false;visitRefresh();if(visitPending.size)visitSync();}}
 }
-function visitOnPage(page){if(!visitUser)return;if(["jp","tw","international"].includes(page)){visitRefresh();visitSync();}}
+function visitOnPage(page){if(!visitUser&&analysisUserId&&canResearch())visitAccountLoad(analysisUserId);if(!visitUser)return;if(["jp","tw","international"].includes(page)){visitRefresh();visitSync();}}
 for(const m of visitMarkets){
  $("visitOnly"+m).onchange=()=>{visitHide[m]=$("visitOnly"+m).checked;if(m==="INT"&&typeof intListPage!=="undefined")intListPage=0;visitRefresh();};
  $("visitReset"+m).onclick=()=>visitResetRegion(m);
