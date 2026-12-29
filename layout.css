@@ -479,3 +479,19 @@ img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
  #jpPage #eventRows>.browser-archetype .browser-art-stack{width:44px;height:64px}
  #jpPage #eventRows>.browser-archetype .browser-art-stack.has-secondary{width:54px;height:73px}
 }
+
+/* Same v6.5.1 fix: narrow phones use the full width for readable stats. */
+@media(max-width:480px){
+ #jpPage[data-browse-mode="decks"] #eventRows:has(> .browser-archetype){grid-template-columns:minmax(0,1fr);gap:8px;align-items:start}
+ #jpPage #eventRows>.browser-archetype{align-self:start;min-height:0;padding:10px 12px;gap:12px;grid-template-columns:minmax(0,1fr) auto}
+ #jpPage #eventRows>.browser-archetype .browser-archetype-content{gap:3px}
+ #jpPage #eventRows>.browser-archetype .browser-kicker{font-size:11px}
+ #jpPage #eventRows>.browser-archetype .browser-archetype-title{font-size:15px}
+ #jpPage #eventRows>.browser-archetype .browser-archetype-count{font-size:14px}
+ #jpPage #eventRows>.browser-archetype .muted{font-size:12px}
+ #jpPage #eventRows>.browser-archetype .browser-percent{font-size:11px}
+ #jpPage #eventRows>.browser-archetype .browser-art-stack{width:52px;height:73px}
+ #jpPage #eventRows>.browser-archetype .browser-art-stack.has-secondary{width:68px;height:86px}
+ #jpPage #eventRows>.browser-archetype .browser-art-stack .browser-art{width:52px;height:73px}
+ #jpPage #eventRows>.browser-archetype .browser-art-secondary{width:37px;height:52px}
+}

@@ -17,3 +17,7 @@ assert.match(mobile,/#jpPage #eventRows>\.browser-archetype\{display:grid;[^}]*m
 assert.match(mobile,/\.browser-archetype-content\{gap:4px;min-width:0\}/);
 assert(!mobile.includes('.browser-event-card'));
 console.log('PASS: compact mobile archetype styles scoped away from event cards');
+
+assert.match(mobile,/@media\(max-width:480px\)\{\s*#jpPage\[data-browse-mode="decks"\] #eventRows:has\(> \.browser-archetype\)\{grid-template-columns:minmax\(0,1fr\)/);
+assert.match(html,/layout\.css\?v=6\.5\.1-r2/);
+console.log('PASS: narrow phones use compact single-column archetype cards');
