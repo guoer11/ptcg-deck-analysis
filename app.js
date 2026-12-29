@@ -202,7 +202,7 @@ function renderDecks(){
  if(d){bindEventDeckOpen(rankHeading,r,d);rankHeading.title+=(rankHeading.title?"｜":"")+"點擊查看完整牌組";}
  const label=elem("p",labelText,"event-deck-label");label.dataset.deckCode=r.deck_code;label.dataset.complete=String(d?.total_cards===60);label.classList.toggle("unclassified",!classification||["tie","unknown"].includes(classification.method));a.append(label);const row=elem("div",undefined,"row event-deck-actions");
  const copy=btn("複製代碼",async()=>{try{await navigator.clipboard.writeText(r.deck_code);copy.textContent="已複製";setTimeout(()=>{copy.textContent="複製代碼";},1500);}catch{window.prompt("請複製牌組代碼",r.deck_code);}});row.append(copy);
- if(d){if(canResearch()&&d.total_cards===60&&typeof editorImport==="function")row.append(btn("編輯牌組",()=>editorImport(r.deck_code,labelText)));}else row.append(elem("span","待補","warn"));
+ if(d){if(canResearch()&&d.total_cards===60&&typeof editorImport==="function")row.append(btn("編輯牌組",()=>editorImport(r.deck_code,"",r)));}else row.append(elem("span","待補","warn"));
  if(codeOK(r.deck_code)){const link=elem("a","官方卡表");link.href="https://www.pokemon-card.com/deck/confirm.html/deckID/"+r.deck_code;link.target="_blank";link.rel="noopener noreferrer";row.append(link);}a.append(row);root.append(a);
  }
 }
@@ -921,7 +921,7 @@ function renderSafetyQuota(prefix,d,legacy){
  note.textContent="安全上限 "+(legacy.limit/1000)+" 秒／"+legacy.cap+" 次；"+(daily?"台灣時間每日 08:00 切換週期，跨日請求保守計入；不依官方分析回報清除紀錄。":"舊版 Worker 仍使用滾動 24 小時，尚未切換每日週期。");
 }
 
-const SITE_RELEASE="6.3.3",SITE_BUILD="20261228-tw-hide-original-name-v633";
+const SITE_RELEASE="6.4.0",SITE_BUILD="20261229-event-name-v640";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);

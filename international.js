@@ -74,7 +74,7 @@ function intBrowseRender(){
   const identity=elem("div",undefined,"intl-player-identity"),name=elem("strong",intPlayerName(x),"intl-player-name"),country=elem("span",intPlayerCountry(x),"intl-player-country");
   country.title=intNorm(x.country)||"來源未提供國家";identity.append(name,country);
   d.append(header,identity,elem("div",iwlt(x)+"（勝／敗／和）","muted"));
-  const preview=elem("div",undefined,"intl-deck-mini");preview.dataset.player=String(x.tp_id);preview.dataset.zoomTitle=intPlaceTitle(x)+"｜"+intPlayerName(x)+"｜"+intDeckLabel(x.deck_name);
+  const preview=elem("div",undefined,"intl-deck-mini");preview.dataset.player=String(x.tp_id);preview.dataset.editorName=intEventEditorName(x,intData);preview.dataset.zoomTitle=intPlaceTitle(x)+"｜"+intPlayerName(x)+"｜"+intDeckLabel(x.deck_name);
   const cards=intPreviewCache.get(String(x.tp_id));if(cards)intMiniFill(preview,cards);else{preview.append(elem("small",Number(x.decklist)===1?"等待載入縮圖（可點擊讀取）":"牌組尚未公布","muted"));if(Number(x.decklist)===1)intBindZoom(preview,()=>intZoomPending(preview,x,intData));}
   d.append(preview);if(typeof prAction==="function")d.append(prAction(x,{event_id:intData.id,division:intData.division,event:intEvents.find(e=>Number(e.id)===Number(intData.id))||intData.detail,standing:x}));grid.append(d);
  }
@@ -89,11 +89,14 @@ async function intZoomPending(root,x,s){
  const ticket=++intZoomRequest,epoch=sessionEpoch;
  const ok=()=>ticket===intZoomRequest&&epoch===sessionEpoch&&s===intData&&canResearch()&&activePage==="internationalDetail"&&root.isConnected;
  root.dataset.zoomPending="1";root.replaceChildren(elem("small","讀取完整牌組…","muted"));
- try{const d=await intFetchDeck(x,s);if(!ok())return;intMiniFill(root,d);intZoomOpen(d,root.dataset.zoomTitle);}
+ try{const d=await intFetchDeck(x,s);if(!ok())return;intMiniFill(root,d);intZoomOpen(d,root.dataset.zoomTitle,root.dataset.editorName);}
  catch(e){if(ok())root.replaceChildren(elem("small","讀取失敗："+e.message+"；可再點擊讀取","muted"));}
  finally{delete root.dataset.zoomPending;}
 }
-function intZoomOpen(d,label){
+function intEventEditorName(x,s){
+ return edEventName(intDeckLabel(x.deck_name),s.division,x.placement,s.detail?.date||s.detail?.utc_start);
+}
+function intZoomOpen(d,label,editorName){
  if(!canResearch()||!intCompleteDeck(d))return;
  intZoomRequest++;const epoch=sessionEpoch,open=()=>{
   if(epoch!==sessionEpoch||!canResearch())return;
@@ -110,7 +113,7 @@ function intZoomOpen(d,label){
    $("intDeckZoomCards").append(tile);intRow($("intDeckZoomRows"),[name,print,c.count]);
   }
   $("intDeckZoomDetails").open=false;
-  if(typeof liveSourceActions==="function")liveSourceActions($("intDeckZoomActions"),d,label||"國際賽事牌組");
+  if(typeof liveSourceActions==="function")liveSourceActions($("intDeckZoomActions"),d,editorName||label||"國際賽事牌組");
   $("intDeckZoomCount").textContent=cards.reduce((n,c)=>n+c.count,0)+"／60 張｜"+cards.length+" 種卡牌";
   if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
  };
@@ -118,7 +121,7 @@ function intZoomOpen(d,label){
 }
 function intMiniFill(root,d){
  root.replaceChildren();for(const c of [...d.pokemon,...d.trainer,...d.energy])root.append(intCardImage(c,true));
- intBindZoom(root,()=>intZoomOpen(d,root.dataset.zoomTitle));
+ intBindZoom(root,()=>intZoomOpen(d,root.dataset.zoomTitle,root.dataset.editorName));
 }
 $("intDeckZoomClose").onclick=intZoomClose;
 $("intDeckZoom").addEventListener("click",e=>{if(e.target===$("intDeckZoom")){const r=$("intDeckZoom").getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)intZoomClose();}});
@@ -191,7 +194,7 @@ function intBrowseLoad(){
  return work().catch(err=>{if(ok())status.textContent="縮圖讀取失敗："+err.message;}).finally(()=>{if(intPreviewBatchAbort===controller)intPreviewBatchAbort=null;});
 }
 function intRanks(){if(!intData)return;const q=$("intSearch").value.trim().toLowerCase(),rows=intData.standings.filter(x=>!q||intPlayerSearch(x,q)).sort((a,b)=>intPlaceOrder(a)-intPlaceOrder(b));const root=$("intRankRows");root.replaceChildren();for(const x of rows.slice(0,intRankLimit)){const tr=intRow(root,[intPlaceLabel(x),intPlayerName(x),intPlayerCountry(x),intDeckLabel(x.deck_name),iwlt(x),inum(x.points),Number(x.day2)===1?"是":"—"]);const td=elem("td");if(typeof prAction==="function")td.append(prAction(x,{event_id:intData.id,division:intData.division,event:intEvents.find(e=>Number(e.id)===Number(intData.id))||intData.detail,standing:x}));if(Number(x.decklist)===1&&Number(intData.detail.decklists)===1){const b=elem("button","查看牌組");b.onclick=()=>intCard(x);td.append(b);}else td.textContent="未公布";tr.append(td);}$("intMore").hidden=rows.length<=intRankLimit;}
-async function intCard(x){if(intBusy||!intData)return;const s=intData,t=intTicket,e=sessionEpoch,ok=()=>t===intTicket&&s===intData&&e===sessionEpoch&&canResearch();intReturnScroll=window.scrollY;intLock(true);$("intCardPanel").hidden=false;$("intCardRows").replaceChildren();$("intCardTitle").textContent=intPlaceTitle(x)+"｜"+intPlayerName(x)+"｜"+intPlayerCountry(x)+"｜"+intDeckLabel(x.deck_name);$("intCardStatus").textContent="讀取中…";try{const d=await intFetchDeck(x,s);if(!ok())return;let total=0;for(const [key,label] of [["pokemon","寶可夢"],["trainer","訓練家"],["energy","能量"]]){const rows=d[key]||[],n=rows.reduce((sum,c)=>sum+Number(c.count),0);total+=n;$("intCardRows").append(elem("h4",label+"（"+n+" 張）"));const box=elem("div",undefined,"intl-card-grid");for(const c of rows){const d=elem("div",undefined,"intl-card-line");d.append(intCardImage(c),elem("strong",intCardLabel(c.name)),elem("div",[c.set,c.number].filter(Boolean).join(" "),"muted"));d.title=c.name;box.append(d);}$("intCardRows").append(box);}if(typeof liveSourceActions==="function")liveSourceActions($("intCardRows"),d,intPlayerName(x)+"｜"+intDeckLabel(x.deck_name));$("intCardStatus").textContent=total+"／60 張｜英文原始印刷卡圖＋繁中卡名；缺圖保留卡名及張數。名稱翻譯不代表卡牌效果或印刷版本已核對。";$("intCardPanel").scrollIntoView({block:"start"});}catch(e){if(ok())$("intCardStatus").textContent=e.message;}finally{if(ok())intLock(false);}}
+async function intCard(x){if(intBusy||!intData)return;const s=intData,t=intTicket,e=sessionEpoch,ok=()=>t===intTicket&&s===intData&&e===sessionEpoch&&canResearch();intReturnScroll=window.scrollY;intLock(true);$("intCardPanel").hidden=false;$("intCardRows").replaceChildren();$("intCardTitle").textContent=intPlaceTitle(x)+"｜"+intPlayerName(x)+"｜"+intPlayerCountry(x)+"｜"+intDeckLabel(x.deck_name);$("intCardStatus").textContent="讀取中…";try{const d=await intFetchDeck(x,s);if(!ok())return;let total=0;for(const [key,label] of [["pokemon","寶可夢"],["trainer","訓練家"],["energy","能量"]]){const rows=d[key]||[],n=rows.reduce((sum,c)=>sum+Number(c.count),0);total+=n;$("intCardRows").append(elem("h4",label+"（"+n+" 張）"));const box=elem("div",undefined,"intl-card-grid");for(const c of rows){const d=elem("div",undefined,"intl-card-line");d.append(intCardImage(c),elem("strong",intCardLabel(c.name)),elem("div",[c.set,c.number].filter(Boolean).join(" "),"muted"));d.title=c.name;box.append(d);}$("intCardRows").append(box);}if(typeof liveSourceActions==="function")liveSourceActions($("intCardRows"),d,intEventEditorName(x,s));$("intCardStatus").textContent=total+"／60 張｜英文原始印刷卡圖＋繁中卡名；缺圖保留卡名及張數。名稱翻譯不代表卡牌效果或印刷版本已核對。";$("intCardPanel").scrollIntoView({block:"start"});}catch(e){if(ok())$("intCardStatus").textContent=e.message;}finally{if(ok())intLock(false);}}
 async function intRoundsLoad(all=false){if(intBusy||!intData)return;const s=intData,t=intTicket,e=sessionEpoch,ok=()=>t===intTicket&&e===sessionEpoch&&s===intData&&canResearch();const rounds=all?Array.from({length:s.detail.round},(_,i)=>i+1):[Number($("intRound").value)];intLock(true);try{for(const round of rounds){if(!ok())return;if(!round||intRounds.has(round))continue;$("intMatchStatus").textContent="讀取第 "+round+" 輪…";const v=await intCall("round",{id:s.id,division:s.division,round});if(!ok())return;intRounds.set(round,v.data);intMatch();if(all)await new Promise(r=>setTimeout(r,900));}}catch(e){if(ok())$("intMatchStatus").textContent+="；停止："+e.message;}finally{if(ok())intLock(false);}}
 function intMatch(){if(!intData)return;const s=intData,ids=new Map(s.decks.filter(x=>x.identifier!=="other").map(x=>[String(x.identifier),x.name])),map=new Map();for(const x of s.standings)if(ids.has(String(x.deck_id)))map.set(String(x.tp_id),ids.get(String(x.deck_id)));const z=imatches([...intRounds.values()],map);intNames=z.rows;const old=$("intDeck").value,names=[...new Set(z.rows.map(x=>x.a))].sort();$("intDeck").replaceChildren(...names.map(x=>new Option(intDeckLabel(x),x)));if(names.includes(old))$("intDeck").value=old;$("intMatchStatus").textContent=intRounds.size?"已讀取 "+intRounds.size+"／"+s.detail.round+" 輪；有效對戰 "+z.valid+" 場，排除 "+z.ignored+" 場":"尚未讀取輪次。";intMatchRows();}
 function intMatchRows(){const root=$("intMatchRows");root.replaceChildren();for(const x of intNames.filter(x=>x.a===$("intDeck").value).sort((a,b)=>(b.wins+b.losses+b.ties)-(a.wins+a.losses+a.ties))){const n=x.wins+x.losses+x.ties;intRow(root,[intDeckLabel(x.b),x.wins,x.losses,x.ties,n+(n<10?"（小樣本）":""),ipct(x.wins+x.ties/2,n)]);}}

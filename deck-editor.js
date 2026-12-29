@@ -183,7 +183,26 @@ async function edImportCode(){
 }
 
 // Every Japanese archived-deck editing entry uses the same verified Taiwan conversion.
-async function editorImport(code,label=""){
+function edEventName(label,division,rank,date){
+ const type=String(label||"").trim();
+ const group=({JR:"孩童組",SR:"少年組",MA:"大師組",Junior:"孩童組",Senior:"少年組",Master:"大師組",Open:"公開組","ジュニア":"孩童組","シニア":"少年組","マスター":"大師組","オープン":"公開組"})[division]||String(division||"").trim();
+ const n=Number(rank),place=Number.isSafeInteger(n)&&n>0?jpRankLabel(n).replace("16強","十六強").replace("8強","八強").replaceAll(" ",""):"";
+ const m=String(date||"").match(/^\d{4}[-/](\d{1,2})[-/](\d{1,2})(?:\D|$)/);
+ const suffix=[group+place,m?m[1].padStart(2,"0")+m[2].padStart(2,"0"):""].filter(Boolean).map(x=>"-"+x).join("");
+ return (type||"入賞牌組").slice(0,Math.max(1,95-suffix.length))+suffix;
+}
+async function edJapaneseName(code,label,r,snapshot){
+ if(!r)return (label&&label!=="其他"?label:"日本入賞牌組")+"－自訂";
+ const e=snapshot?.event||{};
+ let row=snapshot?.deckLabels?.get(code);
+ if(!row){
+  try{const v=await researchCall("event_deck_labels",{codes:[code]});row=v.rows?.find(x=>x.deck_code===code);}catch{}
+ }
+ const type=row?.leaf_label||row?.group_label||r.leaf_label||r.group_label||label;
+ return edEventName(!type||["其他","尚未分類"].includes(type)?"日本入賞牌組":type,r.division||e.division,r.rank,r.event_date||e.event_date);
+}
+async function editorImport(code,label="",r=null){
+ const snapshot=r&&typeof current!=="undefined"&&current?.results?.includes(r)?current:null;
  if(!canResearch()||!codeOK(code)||edBusy||!edConfirmReplace())return;
  const epoch=sessionEpoch,ticket=++edTicket,valid=()=>epoch===sessionEpoch&&ticket===edTicket&&canResearch(),modal=$("modal"),button=$("editorModalEdit"),fromModal=modal.open;
  edSetBusy(true);button.disabled=true;
@@ -192,8 +211,9 @@ async function editorImport(code,label=""){
   showPage("myDecks");$("myDeckStatus").textContent="正在讀取日本牌組…";
   const v=await researchCall("deck_detail",{deck_code:code});
   if(!valid())return;
-  const cards=edFromSource(v);
-  edBegin({id:null,name:(label&&label!=="其他"?label:"日本入賞牌組")+"－自訂",source_code:code,source_market:"JP",cards,source_cards:cards.map(edCard)});
+  const cards=edFromSource(v),name=await edJapaneseName(code,label,r,snapshot);
+  if(!valid())return;
+  edBegin({id:null,name,source_code:code,source_market:"JP",cards,source_cards:cards.map(edCard)});
   if(modal.open)modal.close();
   if($("crossUsageDialog").open)$("crossUsageDialog").close();
   $("myDeckStatus").textContent="已匯入原始牌組；自動核對台灣標準版本";
@@ -413,7 +433,7 @@ $("editorName").oninput=()=>{if(ed){ed.name=$("editorName").value;edDirty=true;$
 $("myDeckImport").onclick=$("editorImport").onclick=()=>edOpenImport("JP");$("myDeckImportLive").onclick=$("editorImportLive").onclick=()=>edOpenImport("EN");$("editorImportMarket").onchange=$("editorImportAutoTw").onchange=edImportMode;$("editorImportGo").onclick=edImportCode;$("editorImportClose").onclick=()=>$("editorImportDialog").close();$("editorImportCode").onkeydown=e=>{if(e.key==="Enter"&&$("editorImportMarket").value!=="EN"){e.preventDefault();edImportCode();}};$("editorImportDialog").addEventListener("cancel",e=>{if(edBusy)e.preventDefault();});
 $("editorAdd").onclick=()=>edOpenPicker();$("editorConvert").onclick=()=>edConvert(false);$("editorIssue").onclick=()=>edConvert(true);$("editorSave").onclick=edSave;$("editorRestore").onclick=edRestore;$("editorCopy").onclick=()=>edCopy();$("editorCopyLive").onclick=()=>liveEditorExport();$("editorPng").onclick=edPng;
 $("editorPickerGo").onclick=()=>{edPickOffset=0;edSearch();};$("editorPickerMarket").onchange=()=>{edPickOffset=0;edRefreshPickerSeries();edSearch();};$("editorPickerSeries").onchange=$("editorPickerCategory").onchange=()=>{edPickOffset=0;edSearch();};$("editorPickerQuery").addEventListener("input",e=>{edPickTicket++;clearTimeout(edSearchTimer);edPickOffset=0;edPickTotal=0;$("editorPickerRows").replaceChildren();$("editorPickerPrev").disabled=$("editorPickerNext").disabled=true;$("editorPickerPage").textContent="";if(!e.isComposing)edSearchTimer=setTimeout(edSearch,300);});$("editorPickerQuery").addEventListener("compositionend",()=>{clearTimeout(edSearchTimer);edSearchTimer=setTimeout(edSearch,300);});$("editorPickerQuery").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();edPickOffset=0;edSearch();}};$("editorPickerClose").onclick=()=>$("editorPicker").close();$("editorPicker").addEventListener("close",()=>{clearTimeout(edSearchTimer);edSearchTimer=0;edPickTicket++;edSeriesTicket++;if(typeof clearEditorEffects==="function")clearEditorEffects();});$("editorPickerPrev").onclick=()=>{edPickOffset=Math.max(0,edPickOffset-48);edSearch();};$("editorPickerNext").onclick=()=>{if(edPickOffset+48<edPickTotal){edPickOffset+=48;edSearch();}};
-$("editorModalEdit").onclick=()=>{if(activeDeck?.r)void editorImport(activeDeck.r.deck_code,activeDeck.r.leaf_label||"");};
+$("editorModalEdit").onclick=()=>{if(activeDeck?.r)void editorImport(activeDeck.r.deck_code,activeDeck.r.leaf_label||"",activeDeck.r);};
 window.addEventListener("beforeunload",e=>{if(edDirty){e.preventDefault();e.returnValue="";}});
 
 // Refit when responsive columns change or the previously hidden editor becomes visible.
