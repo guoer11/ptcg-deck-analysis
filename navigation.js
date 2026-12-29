@@ -155,7 +155,7 @@ async function navRestorePage(s){
   else{await navBaseEvent(e.target);$("deckSearch").value=e.search;renderDecks();}
   return;
  }
- navBaseShow(s.page,{restore:visited||!!s.player});if(s.player&&typeof prRestore==="function")await prRestore(s.player);if(s.international&&typeof intNavRestore==="function")await intNavRestore(s.international);
+ navBaseShow(s.page,{restore:visited||!!s.player});if(s.page==="tw"&&typeof twReportWaitList==="function")await twReportWaitList();if(s.player&&typeof prRestore==="function")await prRestore(s.player);if(s.international&&typeof intNavRestore==="function")await intNavRestore(s.international);
  if(s.page==="jp"&&s.browser){const b=s.browser;browserTicket++;browserPending=false;browserMode=b.mode;browserGroup=b.group;browserSubgroup=b.sub;browserOffset=b.offset;browserData=b.data;browserKey=b.key;navInputsRestore(b.inputs);await renderEventBrowser();}
  if(s.page==="analysis"&&s.analysis&&canResearch()){
   const a=s.analysis;tierTicket++;tierDetailTicket++;tierData=a.data;tierFilterSnapshot=a.filter;tierMode=a.mode;tierGroup=a.group;tierLeaf=a.leaf||"";tierRank=a.rank||"";$("tierRank").value=tierRank;navRestoreOptions("tierLeaf",a.leafOptions||[["","全部構築"]]);$("tierLeaf").value=tierLeaf;$("tierLeaf").hidden=a.leafHidden??true;tierOffset=a.offset;tierCount=a.count;

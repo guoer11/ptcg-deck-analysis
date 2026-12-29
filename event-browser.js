@@ -36,7 +36,7 @@ function browserEventCard(e){
  card.append(eventDateHeader(eventDateInfo(e.event_date),browserType(e.event_type)),head,elem("strong",browserCompactEventTitle(e),"browser-event-title"));
  const shop=browserShop(e.shop_name);if(shop)card.append(elem("span",shop,"browser-shop"));if(shop&&shop!==e.shop_name)card.append(elem("span",e.shop_name,"browser-original"));
  const foot=eventSetTheme(elem("div",undefined,"browser-foot event-theme-foot"),browserEnv(e));foot.append(elem("span",browserEnvName(e),"browser-env"),elem("span",stateLabel(e.sync_state),e.sync_state==="complete"?"browser-complete":"browser-partial"));card.append(foot);
- card.onclick=()=>openEventDetail(e);return card;
+ if(typeof visitDecorate==="function")visitDecorate(card,"JP",e.event_id);card.onclick=()=>openEventDetail(e);return card;
 }
 function browserEventList(){
  const q=$("filter").value.trim().toLowerCase(),type=$("filterType").value,division=$("filterDivision").value,env=$("filterEnv").value;
@@ -50,7 +50,7 @@ function browserEventList(){
   root.append(browserEventCard(e));
  }
  $("browserStatus").textContent="符合 "+filtered.length+" 場賽事"+(hasMore?"（目前已載入 "+events.length+" 場；可繼續載入）":"")+"。點選卡片查看排名及完整牌組。";
- $("more").hidden=!hasMore;if(!filtered.length)browserEmpty(hasMore?"目前已載入的賽事沒有符合條件，可載入更多賽事。":"沒有符合條件的賽事。");
+ $("more").hidden=!hasMore;if(!filtered.length)browserEmpty(hasMore?"目前已載入的賽事沒有符合條件，可載入更多賽事。":"沒有符合條件的賽事。");if(typeof visitRefreshList==="function")visitRefreshList("JP");
 }
 function browserGroupArt(main,secondary,label){
  const hasMain=safeCardImage(main),hasSecondary=safeCardImage(secondary)&&secondary!==main;
@@ -109,7 +109,7 @@ async function fetchBrowserGroups(){
 }
 function renderEventBrowser(){
  if(!canResearch()&&browserMode==="decks")browserMode="events";
- const decks=browserMode==="decks";$("jpPage").dataset.browseMode=browserMode;
+ const decks=browserMode==="decks";if($("visitBarJP"))$("visitBarJP").hidden=decks||!canResearch()||!analysisUserId;$("jpPage").dataset.browseMode=browserMode;
  for(const [id,active] of [["browseEvents",!decks],["browseDecks",decks]]){$(id).classList.toggle("active",active);$(id).setAttribute("aria-pressed",String(active));}
  $("browserBreadcrumb").hidden=!decks||!browserGroup;if(!decks||!browserGroup)$("browserSubgroup").hidden=true;$("browserPager").hidden=true;$("filter").hidden=decks&&!!browserGroup;$("filterRank").hidden=!decks||!browserGroup;
  $("filter").placeholder=decks?"搜尋牌組名稱，例如多龍":"搜尋日期、地區、店家、組別";$("filter").setAttribute("aria-label",decks?"搜尋牌組":"搜尋賽事");

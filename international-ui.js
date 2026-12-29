@@ -30,10 +30,10 @@ function intTypeOptions(){
 }
 intList=async function(refresh=false){intListCheckedAt=Date.now();await intBaseList(refresh);if(canResearch()){intTypeOptions();intListCards();if(typeof archiveSeasonOptions==="function")archiveSeasonOptions(intEvents);}};
 intLock=function(v){intBaseLock(v);for(const id of ["intEventBack","intDetailDivision","intType","intQuery","intListByEvent","intListByDeck","intDetailAll","intDetailGroups","intDetailRank","intToAnalysis"])$(id).disabled=v;for(const b of $("intEventGrid").querySelectorAll("button"))b.disabled=v;intListPager();};
-function intListRows(){const q=$("intQuery").value.trim().toLowerCase(),type=$("intType").value;return intEvents.filter(x=>Number(x.season)===Number($("intSeason").value)&&(!type||String(x.type||"").toLowerCase()===type)&&(!q||[intEventLabel(x),x.city,x.country,x.date,x.type].join(" ").toLowerCase().includes(q))).sort((a,b)=>String(b.utc_start||b.date).localeCompare(String(a.utc_start||a.date)));}
+function intListRows(all=false){const q=$("intQuery").value.trim().toLowerCase(),type=$("intType").value;return intEvents.filter(x=>(all||typeof visitOnly!=="function"||!visitOnly("INT")||!visitHas("INT",visitKey("INT",x.id,$("intDivision").value)))&&Number(x.season)===Number($("intSeason").value)&&(!type||String(x.type||"").toLowerCase()===type)&&(!q||[intEventLabel(x),x.city,x.country,x.date,x.type].join(" ").toLowerCase().includes(q))).sort((a,b)=>String(b.utc_start||b.date).localeCompare(String(a.utc_start||a.date)));}
 function intListPager(){const max=Math.max(1,Math.ceil(intListRows().length/INT_EVENT_PAGE_SIZE));intListPage=Math.min(Math.max(0,intListPage),max-1);$("intEventPage").textContent="第 "+(intListPage+1)+"／"+max+" 頁";$("intEventPrev").disabled=intBusy||!intListPage;$("intEventNext").disabled=intBusy||intListPage>=max-1;}
 function intListCards(){
- intListPager();const rows=intListRows(),root=$("intEventGrid");root.replaceChildren();
+ intListPager();const rows=intListRows(),root=$("intEventGrid");root.replaceChildren();if(typeof visitToolbar==="function"){const all=intListRows(true);visitToolbar("INT",all.length,all.filter(x=>visitHas("INT",visitKey("INT",x.id,$("intDivision").value))).length);}
  $("intListNote").textContent="共 "+rows.length+" 場｜"+(INT_DIVISIONS[$("intDivision").value]||"所選組別")+"｜"+(intListMode==="event"?"點選賽事查看排名與牌組。":"先選賽事，再依來源牌組分類瀏覽。");
  for(const x of rows.slice(intListPage*INT_EVENT_PAGE_SIZE,(intListPage+1)*INT_EVENT_PAGE_SIZE)){
   const date=eventDateInfo(x.date,x.utc_start,x.utc_end),type=INT_TYPES[String(x.type||"").toLowerCase()]||x.type||"賽事";
@@ -41,9 +41,9 @@ function intListCards(){
   b.type="button";b.disabled=intBusy;head.append(badge,elem("span",intPlayerCountry(x),"browser-type event-location"));
   const state=Number(x.completed)===1?"賽事已結束":"賽事進行中";foot.append(elem("span",eventSeasonLabel(x.season),"browser-env"),elem("span",state,Number(x.completed)===1?"browser-complete":"browser-partial"));
   b.append(eventDateHeader(date,type,true),head,elem("strong",intEventLabel(x),"browser-event-title"),elem("span",intListMode==="event"?"查看牌組 ›":"查看分類 ›","event-card-action"),foot);
-  b.onclick=()=>intOpenEvent(x.id,intListMode==="event"?"all":"groups");root.append(b);
+  if(typeof visitDecorate==="function")visitDecorate(b,"INT",x.id,$("intDivision").value);b.onclick=()=>intOpenEvent(x.id,intListMode==="event"?"all":"groups");root.append(b);
  }
- if(!rows.length)root.append(elem("p",intEvents.length?"沒有符合條件的賽事":"尚未讀取賽事清單","muted browser-empty"));
+ if(!rows.length)root.append(elem("p",typeof visitOnly==="function"&&visitOnly("INT")&&intListRows(true).length?"目前篩選的賽事都已瀏覽。":intEvents.length?"沒有符合條件的賽事":"尚未讀取賽事清單","muted browser-empty"));
 }
 function intOpenEvent(id,mode="all"){if(intBusy||!canResearch())return;const x=intEvents.find(e=>String(e.id)===String(id));if(!x)return;intQueuedMode=mode;intDetailMode=mode;
  if(Number($("intSeason").value)!==Number(x.season)){$("intSeason").value=String(x.season);intOptions(id);}
@@ -51,6 +51,7 @@ function intOpenEvent(id,mode="all"){if(intBusy||!canResearch())return;const x=i
  showPage("internationalDetail");if(!intData)intLoad();else{intShowDetail(mode);}}
 function intShowDetail(mode="all",load=true){
  if(!intData||activePage!=="internationalDetail")return;
+ if(typeof visitMark==="function"&&String(intData.id)===$("intEvent").value&&intData.division===$("intDivision").value)visitMark("INT",intData.id,intData.division);
  intDetailMode=mode;$("intResult").hidden=false;$("intTabs").hidden=true;$("intDetailTabs").hidden=false;
  for(const [id,key] of [["intDetailAll","all"],["intDetailGroups","groups"],["intDetailRank","rank"]])$(id).classList.toggle("active",mode===key||mode==="sub"&&key==="groups");
  $("intGroupGrid").hidden=mode!=="groups";$("intMetaPanel").hidden=true;$("intMatchPanel").hidden=true;
@@ -91,8 +92,8 @@ $("intDetailDivision").onchange=()=>{if(intBusy)return;$("intDivision").value=$(
 $("intDetailAll").onclick=()=>intShowDetail("all");$("intDetailGroups").onclick=()=>intShowDetail("groups");$("intDetailRank").onclick=()=>intShowDetail("rank");
 $("intToAnalysis").onclick=()=>{if(typeof iaMode!=="undefined")iaMode="single";showPage("internationalAnalysis");};
 $("intBrowseBack").onclick=()=>intBrowseClose();
-function intNavCapture(){if(activePage==="internationalDeckDetail")return {mode:"across",deckKey:iaSelectedDeck?.key||"",aggregate:iaCaptureNav()};if(!intPages.has(activePage))return null;return {event:$("intEvent").value,division:$("intDivision").value,season:$("intSeason").value,browse:intBrowse,browsePage:intBrowsePage,browseSearch:$("intBrowseSearch").value,rankSearch:$("intSearch").value,rankLimit:intRankLimit,aggregate:activePage==="internationalAnalysis"&&iaMode==="across"?iaCaptureNav():null,mode:activePage==="internationalDetail"?intDetailMode:activePage==="international"?intListMode:typeof iaMode!=="undefined"?iaMode:"analysis"};}
+function intNavCapture(){if(activePage==="internationalDeckDetail")return {mode:"across",deckKey:iaSelectedDeck?.key||"",aggregate:iaCaptureNav()};if(!intPages.has(activePage))return null;return {event:$("intEvent").value,division:$("intDivision").value,season:$("intSeason").value,listPage:intListPage,listQuery:$("intQuery").value,listType:$("intType").value,browse:intBrowse,browsePage:intBrowsePage,browseSearch:$("intBrowseSearch").value,rankSearch:$("intSearch").value,rankLimit:intRankLimit,aggregate:activePage==="internationalAnalysis"&&iaMode==="across"?iaCaptureNav():null,mode:activePage==="internationalDetail"?intDetailMode:activePage==="international"?intListMode:typeof iaMode!=="undefined"?iaMode:"analysis"};}
 async function intNavRestore(s){if((activePage==="internationalDeckDetail"||activePage==="internationalAnalysis"&&s.mode==="across")&&s.aggregate){iaRestoreNav(s.aggregate);return;}if(activePage==="internationalAnalysis"&&typeof iaRestore==="function"&&iaRestore(s))return;if(!intPages.has(activePage)||intBusy||!intEvents.length)return;if(s.season&&$("intSeason").value!==s.season){$("intSeason").value=s.season;intOptions(s.event);}if(s.division)$("intDivision").value=s.division;if(s.event)$("intEvent").value=s.event;
- if(activePage==="international"){intListSwitch(s.mode==="deck"?"deck":"event");return;}
+ if(activePage==="international"){intListPage=s.listPage||0;$("intQuery").value=s.listQuery||"";$("intType").value=s.listType||"";intListSwitch(s.mode==="deck"?"deck":"event");return;}
  if(intData&&(String(intData.id)!==String(s.event)||intData.division!==s.division))intClear();
  if(activePage==="internationalDetail"){intQueuedMode=s.mode==="sub"?"groups":s.mode||"all";intDetailMode=intQueuedMode;}if(!intData&&s.event)await intLoad();else if(activePage==="internationalDetail"){intShowDetail(intDetailMode);if(s.browse){intBrowse=s.browse;intBrowsePage=s.browsePage||0;$("intBrowseSearch").value=s.browseSearch||"";$("intBrowsePanel").hidden=false;$("intRankTable").hidden=true;intSetTab("Rank");intBrowseLoad();}else if(s.rankSearch){$("intSearch").value=s.rankSearch;intRankLimit=s.rankLimit||100;intRanks();}}else if(intData){$("intResult").hidden=false;intMeta();intSetTab("Meta");}}
