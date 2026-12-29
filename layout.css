@@ -465,3 +465,17 @@ img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
 .event-visit-meta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 6px;min-width:0}.event-visit-meta .event-date-sub{min-width:0}.event-visit-label{font-size:11px;line-height:1.45;font-weight:600;color:#dbe8f6;white-space:nowrap;flex:none;margin-left:auto}
 .browser-event-card.event-visited .event-date-band{background:#69798a}.browser-event-card.event-visited .event-visit-label{color:#dafbe7}.event-visit-count{font-size:12px;font-weight:600;color:#526b81;white-space:nowrap}.event-visit-empty{grid-column:1/-1}
 @media(max-width:600px){.event-visit-toolbar{padding:8px;gap:7px}.event-visit-actions{width:100%;gap:6px}.event-visit-actions label{font-size:12px}.event-visit-actions button{font-size:11px;padding:6px 7px}.event-visit-label{font-size:10px}.event-visit-count{font-size:11px}.event-visit-meta{gap:2px 4px}}
+
+/* v6.5.1: compact Japanese archetype cards on narrow screens; do not change event/detail cards. */
+@media(max-width:600px){
+ #jpPage[data-browse-mode="decks"] #eventRows:has(> .browser-archetype){align-content:start;grid-auto-rows:max-content}
+ #jpPage #eventRows>.browser-archetype{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;align-items:center;align-self:stretch;justify-content:normal;min-height:0;height:auto;padding:9px;gap:6px;line-height:1.35;-webkit-appearance:none;appearance:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+ #jpPage #eventRows>.browser-archetype .browser-archetype-content{gap:4px;min-width:0}
+ #jpPage #eventRows>.browser-archetype .browser-kicker{font-size:10px;line-height:1.3}
+ #jpPage #eventRows>.browser-archetype .browser-archetype-title{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+ #jpPage #eventRows>.browser-archetype .browser-archetype-count{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+ #jpPage #eventRows>.browser-archetype .muted{font-size:10px;line-height:1.4;overflow-wrap:anywhere}
+ #jpPage #eventRows>.browser-archetype .browser-percent{font-size:10px;line-height:1.3}
+ #jpPage #eventRows>.browser-archetype .browser-art-stack{width:44px;height:64px}
+ #jpPage #eventRows>.browser-archetype .browser-art-stack.has-secondary{width:54px;height:73px}
+}

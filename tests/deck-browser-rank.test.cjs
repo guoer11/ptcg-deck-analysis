@@ -9,3 +9,11 @@ assert.equal(ctx.browserRank(),'4');const k=ctx.browserRequestKey();nodes.filter
 assert.match(browser,/offset:browserOffset,rank:browserRank\(\)/);assert.match(browser,/\["filterType","filterDivision","filterEnv","filterRank"\]\)\$\(id\)\.onchange=\(\)=>\{browserOffset=0/);
 assert.match(nav,/navBrowserInputs=\[[^\]]*"filterRank"/);assert.match(edge,/p_rank:rank/);assert.match(edge,/名次篩選錯誤/);
 console.log('PASS: rank options, request/cache key, pagination reset, navigation state, API wiring');
+
+const css=read('layout.css');const mobile=css.slice(css.indexOf('/* v6.5.1: compact Japanese archetype'));
+assert.match(mobile,/@media\(max-width:600px\)/);
+assert.match(mobile,/#jpPage\[data-browse-mode="decks"\] #eventRows:has\(> \.browser-archetype\)\{align-content:start;grid-auto-rows:max-content\}/);
+assert.match(mobile,/#jpPage #eventRows>\.browser-archetype\{display:grid;[^}]*min-height:0;height:auto;/);
+assert.match(mobile,/\.browser-archetype-content\{gap:4px;min-width:0\}/);
+assert(!mobile.includes('.browser-event-card'));
+console.log('PASS: compact mobile archetype styles scoped away from event cards');
