@@ -43,3 +43,12 @@ assert.match(source,/輪空後退賽 \"\+stats\.byeDrops/);
 assert.match(source,/勝負以本輪對戰前 TtlScore/);
 assert.match(source,/牌組代碼也會用來產生官方完整牌組圖片預覽/);
 console.log('PASS: TtlScore result summaries, unpaired handling, and code-based official deck image preview');
+
+const html=fs.readFileSync("index.html","utf8");
+assert.match(html,/id="twImportedArchivePanel"/);
+assert.match(source,/function renderImportedArchiveList\\(\\)/);
+assert.match(source,/async function viewImported\\(tid\\)/);
+assert.match(source,/async function refreshEvents\\(\\)/);
+assert.match(source,/window\\.twMatchArchiveOnPage=page=>/);
+assert.match(source,/已同步更新封存清單/);
+console.log("PASS: imported match archives are visible on Taiwan events and refresh after import");
