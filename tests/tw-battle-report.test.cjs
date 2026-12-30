@@ -102,7 +102,7 @@ assert.match(html,/data-page="twAnalysis" data-research hidden/);
 assert.match(html,/id="twGoImport" data-admin hidden/);
 assert.match(api,/function archiveTopLimit\(division:string\)\{return division==="Junior"\|\|division==="Senior"\?8:16;\}/);
 assert.match(api,/async function archivedTopEvents/);
-assert.match(api,/tw_match_archive_imports\?select=tid,title,event_date,league,division,player_count,round_count,players:payload->players,knockout:payload->knockout/);
+assert.match(api,/tw_match_archive_imports\?select=tid,title,event_date,league,division,source_event_id,player_count,round_count,players:payload->players,knockout:payload->knockout/);
 assert.match(api,/archive_events,\.\.\.await types\(\)/);
 assert.match(api,/rank>limit/);
 assert.match(api,/event\.knockout\?\.podium\?\.results/);
