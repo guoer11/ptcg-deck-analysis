@@ -206,7 +206,8 @@ assert.equal(twoEventAggregate.groups.find(x=>x.deck_name==="火焰雞多龍").p
 assert.match(ui,/fieldEvents=twAnalysisFieldEvents\(data,filters/);
 assert.match(ui,/analysisMode=value==="single"\?"single":"across"/);
 assert.match(ui,/twSingleEvent/);
-assert.match(api,/function archiveDeckName\(player:any\)\{return String\(player\?\.official_deck\?\.name\|\|player\?\.deck_name_override/);\nassert.match(api,/const field_count=fieldPlayers\.length/);
+assert.match(api,/function archiveDeckName\(player:any\)\{return String\(player\?\.official_deck\?\.name\|\|player\?\.deck_name_override/);
+assert.match(api,/const field_count=fieldPlayers\.length/);
 assert.match(api,/const deck_record_count=field_decks\.reduce/);
 assert.match(api,/missing_deck_count,field_decks/);
 const page=fs.readFileSync("index.html","utf8");
@@ -231,7 +232,7 @@ const tierSource=fs.readFileSync("tier.js","utf8");
 assert.match(tierSource,/mode==="csp"\?g\.csp:g\.n/,"share Tier metric remains the full-field participant count");
 const trendSource=fs.readFileSync("trend.js","utf8");
 assert.match(trendSource,/trendNum\(g\?\.\[mode==="csp"\?"csp":"n"\]\)/);
-const exporter=fs.readFileSync("tier-export.js","utf8");
+
 assert.match(exporter,/g\.n\.toLocaleString\("zh-TW"\)\+" 人次使用"/);
 assert.match(exporter,/g\.placement_n\?\?g\.n/);
 console.log("PASS: field usage percentages and upper-placement weighted scores use separate denominators");
