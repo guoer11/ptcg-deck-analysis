@@ -94,3 +94,12 @@ assert.match(html,/INTERNATIONAL · v6\.7\.0/);
 assert.match(app,/SITE_RELEASE="6\.7\.0"/);
 assert(!ui.includes("innerHTML"));
 console.log("PASS: Taiwan player list, profile, match history, deck preview, favorites, navigation and member-only read API");
+
+assert.match(edge,/const knockout = playerKnockoutMatches\(payload, playerId, playersById\)/);
+assert.match(edge,/if \(match\.result === "勝利"\) stats\.wins\+\+/);
+assert.match(edge,/else if \(match\.result === "敗北"\) stats\.losses\+\+/);
+assert.match(edge,/else if \(match\.result === "平手"\) stats\.draws\+\+/);
+assert.match(edge,/record: stats/);
+assert.match(ui,/twprRecordText\(h\.record\)/);
+assert.match(html,/tw-battle-report\.js\?v=6\.7\.0-knockout-fix2/);
+console.log("PASS: outer Taiwan player history uses the same TOP8 playoff wins/losses as match analysis");
