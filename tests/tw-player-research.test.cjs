@@ -35,6 +35,8 @@ assert.match(ui,/未能判斷/);
 assert.match(ui,/function twprCapture\(\)/);
 assert.match(ui,/async function twprRestore\(state\)/);
 assert.match(edge,/memberActions = new Set\(\["player_search", "player_profile", "player_matches", "player_deck", "player_favorite"\]\)/);
+assert.match(edge,/function validDeckCode\(value: unknown\): value is string/);
+assert.match(edge,/deck_image_available: !!\(player\.manual_deck\?\.picture \|\| validDeckCode\(player\.manual_deck\?\.code\)/);
 assert.match(edge,/if \(account\.role !== "admin" && !memberActions\.has\(action\)\)/);
 assert.match(edge,/tw_player_favorites\?on_conflict=owner_id,player_id/);
 assert.match(edge,/owner_id: userId, player_id: playerId/);
