@@ -231,3 +231,12 @@
 .tw-archive-top-rank{font-size:13px;color:#536c86;font-weight:650;white-space:nowrap}
 .tw-archive-top-deck{min-width:0;overflow-wrap:anywhere;color:#142b48}
 .tw-archive-top-row small{grid-column:2;overflow-wrap:anywhere;font-size:12px}
+
+
+/* Taiwan archived knockout result cards and deck previews. */
+.tw-archive-top-card-clickable{display:grid;align-content:start;gap:9px;cursor:pointer;text-align:left;min-width:0;width:100%;color:inherit}
+.tw-archive-top-card-clickable:hover{border-color:#8eb2d9;box-shadow:0 5px 18px rgba(22,62,102,.12)}
+.tw-archive-top-card-clickable:focus-visible{outline:3px solid #7db1e6;outline-offset:2px}
+.tw-archive-detail-deck{display:grid;align-content:start;gap:9px;min-width:0}
+.tw-archive-deck-image{display:block;width:100%;max-width:520px;max-height:520px;object-fit:contain;justify-self:center;border:1px solid #dce5ef;border-radius:10px;background:#fff}
+@media(max-width:640px){.tw-archive-deck-image{max-height:380px}}

@@ -54,6 +54,9 @@ assert(taiwanEvents>=0&&syncPage>taiwanEvents&&syncTaiwan>syncPage&&archivePanel
 assert(html.includes('id="prTwPanel"')&&html.includes('data-view="twPlayerProfile"'));
 const playerUi=fs.readFileSync("tw-player-research.js","utf8"),edge=fs.readFileSync("supabase/functions/tw-match-archive/index.ts","utf8");
 for(const action of ["player_search","player_profile","player_matches","player_deck","player_favorite"])assert(playerUi.includes('"'+action+'"')||edge.includes('"'+action+'"'));
-assert.match(edge,/memberActions = new Set\(\["player_search", "player_profile", "player_matches", "player_deck", "player_favorite"\]\)/);
+assert.match(edge,/memberActions = new Set\(\["player_search", "player_profile", "player_matches", "player_deck", "player_favorite", "archive_event_detail"\]\)/);
+assert.match(edge,/async function archiveEventDetail\(tid: string, bearer: string\)/);
+assert.match(edge,/podium\?\.results/);
+assert.match(edge,/final_rank/);
 assert.match(edge,/owner_id: userId, player_id: playerId/);
 console.log("PASS: archive importer stays under Update Events > Taiwan; Taiwan player research reads stored archives");
