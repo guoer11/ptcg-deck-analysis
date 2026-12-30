@@ -80,9 +80,9 @@ function tierExportWeightBar(ctx,g,s,x,y,w){
 function tierExportDraw(ctx,s,layout,art){
  const {width,height,margin,labelW,gap,cellW,cellH,cols,bands}=layout;
  ctx.fillStyle="#f4f6fa";ctx.fillRect(0,0,width,height);ctx.fillStyle="#10243c";ctx.fillRect(0,0,width,158);
- tierExportFitText(ctx,s.market==="TW"?"台灣 "+s.league+"｜Tier 排行榜":"日本 PTCG 環境 Tier 排行榜",margin,42,width-2*margin,40,28,750,"#ffffff");
- tierExportFitText(ctx,s.environment+" ｜ "+s.division+" ｜ "+s.scope+" ｜ "+(s.mode==="weighted"?"加權積分排行 ｜ "+s.weights:s.mode==="csp"?"CSP 積分排行":"入賞占比排行"),margin,94,width-2*margin,28,18,650,"#e6edf7");
- tierExportFitText(ctx,"實際資料 "+s.actualFrom+" ～ "+s.actualTo+"　｜　"+s.events.toLocaleString("zh-TW")+" 場　｜　"+s.total.toLocaleString("zh-TW")+(s.market==="TW"?" 副入賞牌型":" 副完整牌組")+(s.mode==="weighted"?"　｜　"+s.weighted.toLocaleString("zh-TW")+" 加權分":s.mode==="csp"?"　｜　"+s.points.toLocaleString("zh-TW")+" CSP":""),margin,131,width-2*margin,22,15,500,"#d4e2f5");
+ tierExportFitText(ctx,s.market==="TW"?"台灣 "+s.league+"｜牌組使用率排行":"日本 PTCG 環境 Tier 排行榜",margin,42,width-2*margin,40,28,750,"#ffffff");
+ tierExportFitText(ctx,s.environment+" ｜ "+s.division+" ｜ "+s.scope+" ｜ "+(s.mode==="weighted"?"入賞加權排行 ｜ "+s.weights:s.mode==="csp"?"CSP 積分排行":s.market==="TW"?"全場使用率排行":"入賞占比排行"),margin,94,width-2*margin,28,18,650,"#e6edf7");
+ tierExportFitText(ctx,"實際資料 "+s.actualFrom+" ～ "+s.actualTo+"　｜　"+s.events.toLocaleString("zh-TW")+" 場　｜　"+s.total.toLocaleString("zh-TW")+(s.market==="TW"?" 人次參賽":" 副完整牌組")+(s.mode==="weighted"?"　｜　"+s.weighted.toLocaleString("zh-TW")+" 加權分":s.mode==="csp"?"　｜　"+s.points.toLocaleString("zh-TW")+" CSP":""),margin,131,width-2*margin,22,15,500,"#d4e2f5");
  if(s.mode==="weighted"){
   tierExportRect(ctx,margin,174,width-2*margin,66,"#fff",10,"#dbe4ed");
   tierExportFitText(ctx,"加權分數圖例",margin+14,193,210,20,16,700);
@@ -99,8 +99,8 @@ function tierExportDraw(ctx,s,layout,art){
    const tx=x+pad,main=art.get(g.image),secondary=art.get(g.secondary_image);
    tierExportFitText(ctx,name,tx,top+25,cellW-2*pad,25,17,700);
    tierExportFitText(ctx,g.percent.toFixed(2)+"%",tx,top+65,infoW,33,23,750,"#205a98");
-   const metric=s.mode==="weighted"||s.market==="TW"?g.weighted.toLocaleString("zh-TW")+" 加權分":Number(g.csp).toLocaleString("zh-TW")+" CSP";
-   tierExportFitText(ctx,metric+" · "+g.n+" 副入賞",tx,top+99,infoW,18,13,500,"#526477");
+   const metric=s.mode==="weighted"?g.weighted.toLocaleString("zh-TW")+" 加權分":s.market==="TW"?g.n.toLocaleString("zh-TW")+" 人次使用":Number(g.csp).toLocaleString("zh-TW")+" CSP";
+   tierExportFitText(ctx,metric+(s.mode==="weighted"?" · "+(g.placement_n??g.n)+" 副入賞":""),tx,top+99,infoW,18,13,500,"#526477");
    tierExportFitText(ctx,s.market==="TW"?"平均加權分："+(weightAverage(g,s.weightArray)?.toFixed(2)??"—"): "DP（平均 CSP）："+deckPowerText(g),tx,top+128,infoW,18,13,650,"#526477");
    tierExportFitText(ctx,"冠軍 "+g.first_places+" · 亞軍 "+g.second_places+" · TOP8 "+g.top8,tx,top+155,infoW,16,12,500,"#526477");
    tierExportRect(ctx,tx,top+173,infoW,5,"#e2e8f0",2);if(g.percent>0)tierExportRect(ctx,tx,top+173,infoW*Math.min(100,g.percent)/100,5,"#537eb1",2);
@@ -109,7 +109,7 @@ function tierExportDraw(ctx,s,layout,art){
    if(s.mode==="weighted")tierExportWeightBar(ctx,g,s,tx,top+211,cellW-2*pad);
   });
  }
- tierExportFitText(ctx,"僅呈現 Tier 1–4；其他與待確認仍納入占比分母。統計為已收錄入賞牌組，非全場使用率。",margin,height-38,width-2*margin,20,14,500,"#52637a");
+ tierExportFitText(ctx,s.market==="TW"?"全場使用率以參賽人次為分母；未記錄牌組仍列入分母。入賞加權另依已收錄上位名次計算。":"僅呈現 Tier 1–4；其他與待確認仍納入占比分母。統計為已收錄牌組，非全場使用率。",margin,height-38,width-2*margin,20,14,500,"#52637a");
 }
 
 // Share the same ranked groups, denominator and DP as the full export.
@@ -135,14 +135,14 @@ function tierShareDraw(ctx,s,layout,art,icon){
  const text=(str,x,y,max,size,color="#172c46",align="center",min=20)=>
   tierExportFitText(ctx,str,x,y,max,size,min,"bold",color,align);
  const rect=(x,y,w,h,c,r=0)=>tierExportRect(ctx,x,y,w,h,c,r);
- const mode=s.mode==="weighted"?"加權積分占比":s.mode==="csp"?"CSP 占比":"入賞牌組占比";
+ const mode=s.mode==="weighted"?"入賞加權積分占比":s.mode==="csp"?"CSP 占比":s.market==="TW"?"全場牌組使用率":"入賞牌組占比";
  rect(0,0,width,height,"#fff");rect(0,0,width,164,"#102844");
  if(icon)ctx.drawImage(icon,22,20,86,86);
  const start=icon?128:30;
  text(s.market==="TW"?"台灣 "+s.league+" 環境分析":"日本 PTCG 環境分析",start,44,width-start-505,43,"#fff","left");
  text(s.environment+"  /  "+s.division+"  /  "+s.scope,start,94,width-start-490,30,"#b9dcff","left");
  text(s.actualFrom+" ～ "+s.actualTo,width-28,44,460,32,"#fff","right");
- text(s.events+" 場  ·  "+s.total.toLocaleString("zh-TW")+" 副牌組",width-28,94,460,31,"#fff","right");
+ text(s.events+" 場  ·  "+s.total.toLocaleString("zh-TW")+(s.market==="TW"?" 人次參賽":" 副牌組"),width-28,94,460,31,"#fff","right");
  text("百分比＝"+mode+(s.market==="TW"?"     /     均分＝平均加權分":"     /     DP＝平均 CSP"),30,137,width-60,27,"#ffda86","left");
  const colors=[["#ffecec","#ad374c"],["#fff1dd","#a64a12"],["#fff8d9","#865d00"],["#e3f6ef","#126959"]];
  for(const {items,level,y,height:h} of bands){
@@ -165,10 +165,10 @@ function tierShareDraw(ctx,s,layout,art,icon){
    text(label,c,t+22,186,29,"#102844","center",17);
    rect(x,t+210,196,96,"#182c42",10);rect(x,t+210,196,52,"#0069b5");
    text(g.percent.toFixed(1)+"%",c,t+237,184,44,"white");
-   text(s.market==="TW"?"均分 "+(weightAverage(g,s.weightArray)?.toFixed(1)??"—"):"DP "+deckPowerText(g),c,t+284,184,33,"#ffdb83");
+   text(s.market==="TW"?(s.mode==="weighted"?"均分 "+(weightAverage(g,s.weightArray)?.toFixed(1)??"—"):g.n.toLocaleString("zh-TW")+" 人次使用"):"DP "+deckPowerText(g),c,t+284,184,33,"#ffdb83");
   });
  }
- text("僅列 Tier 1–4，其他與待確認仍計入分母。統計依已收錄入賞牌組，非全場使用率。",width/2,height-34,width-48,24,"#465e77");
+ text(s.market==="TW"?"全場使用率以參賽人次為分母；未記錄牌組仍計入分母。入賞加權另依上位名次計算。":"僅列 Tier 1–4，其他與待確認仍計入分母。統計依已收錄入賞牌組，非全場使用率。",width/2,height-34,width-48,24,"#465e77");
 }
 
 let tierShareMode=false;
