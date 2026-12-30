@@ -68,7 +68,7 @@ assert.match(edge,/knockout_matches: knockout\.matches/);
 assert.match(edge,/const knockoutFormat = division === "Junior" \|\| division === "Senior" \? "TOP8"/);
 assert.match(edge,/const podiumResults = Array\.isArray\(payload\?\.knockout\?\.podium\?\.results\)/);
 assert.match(edge,/const finalRank = Number\.isInteger\(finalRankValue\)/);
-assert.match(edge,/finalRank <= archiveTopLimit\(division\)/);
+assert.match(edge,/finalRankValue <= archiveTopLimit\(division\)/);
 assert.match(edge,/const rank = finalRank \?\? preliminaryRank/);
 assert.match(ui,/const matchupMatches=\[\.\.\.matches,\.\.\.knockoutMatches\]/);
 assert.match(html,/預賽與 TOP8 複賽皆納入統計/);
