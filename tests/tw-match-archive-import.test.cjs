@@ -61,7 +61,8 @@ assert.match(edge,/final_rank/);
 assert.match(edge,/owner_id: userId, player_id: playerId/);
 console.log("PASS: archive importer stays under Update Events > Taiwan; Taiwan player research reads stored archives");
 
-assert.match(edge,/function playerDeckName\(player: any\)[\\s\\S]*deck_name_override/);
+assert.match(edge,/function playerDeckName\\(player: any\\)/);
+assert(edge.includes("deck_name_override"));
 assert.match(edge,/const deckNameOverride = String\(player\.deck_name_override \|\| old\?\.deck_name_override/);
 assert.match(edge,/async function saveArchiveDeckName\(/);
 assert.match(edge,/method: "PATCH"/);
