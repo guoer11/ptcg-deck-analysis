@@ -15,6 +15,7 @@ async function existing(ids:string[]){if(!ids.length)return [];return await db(t
 async function types(){const [decks,families,members]=await Promise.all([db("research_deck_type?select=key,label,parent_key,image_url,secondary_image_url&retired=eq.false&limit=1000"),db("research_tier_family?select=key,label,image_url,secondary_image_url&limit=1000"),db("research_tier_family_member?select=group_key,family_key&limit=1000")]);return {decks,families,members};}
 function archiveTopLimit(division:string){return division==="Junior"||division==="Senior"?8:16;}
 function archiveDeckName(player:any){return String(player?.deck_name_override||player?.official_deck?.name||player?.manual_deck?.name||player?.deck_name||"").trim();}
+function archiveDeckKey(value:string){return String(value||"").normalize("NFKC").trim().toLowerCase().replace(/[()\[\]{}「」『』【】（）]/g,"").replace(/[\s\u200b\uFEFF]/g,"");}
 function archivePlayerName(player:any){return String(player?.real_name||player?.official_name||player?.name||"").trim();}
 async function archivedTopEvents(start:string,end:string,league:string){
  const leagueFilter=league?"&league=eq."+league:"";
@@ -22,6 +23,32 @@ async function archivedTopEvents(start:string,end:string,league:string){
  return (rows||[]).map((event:any)=>{
   const division=String(event.division||""),limit=archiveTopLimit(division);
   const players=Array.isArray(event.players)?event.players:[];
+  const uniquePlayers=new Map<string,any>();
+  for(const player of players){
+   const playerId=String(player?.player_id||"").toLowerCase();
+   if(/^tw\d{8}$/i.test(playerId))uniquePlayers.set(playerId,player);
+  }
+  const fieldPlayers=[...uniquePlayers.entries()].map(([player_id,player])=>({player_id,player}));
+  const fieldDeckMap=new Map<string,any>();
+  for(const {player_id,player} of fieldPlayers){
+   const deckName=archiveDeckName(player);
+   if(!deckName||/^(未記錄牌組|尚未記錄|未知|unknown)$/i.test(deckName))continue;
+   const key=archiveDeckKey(deckName);
+   if(!key)continue;
+   let group=fieldDeckMap.get(key);
+   if(!group){group={deck_name:deckName,players:0,dropped_players:0,sources:{}};fieldDeckMap.set(key,group);}
+   group.players++;
+   if(String(player?.status||"").toLowerCase()==="dropped")group.dropped_players++;
+   const official=player?.official_deck||{},manual=player?.manual_deck||{};
+   const source=String(player?.deck_source||official.source||manual.source||manual.origin||"未標記");
+   group.sources[source]=(group.sources[source]||0)+1;
+  }
+  const field_decks=[...fieldDeckMap.values()].sort((a,b)=>b.players-a.players||a.deck_name.localeCompare(b.deck_name,"zh-Hant"));
+  const field_count=fieldPlayers.length;
+  const dropped_count=fieldPlayers.filter(({player})=>String(player?.status||"").toLowerCase()==="dropped").length;
+  const ranked_count=field_count-dropped_count;
+  const deck_record_count=field_decks.reduce((n,deck)=>n+deck.players,0);
+  const missing_deck_count=Math.max(0,field_count-deck_record_count);
   const playersById=new Map(players.map((player:any)=>[String(player?.player_id||"").toLowerCase(),player]));
   const results=Array.isArray(event.knockout?.podium?.results)?event.knockout.podium.results:[];
   const topRows=results.map((result:any)=>{
@@ -33,8 +60,8 @@ async function archivedTopEvents(start:string,end:string,league:string){
    const band=rank===1?1:rank===2?2:rank<=4?4:rank<=8?8:16;
    return {rank,finish:String(result?.finish||""),band,deck_name:archiveDeckName(player)||"未記錄牌組",player_id:playerId,player_name:archivePlayerName(player),deck_source:String(player?.deck_source||official.source||manual.source||manual.origin||""),deck_image_available:deckImageAvailable};
   }).filter(Boolean).sort((a:any,b:any)=>a.rank-b.rank||a.player_id.localeCompare(b.player_id));
-  return {tid:String(event.tid),source_event_id:String(event.source_event_id||""),title:String(event.title||event.tid),event_date:String(event.event_date||"").slice(0,10),league:String(event.league||""),division,player_count:Number(event.player_count||0),round_count:Number(event.round_count||0),top_limit:limit,bracket_event_id:String(event.knockout?.event_id||""),bracket_updated_at:event.knockout?.updated_at||null,top_rows:topRows};
- }).filter((event:any)=>event.top_rows.length>0);
+  return {tid:String(event.tid),source_event_id:String(event.source_event_id||""),title:String(event.title||event.tid),event_date:String(event.event_date||"").slice(0,10),league:String(event.league||""),division,player_count:Number(event.player_count||0),field_count,ranked_count,dropped_count,deck_record_count,missing_deck_count,field_decks,round_count:Number(event.round_count||0),top_limit:limit,bracket_event_id:String(event.knockout?.event_id||""),bracket_updated_at:event.knockout?.updated_at||null,top_rows:topRows};
+ }).filter((event:any)=>event.top_rows.length>0||event.field_count>0);
 }
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
