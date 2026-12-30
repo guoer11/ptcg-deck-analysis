@@ -4,7 +4,7 @@ const app=fs.readFileSync('app.js','utf8'),jp=fs.readFileSync('jp-player-researc
 assert(html.indexOf('data-view="jpPlayerProfile"')>html.indexOf('id="jpprNext"'));
 assert.match(html,/<div data-view="jpPlayerProfile" hidden><section id="jpprProfile">/);
 assert.match(app,/jpPlayerProfile:\["選手研究"/);
-assert.match(app,/"players","playerProfile","playerDeck","jpPlayerProfile"\]\.includes\(page\)&&!canResearch/);
+assert.match(app,/"players","playerProfile","playerDeck","jpPlayerProfile","twPlayerProfile","twPlayerDeck"\]\.includes\(page\)&&!canResearch/);
 assert.match(jp,/showPage\("jpPlayerProfile"\)/);
 assert.match(jp,/navBackTo\(s=>s\.page==="players"&&s\.player\?\.market==="jp"/);
 assert.match(jp,/ok=\(\)=>jpprProfileActive\(\)&&t===jpprProfileTicket/);
