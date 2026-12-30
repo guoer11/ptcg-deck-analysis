@@ -45,7 +45,7 @@ assert.match(ui,/function twprCopyDeckCodeButton\(code\)/);
 assert.match(ui,/navigator\.clipboard\.writeText\(code\)/);
 assert.doesNotMatch(ui,/資料來源：/);
 assert.doesNotMatch(ui,/牌組圖片暫時無法載入；仍保留牌組名稱與代碼/);
-assert.match(ui,/twprMatchRows\)\.replaceChildren\(\)/);
+assert.match(ui,/twprMatchRows"\)\.replaceChildren\(\)/);
 assert.match(edge,/memberActions = new Set\(\["player_search", "player_profile", "player_matches", "player_deck", "player_favorite", "archive_event_detail"\]\)/);
 assert.match(edge,/async function archiveEventDetail\(tid: string, bearer: string\)/);
 assert.match(edge,/podium\?\.results/);
