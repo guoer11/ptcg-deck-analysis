@@ -138,3 +138,38 @@ assert.match(archiveApi,/method: "PATCH"/);
 assert.match(archiveApi,/deck_name_override/);
 assert.match(archiveApi,/action === "archive_deck_name_update"/);
 console.log("PASS: archived Taiwan event cards can rename every deck label, including entries without a code or image");
+
+
+const helperStart=ui.indexOf("function twDeckLabelKey("),helperEnd=ui.indexOf("\n(()=>{",helperStart);
+assert(helperStart>=0&&helperEnd>helperStart,"Taiwan analysis source helper must be independently testable");
+const helperContext={};
+vm.runInNewContext(ui.slice(helperStart,helperEnd)+"\nthis.twDeckLabelKey=twDeckLabelKey;this.twAnalysisSourceReports=twAnalysisSourceReports;",helperContext);
+assert.equal(helperContext.twDeckLabelKey("胡地(土龍)"),helperContext.twDeckLabelKey("胡地土龍"));
+const archiveSample={
+ rows:[{event_id:"69893",event_date:"2026-12-19",league:"Ultra",division:"Junior",rows:[{band:1,archetype:"舊戰報名稱"}]}],
+ archive_events:[{tid:"5610441",source_event_id:"69893",title:"2026/12/19-1 2026-27 UBL 2-1 孩童組",event_date:"2026-12-19",league:"Ultra",division:"Junior",top_rows:[
+  {rank:1,band:1,deck_name:"火焰雞多龍"},{rank:2,band:2,deck_name:"胡地(土龍)"},
+  {rank:3,band:4,deck_name:"竹蘭的烈咬陸鯊"},{rank:3,band:4,deck_name:"海星雪妖女"},
+  {rank:5,band:8,deck_name:"魔靈多龍"},{rank:5,band:8,deck_name:"土龍多龍"},
+  {rank:5,band:8,deck_name:"火焰雞多龍"},{rank:5,band:8,deck_name:"未記錄牌組"}
+ ]}
+]};
+const envForDate=date=>date>="2026-12-04"?{id:"env-m7"}:null;
+const archiveOnly=helperContext.twAnalysisSourceReports(archiveSample,{division:"Junior",environment:"env-m7",top:16},envForDate);
+assert.equal(archiveOnly.length,1,"ranking archive must be used even when no ordinary report exists");
+assert.equal(archiveOnly[0].archive,true);
+assert.equal(archiveOnly[0].tid,"5610441");
+assert.equal(archiveOnly[0].rows.length,7,"unknown deck labels must not be counted as archetypes");
+assert.equal(archiveOnly[0].rows[1].archetype,"胡地(土龍)");
+const topFour=helperContext.twAnalysisSourceReports(archiveSample,{division:"Junior",environment:"env-m7",top:4},envForDate);
+assert.equal(topFour[0].rows.length,4,"rank range applies to archived results too");
+assert.equal(helperContext.twAnalysisSourceReports(archiveSample,{environment:"unassigned",top:16},envForDate).length,0);
+assert.equal(helperContext.twAnalysisSourceReports(archiveSample,{start:"2026-12-20",top:16},envForDate).length,0);
+const merged=helperContext.twAnalysisSourceReports({...archiveSample,rows:[]},{top:16},envForDate);
+assert.equal(merged.length,1);
+assert.equal(merged[0].rows.length,7);
+assert.match(ui,/r\.archive\?openArchiveDetail\(r\.tid\):openDetail\(r\.event_id\)/);
+assert.match(ui,/共收錄 \"\+all\.length\+\" 場賽事（戰報 \"\+reports\+\" 場、排名封存 \"\+archives/);
+assert.match(api,/source_event_id,player_count/);
+assert.match(api,/deck_name_override\|\|player\?\.official_deck/);
+console.log("PASS: Taiwan environment analysis includes ranking archives, deduplicates official event IDs, respects environment/rank filters, and opens archived details");
