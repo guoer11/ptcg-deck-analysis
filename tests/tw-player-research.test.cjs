@@ -90,8 +90,8 @@ assert.match(edge,/owner_id: userId, player_id: playerId/);
 assert.match(css,/repeat\(3,minmax\(0,1fr\)\)/);
 assert.match(css,/#twprHistoryRows/);
 assert.equal(fs.readFileSync("VERSION","utf8").trim(),"6.8.0");
-assert.match(html,/INTERNATIONAL · v6\.7\.1/);
-assert.match(app,/SITE_RELEASE="6\.7\.1"/);
+assert.match(html,/INTERNATIONAL · v6\.8\.0/);
+assert.match(app,/SITE_RELEASE="6\.8\.0"/);
 assert(!ui.includes("innerHTML"));
 console.log("PASS: Taiwan player list, profile, match history, deck preview, favorites, navigation and member-only read API");
 
@@ -101,5 +101,5 @@ assert.match(edge,/else if \(match\.result === "敗北"\) stats\.losses\+\+/);
 assert.match(edge,/else if \(match\.result === "平手"\) stats\.draws\+\+/);
 assert.match(edge,/record: stats/);
 assert.match(ui,/twprRecordText\(h\.record\)/);
-assert.match(html,/tw-battle-report\.js\?v=6\.7\.1-tier-archive-fix1/);
+assert.match(html,/tw-battle-report\.js\?v=6\.8\.0-tier-archive-fix1/);
 console.log("PASS: outer Taiwan player history uses the same TOP8 playoff wins/losses as match analysis");
