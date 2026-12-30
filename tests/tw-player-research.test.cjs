@@ -101,5 +101,5 @@ assert.match(edge,/else if \(match\.result === "敗北"\) stats\.losses\+\+/);
 assert.match(edge,/else if \(match\.result === "平手"\) stats\.draws\+\+/);
 assert.match(edge,/record: stats/);
 assert.match(ui,/twprRecordText\(h\.record\)/);
-assert.match(html,/tw-battle-report\.js\?v=6\.8\.0-tier-archive-fix1/);
+assert.match(html,/tw-battle-report\.js\?v=6\.8\.0-full-field-usage1/);
 console.log("PASS: outer Taiwan player history uses the same TOP8 playoff wins/losses as match analysis");
