@@ -13,6 +13,23 @@ function effectiveReport(event){
 const fields="event_id,event_date,league,division,venue,region,title,capacity,attendance,rows,name_overrides,created_at";
 async function existing(ids:string[]){if(!ids.length)return [];return await db(table+"?select=event_id,rows&event_id=in.("+[...new Set(ids)].join(",")+")&limit=1000");}
 async function types(){const [decks,families,members]=await Promise.all([db("research_deck_type?select=key,label,parent_key,image_url,secondary_image_url&retired=eq.false&limit=1000"),db("research_tier_family?select=key,label,image_url,secondary_image_url&limit=1000"),db("research_tier_family_member?select=group_key,family_key&limit=1000")]);return {decks,families,members};}
+function archiveTopLimit(division:string){return division==="Junior"||division==="Senior"?8:16;}
+function archiveDeckName(player:any){return String(player?.official_deck?.name||player?.manual_deck?.name||player?.deck_name||"").trim();}
+function archivePlayerName(player:any){return String(player?.real_name||player?.official_name||player?.name||"").trim();}
+async function archivedTopEvents(start:string,end:string,league:string){
+ const leagueFilter=league?"&league=eq."+league:"";
+ const rows=await db("tw_match_archive_imports?select=tid,title,event_date,league,division,player_count,round_count,players:payload->players&event_date=gte."+start+"&event_date=lte."+end+leagueFilter+"&order=event_date.desc,tid.asc&limit=1000");
+ return (rows||[]).map((event:any)=>{
+  const division=String(event.division||""),limit=archiveTopLimit(division);
+  const topRows=(Array.isArray(event.players)?event.players:[]).map((player:any)=>{
+   const rank=Number(player?.rank);
+   if(!Number.isInteger(rank)||rank<1||rank>limit)return null;
+   const band=rank===1?1:rank===2?2:rank<=4?4:rank<=8?8:16;
+   return {rank,band,deck_name:archiveDeckName(player)||"未記錄牌組",player_id:String(player?.player_id||""),player_name:archivePlayerName(player)};
+  }).filter(Boolean).sort((a:any,b:any)=>a.rank-b.rank||a.player_id.localeCompare(b.player_id));
+  return {tid:String(event.tid),title:String(event.title||event.tid),event_date:String(event.event_date||"").slice(0,10),league:String(event.league||""),division,player_count:Number(event.player_count||0),round_count:Number(event.round_count||0),top_limit:limit,top_rows:topRows};
+ }).filter((event:any)=>event.top_rows.length>0);
+}
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST"||(req.headers.get("origin")&&req.headers.get("origin")!==ORIGIN))return reply({error:"Forbidden"},403);
@@ -25,8 +42,10 @@ Deno.serve(async(req)=>{
   const league=String(p.league||"");
   if((league&&!Object.hasOwn(LEAGUES,league))||!dateOK(p.start)||!dateOK(p.end)||p.start>p.end||p.end>todayTW()||(Date.parse(p.end)-Date.parse(p.start))/86400000>730)return reply({error:"查詢條件錯誤"},400);
   const leagueFilter=league?"&league=eq."+league:"";
-  const rows=[];for(let offset=0;offset<5000;offset+=500){const chunk=await db(table+"?select="+fields+leagueFilter+"&event_date=gte."+p.start+"&event_date=lte."+p.end+"&order=event_date.desc,event_id.asc&limit=500&offset="+offset);rows.push(...chunk);if(chunk.length<500)return reply({rows:rows.map(effectiveReport),...await types()});}
-  return reply({error:"資料超過 5000 場，請縮小日期"},400);
+  const rows=[];for(let offset=0;offset<5000;offset+=500){const chunk=await db(table+"?select="+fields+leagueFilter+"&event_date=gte."+p.start+"&event_date=lte."+p.end+"&order=event_date.desc,event_id.asc&limit=500&offset="+offset);rows.push(...chunk);if(chunk.length<500)break;}
+  if(rows.length>=5000)return reply({error:"資料超過 5000 場，請縮小日期"},400);
+  const archive_events=await archivedTopEvents(p.start,p.end,league);
+  return reply({rows:rows.map(effectiveReport),archive_events,...await types()});
  }
  if(!["preview","save"].includes(p.action))return reply({error:"未知操作"},400);
  if(a.role!=="admin")return reply({error:"戰報匯入僅限管理者"},403);
