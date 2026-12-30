@@ -72,6 +72,7 @@ assert.match(edge,/finalRank <= archiveTopLimit\(division\)/);
 assert.match(edge,/const rank = finalRank \?\? preliminaryRank/);
 assert.match(ui,/const matchupMatches=\[\.\.\.matches,\.\.\.knockoutMatches\]/);
 assert.match(html,/預賽與 TOP8 複賽皆納入統計/);
+assert.match(html,/對戰相性（預賽＋複賽）/);
 assert.match(html,/tw-player-research\.js\?v=6\.7\.0-player-fix3/);
 assert.match(css,/Taiwan TOP8 playoff results in player research/);
 assert.match(css,/twprKnockoutRows/);
