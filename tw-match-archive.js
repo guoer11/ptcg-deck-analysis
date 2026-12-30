@@ -99,7 +99,7 @@
   const manualDecks=Array.isArray(payload.manual_decks)?payload.manual_decks:[];
   const manualPreviewCount=payload.manual_preview_count!=null&&Number.isFinite(Number(payload.manual_preview_count))
    ?Number(payload.manual_preview_count):manualDecks.filter(deck=>deck.picture||validDeckCode(deck.code)).length;
-  for(const value of ["玩家 "+(payload.players?.length||0)+" 人","完整輪次 "+stats.roundCount+" 輪","對戰配對 "+stats.pairs+" 組","勝負推算 "+stats.inferred+" 組","其中雙敗 "+stats.doubleLoss+" 組","中途退賽 "+stats.droppedPlayers+" 人","輪空勝利 "+stats.byeWins+" 筆","輪空後退賽 "+stats.byeDrops+" 人","未判定輪空 "+stats.byeUnknown+" 筆","未能推算 "+stats.unknown+" 組","未配對／輪空 "+stats.unpaired+" 筆","桌次紀錄 "+stats.records+" 筆","人工紀錄 "+(payload.manual_deck_count||0)+" 副","可預覽牌組 "+manualPreviewCount+" 副","官方牌組 "+(payload.official_deck_count||0)+" 副"])summary.append(el("span",value));
+  for(const value of ["玩家 "+(payload.players?.length||0)+" 人","完整輪次 "+stats.roundCount+" 輪","對戰配對 "+stats.pairs+" 組","已判定結果 "+stats.inferred+" 組","其中雙敗 "+stats.doubleLoss+" 組","中途退賽 "+stats.droppedPlayers+" 人","輪空勝利 "+stats.byeWins+" 筆","輪空後退賽 "+stats.byeDrops+" 人","未判定輪空 "+stats.byeUnknown+" 筆","未能推算 "+stats.unknown+" 組","未配對／輪空 "+stats.unpaired+" 筆","桌次紀錄 "+stats.records+" 筆","人工紀錄 "+(payload.manual_deck_count||0)+" 副","可預覽牌組 "+manualPreviewCount+" 副","官方牌組 "+(payload.official_deck_count||0)+" 副"])summary.append(el("span",value));
   $("twArchivePreviewNote").textContent="勝負以本輪對戰前 TtlScore 與下一輪對戰前 TtlScore 的差額推算；最後一輪比對官方最終積分。差額符合 3/0、0/3、1/1 時分別標示勝負或平手；雙方皆為 0/0 時，依台灣賽事規則標示為推算雙敗。玩家若在某輪後未再出現在任何後續對戰，且不在官方最終排名，標記為中途退賽；若對手該輪增加 3 分，則推算對手獲勝。輪空紀錄若下一輪或最終積分增加 3 分，推算輪空勝利；若之後未再出賽且不在最終排名，標記為輪空後退賽。這些是依封存資料推定，並非官方逐桌公布的結果；其他情況列為未判定。牌組代碼也會用來產生官方完整牌組圖片預覽。";
   const roundRoot=$("twArchiveRoundRows");roundRoot.replaceChildren();
   const rounds=Array.isArray(payload.rounds)?payload.rounds:[];
@@ -112,7 +112,7 @@
    row.append(el("strong","Round "+round.round_no));
    const roundStats=archiveStats({rounds:[round]});
    row.append(el("span","配對 "+pairs+" 組"));
-   row.append(el("span","推算勝負 "+roundStats.inferred+" 組"));
+   row.append(el("span","已判定結果 "+roundStats.inferred+" 組"));
    row.append(el("span","雙敗 "+roundStats.doubleLoss+" 組"));
    row.append(el("span","中途退賽 "+roundStats.droppedPlayers+" 人"));
    row.append(el("span","輪空勝利 "+roundStats.byeWins+" 筆"));
@@ -160,7 +160,7 @@
    const result=await call("import",{tid,confirm:true}),record=result.record||{};
    if($("twArchiveDialog").open)$("twArchiveDialog").close();
    const stats=archiveStats(result.payload||{});
-   status((result.updated?"已更新既有賽事":"已完成首次匯入")+"："+(record.title||tid)+"。已匯入 "+stats.roundCount+" 輪、"+stats.pairs+" 組對戰配對；其中 "+stats.inferred+" 組可推算勝負、"+stats.doubleLoss+" 組雙敗、"+stats.unknown+" 組未能推算；另有輪空勝利 "+stats.byeWins+" 筆、輪空後退賽 "+stats.byeDrops+" 人。");
+   status((result.updated?"已更新既有賽事":"已完成首次匯入")+"："+(record.title||tid)+"。已匯入 "+stats.roundCount+" 輪、"+stats.pairs+" 組對戰配對；已判定結果 "+stats.inferred+" 組（含雙敗 "+stats.doubleLoss+" 組），未能判定 "+stats.unknown+" 組；另有輪空勝利 "+stats.byeWins+" 筆、輪空後退賽 "+stats.byeDrops+" 人。");
    await load();
   }catch(e){status("匯入失敗："+e.message,true);}
   finally{busy=false;$("twArchiveReload").disabled=false;$("twArchiveImportConfirm").disabled=false;}
