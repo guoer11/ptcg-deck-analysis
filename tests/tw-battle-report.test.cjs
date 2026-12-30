@@ -169,7 +169,7 @@ const merged=helperContext.twAnalysisSourceReports({...archiveSample,rows:[]},{t
 assert.equal(merged.length,1);
 assert.equal(merged[0].rows.length,7);
 assert.match(ui,/r\.archive\?openArchiveDetail\(r\.tid\):openDetail\(r\.event_id\)/);
-assert.match(ui,/共收錄 \"\+all\.length\+\" 場賽事（戰報 \"\+reports\+\" 場、排名封存 \"\+archives/);
+assert.match(ui,/牌組已辨識 \"\+d\.identified\+\"\/\"\+d\.total/);
 assert.match(api,/source_event_id,player_count/);
 assert.match(api,/deck_name_override\|\|player\?\.official_deck/);
 console.log("PASS: Taiwan environment analysis includes ranking archives, deduplicates official event IDs, respects environment/rank filters, and opens archived details");
