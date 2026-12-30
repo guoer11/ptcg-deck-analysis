@@ -1,0 +1,112 @@
+"use strict";
+(()=>{
+ const $=id=>document.getElementById(id);
+ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(cls)n.className=cls;return n;};
+ const endpoint=BASE+"/functions/v1/tw-match-archive";
+ let events=[],selected=null,busy=false,loaded=false;
+ const leagueName={Ultra:"高級球",Premier:"紀念球",Master:"大師球",Great:"超級球"};
+ const divisionName={Junior:"孩童組",Senior:"少年組",Master:"大師組",Open:"公開組"};
+ const dateText=v=>v?String(v).slice(0,10):"日期未標示";
+ const safeImage=v=>typeof v==="string"&&(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(v)||/^https:\/\/[A-Za-z0-9./?=_&%-]+$/i.test(v))?v:"";
+ function status(message,error=false){$("twArchiveStatus").textContent=message||"";$("twArchiveStatus").classList.toggle("tw-archive-error",!!error);}
+ function button(label,fn,cls=""){const b=el("button",label,cls);b.type="button";b.addEventListener("click",fn);return b;}
+ async function call(action,extra={}){
+  await refreshCredential();
+  if(!canResearch()||!credential?.Authorization)throw Error("請先登入牌組分析站管理者帳號。");
+  const response=await fetch(endpoint,{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json",...credential},body:JSON.stringify({action,...extra}),signal:AbortSignal.timeout(60000)});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||data.error)throw Error(data.error||("HTTP "+response.status));
+  return data;
+ }
+ function filtered(){
+  const q=$("twArchiveSearch").value.trim().toLowerCase(),league=$("twArchiveLeague").value,division=$("twArchiveDivision").value,show=$("twArchiveStatusFilter").value;
+  return events.filter(e=>(!league||e.league===league)&&(!division||e.division===division)&&(!show||(show==="imported"?e.imported:!e.imported))&&(!q||[e.title,e.tid,e.event_date,e.league,e.division].join(" ").toLowerCase().includes(q)));
+ }
+ function render(){
+  const root=$("twArchiveRows");root.replaceChildren();
+  const rows=filtered();
+  $("twArchiveCount").textContent="顯示 "+rows.length+" / "+events.length+" 場已封存賽事";
+  if(!rows.length){root.append(el("p","沒有符合條件的封存賽事。","muted tw-archive-empty"));return;}
+  for(const e of rows){
+   const card=el("article",undefined,"tw-archive-card"),head=el("div",undefined,"tw-archive-card-head"),name=el("strong",e.title||("TID "+e.tid),"tw-archive-event-title");
+   const tag=el("span",e.imported?"已匯入":"尚未匯入","tw-archive-tag "+(e.imported?"is-imported":""));
+   head.append(name,tag);card.append(head);
+   card.append(el("p",dateText(e.event_date)+"｜"+(leagueName[e.league]||"聯盟未標示")+"｜"+(divisionName[e.division]||"組別未標示")+"｜TID "+e.tid,"muted"));
+   const stats=el("div",undefined,"tw-archive-stats");
+   for(const value of [(e.player_count||0)+" 位玩家",(e.round_count||0)+" 輪","人工牌組 "+(e.manual_deck_count||0),"圖片 "+(e.manual_picture_count||0),"官方牌組 "+(e.official_deck_count||0)])stats.append(el("span",value));
+   card.append(stats);
+   if(e.imported)card.append(el("p","首次匯入 "+dateText(e.imported_at)+"｜最近更新 "+(e.last_imported_at?new Date(e.last_imported_at).toLocaleString("zh-TW"):"—"),"muted tw-archive-timestamp"));
+   if(e.official_update_available)card.append(el("p","官方牌組數量有增加，建議重新匯入更新。","tw-archive-update-note"));
+   const actions=el("div",undefined,"row tw-archive-actions");
+   actions.append(button("預覽資料",()=>preview(e.tid),"secondary"));
+   actions.append(button(e.imported?(e.official_update_available?"重新匯入官方更新":"重新匯入"):"匯入這場",()=>confirmImport(e.tid),"primary"));
+   card.append(actions);root.append(card);
+  }
+ }
+ async function load(){
+  if(busy)return;busy=true;$("twArchiveReload").disabled=true;status("正在讀取排名站已封存賽事…");
+  try{const data=await call("list");events=Array.isArray(data.events)?data.events:[];loaded=true;render();status("已讀取 "+events.length+" 場已完成封存的賽事。");}
+  catch(e){status("讀取失敗："+e.message,true);}
+  finally{busy=false;$("twArchiveReload").disabled=false;}
+ }
+ function addDeckThumb(parent,deck){
+  const src=safeImage(deck?.picture||deck?.preview_url);if(!src)return;
+  const img=el("img");img.src=src;img.alt="牌組圖片";img.loading="lazy";img.referrerPolicy="no-referrer";img.className="tw-archive-deck-image";parent.append(img);
+ }
+ function showPreview(payload){
+  selected=payload;const event=payload.event||{},dialog=$("twArchiveDialog");
+  $("twArchiveDialogTitle").textContent=event.title||("TID "+event.tid);
+  $("twArchivePreviewMeta").textContent=dateText(payload.event_date)+"｜"+(leagueName[payload.league]||"聯盟未標示")+"｜"+(divisionName[payload.division]||"組別未標示")+"｜TID "+event.tid;
+  const summary=$("twArchivePreviewSummary");summary.replaceChildren();
+  for(const value of ["玩家 "+(payload.players?.length||0)+" 人","對戰 "+(payload.round_count||0)+" 輪","人工紀錄 "+(payload.manual_deck_count||0)+" 副","人工圖片 "+(payload.manual_picture_count||0)+" 張","官方牌組 "+(payload.official_deck_count||0)+" 副"])summary.append(el("span",value));
+  $("twArchivePreviewNote").textContent=payload.official_deck_count?"已偵測到官方牌組；匯入及重新匯入時，官方牌組會優先顯示。":"目前尚未偵測到官方牌組，會先採用排名站的人工牌組紀錄。";
+  const root=$("twArchivePlayerRows");root.replaceChildren();
+  for(const p of (Array.isArray(payload.players)?payload.players:[])){
+   const row=el("div",undefined,"tw-archive-player-row"),identity=el("div",undefined,"tw-archive-player-identity");
+   identity.append(el("strong",(p.rank!=null?"#"+p.rank+" ":"")+(p.real_name||p.official_name||p.player_id)));
+   identity.append(el("small",p.player_id||""));
+   const deck=el("div",undefined,"tw-archive-player-deck"),official=p.official_deck,manual=p.manual_deck;
+   if(official?.name){deck.append(el("strong",official.name));deck.append(el("span","官方牌組","tw-archive-source-official"));if(official.preview_url)addDeckThumb(deck,official);}
+   else if(manual?.name){deck.append(el("strong",manual.name));deck.append(el("span",manual.origin||"人工紀錄","tw-archive-source-manual"));if(manual.picture)addDeckThumb(deck,manual);}
+   else deck.append(el("span","尚無牌組紀錄","muted"));
+   row.append(identity,deck);root.append(row);
+  }
+  $("twArchiveImportConfirm").dataset.tid=event.tid;
+  $("twArchiveImportConfirm").textContent=events.some(e=>e.tid===event.tid&&e.imported)?"確認重新匯入／更新":"確認匯入這場";
+  if(!dialog.open)dialog.showModal();
+ }
+ async function preview(tid){
+  if(busy)return;busy=true;status("正在讀取單場封存內容…");
+  try{const data=await call("preview",{tid});showPreview(data.payload);status("預覽完成，尚未寫入分析站。");}
+  catch(e){status("預覽失敗："+e.message,true);}
+  finally{busy=false;}
+ }
+ async function confirmImport(tid){
+  if(busy)return;
+  const existing=events.find(e=>e.tid===tid);
+  const ok=confirm(existing?.imported
+   ?"這場已經匯入。重新匯入會更新對戰封存資料；若官方已公布牌組，將以官方資料為優先。確定繼續？"
+   :"確定將這一場封存賽事匯入牌組分析站？");
+  if(!ok)return;
+  await doImport(tid);
+ }
+ async function doImport(tid){
+  busy=true;$("twArchiveReload").disabled=true;$("twArchiveImportConfirm").disabled=true;status("正在匯入單場資料，請稍候…");
+  try{
+   const result=await call("import",{tid,confirm:true}),record=result.record||{};
+   if($("twArchiveDialog").open)$("twArchiveDialog").close();
+   status((result.updated?"已更新既有賽事":"已完成首次匯入")+"："+(record.title||tid)+"。人工牌組與圖片已保留，官方牌組優先。");
+   await load();
+  }catch(e){status("匯入失敗："+e.message,true);}
+  finally{busy=false;$("twArchiveReload").disabled=false;$("twArchiveImportConfirm").disabled=false;}
+ }
+ function init(){
+  if(!$("twArchivePanel"))return;
+  $("twArchiveReload").addEventListener("click",load);
+  ["twArchiveSearch","twArchiveLeague","twArchiveDivision","twArchiveStatusFilter"].forEach(id=>$(id).addEventListener(id==="twArchiveSearch"?"input":"change",render));
+  $("twArchiveImportConfirm").addEventListener("click",()=>{const tid=$("twArchiveImportConfirm").dataset.tid;if(tid)confirmImport(tid);});
+  $("twArchiveDialogClose").addEventListener("click",()=>{if($("twArchiveDialog").open)$("twArchiveDialog").close();});
+  $("twArchivePanel").addEventListener("toggle",()=>{if($("twArchivePanel").open&&!loaded)load();});
+ }
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+})();
