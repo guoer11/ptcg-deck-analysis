@@ -13,12 +13,14 @@ const stats=context.archiveStats({rounds:[{matches:[
  {kind:'match',a:{id:'tw10000003'},b:{id:'tw10000004'},inferred_result:{outcome:'b_win'}},
  {kind:'match',a:{id:'tw10000005'},b:{id:'tw10000006'},inferred_result:{outcome:'draw'}},
  {kind:'match',a:{id:'tw10000007'},b:{id:'tw10000008'},inferred_result:{outcome:'unknown'}},
+ {kind:'match',a:{id:'tw10000010'},b:{id:'tw10000011'},inferred_result:{outcome:'double_loss'}},
  {kind:'unpaired',a:{id:'tw10000009'},b:null}
 ]}]});
-assert.equal(stats.pairs,4);
-assert.equal(stats.inferred,3);
+assert.equal(stats.pairs,5);
+assert.equal(stats.inferred,4);
 assert.equal(stats.unknown,1);
 assert.equal(stats.draws,1);
+assert.equal(stats.doubleLoss,1);
 assert.equal(stats.unpaired,1);
 const code='pVzeQx-vSNEIw-ppzXwN';
 assert.equal(context.validDeckCode(code),true);
@@ -26,6 +28,8 @@ assert.equal(context.manualDeckImageUrl({code}),'https://asia.pokemon-card.com/t
 assert.equal(context.manualDeckImageUrl({picture:'data:image/png;base64,AAAA',code}), 'data:image/png;base64,AAAA');
 assert.equal(context.manualDeckImageUrl({code:'bad-code'}),'');
 assert.match(source,/manual\.picture\|\|validDeckCode\(manual\.code\)/);
+assert.match(source,/雙方皆為 0\/0 時/);
+assert.match(source,/雙敗 "+roundStats.doubleLoss/);
 assert.match(source,/勝負以本輪對戰前 TtlScore/);
 assert.match(source,/牌組代碼也會用來產生官方完整牌組圖片預覽/);
 console.log('PASS: TtlScore result summaries, unpaired handling, and code-based official deck image preview');
