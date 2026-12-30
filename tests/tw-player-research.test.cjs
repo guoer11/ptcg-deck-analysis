@@ -38,7 +38,7 @@ assert.match(ui,/function twprRenderCompareOptions\(\)/);
 assert.doesNotMatch(ui,/function twprCompareOptions\(\)/);
 assert.match(ui,/function twprClearProfileView\(id,name\)/);
 assert.match(ui,/twprClearProfileView\(id,name\)/);
-assert.match(ui,/const cacheKey=id\+":"\+tid/);
+assert.match(ui,/cacheKey=id\+":"\+tid/);
 assert.match(ui,/twprMatchData\.set\(cacheKey,v\.data\)/);
 assert.match(ui,/data\.player\?\.player_id/);
 assert.match(ui,/function twprCopyDeckCodeButton\(code\)/);
