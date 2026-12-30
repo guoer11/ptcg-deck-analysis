@@ -216,3 +216,22 @@ assert.match(page,/id="twSingle"/);
 assert.match(page,/id="twSingleEvent"/);
 assert.match(page,/id="twLeague"><option value="Ultra" selected>/);
 console.log("PASS: Taiwan analysis uses full-field deck usage, coverage, dropped-player counts, and league-specific cross/single modes");
+
+
+const weightedSource=fs.readFileSync("weighted.js","utf8"),weightStart=weightedSource.indexOf("function weightCounts("),weightEnd=weightedSource.indexOf("function weightText(",weightStart);
+assert(weightStart>=0&&weightEnd>weightStart,"weighted helpers must support separate placement totals");
+const weightContext={};
+vm.runInNewContext(weightedSource.slice(weightStart,weightEnd)+"\\nthis.weightCounts=weightCounts;this.weightScore=weightScore;this.weightAverage=weightAverage;",weightContext);
+const weightedFieldGroup={n:114,placement_n:8,first_places:1,second_places:0,top4:2,top8:4};
+const testWeights=[10,6,4,2,1];
+assert.deepEqual(Array.from(weightContext.weightCounts(weightedFieldGroup,testWeights)),[1,0,1,2,4],"weighted score must count only actual upper placements, not the full field");
+assert.equal(weightContext.weightScore(weightedFieldGroup,testWeights),20);
+assert.equal(weightContext.weightAverage(weightedFieldGroup,testWeights),2.5,"average weighted score denominator must be upper placements");
+const tierSource=fs.readFileSync("tier.js","utf8");
+assert.match(tierSource,/mode==="csp"\?g\.csp:g\.n/,"share Tier metric remains the full-field participant count");
+const trendSource=fs.readFileSync("trend.js","utf8");
+assert.match(trendSource,/trendNum\(g\?\.\[mode==="csp"\?"csp":"n"\]\)/);
+const exporter=fs.readFileSync("tier-export.js","utf8");
+assert.match(exporter,/g\.n\.toLocaleString\("zh-TW"\)\+" 人次使用"/);
+assert.match(exporter,/g\.placement_n\?\?g\.n/);
+console.log("PASS: field usage percentages and upper-placement weighted scores use separate denominators");
