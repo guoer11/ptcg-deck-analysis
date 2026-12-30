@@ -94,3 +94,18 @@ assert.deepEqual(Array.from(topContext.topRowsForEvent(sample),x=>x.row.band),[1
 assert.deepEqual(Array.from(topContext.topRowsForEvent({...sample,division:"Master"}),x=>x.row.band),[1,2,4,8,16]);
 assert.match(ui,/TOP "\+topLimitForDivision\(r\.division\)/);
 console.log("PASS: Taiwan event cards only display Junior/Senior TOP 8 and Master/Open TOP 16");
+
+
+assert(!html.includes("查看台灣賽事 ↗"));
+assert(!html.includes("查看台灣玩家排行 ↗"));
+assert.match(html,/data-page="twAnalysis" data-research hidden/);
+assert.match(html,/id="twGoImport" data-admin hidden/);
+assert.match(api,/function archiveTopLimit\(division:string\)\{return division==="Junior"\|\|division==="Senior"\?8:16;\}/);
+assert.match(api,/async function archivedTopEvents/);
+assert.match(api,/tw_match_archive_imports\?select=tid,title,event_date,league,division,player_count,round_count,players:payload->players/);
+assert.match(api,/archive_events,\.\.\.await types\(\)/);
+assert.match(api,/rank>limit/);
+assert.match(ui,/排名站完整對戰封存｜上位牌組/);
+assert.match(ui,/查看 TOP \"\+limit\+\" 牌組/);
+assert.match(ui,/r\.top_rows/);
+console.log("PASS: remove Taiwan external shortcuts, retain analysis/import, and display top-ranked players from imported match archives");
