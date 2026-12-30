@@ -314,7 +314,7 @@ function twprRenderDeck(){
  if(d.image_refresh_error)root.append(elem("p","官方圖片更新提示："+d.image_refresh_error,"muted"));
 }
 function twprBack(){
- if(typeof navBackTo==="function")navBackTo(s=>s.page==="players"&&s.player?.market==="tw",()=>{jpprSetMarket("tw");showPage("players");});
+ if(typeof navBackTo==="function")navBackTo(s=>(s.page==="twPlayerProfile"&&s.player?.market==="tw")||(s.page==="players"&&s.player?.market==="tw"),()=>{jpprSetMarket("tw");showPage("players");});
  else{jpprSetMarket("tw");showPage("players");}
 }
 function twprDeckBack(){
