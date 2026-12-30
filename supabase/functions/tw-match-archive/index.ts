@@ -63,11 +63,15 @@ function validTid(value: unknown): value is string {
   return typeof value === "string" && /^[0-9]{3,12}$/.test(value);
 }
 
-async function rateLimit(userId: string) {
+function validPlayerId(value: unknown): value is string {
+  return typeof value === "string" && /^tw[0-9]{8}$/i.test(value);
+}
+
+async function rateLimit(userId: string, cost = 5) {
   const allowed = await db("rpc/analysis_api_rate_allow", {
     p_user: userId,
     p_scope: "tw-match-archive",
-    p_cost: 5,
+    p_cost: cost,
   });
   if (allowed !== true) throw new ApiError(429, "查詢頻率過高，請稍後再試");
 }
@@ -269,6 +273,329 @@ async function readImported(tid: string, bearer: string) {
   return { record: row, payload, image_refresh_error: imageRefreshError };
 }
 
+
+async function dbDelete(path: string) {
+  const response = await fetch(BASE + "/rest/v1/" + path, {
+    method: "DELETE",
+    headers: {
+      apikey: KEY,
+      Authorization: "Bearer " + KEY,
+      Prefer: "return=minimal",
+    },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error("資料庫 HTTP " + response.status + (detail ? "：" + detail.slice(0, 160) : ""));
+  }
+}
+
+async function archivePlayerRows() {
+  return await db(TABLE + "?select=tid,title,event_date,league,division,players:payload->players&order=event_date.desc&limit=1000");
+}
+
+async function playerFavoriteIds(userId: string) {
+  const rows = await db("tw_player_favorites?select=player_id&owner_id=eq." + encodeURIComponent(userId) + "&limit=10000");
+  return new Set((rows || []).map((row: any) => String(row.player_id || "").toLowerCase()));
+}
+
+function playerDeckName(player: any) {
+  return String(player?.official_deck?.name || player?.manual_deck?.name || player?.deck_name || "").trim();
+}
+
+function compactDeck(deck: any) {
+  if (!deck || typeof deck !== "object") return null;
+  return {
+    name: deck.name ? String(deck.name) : "",
+    code: deck.code ? String(deck.code) : null,
+    origin: deck.origin ? String(deck.origin) : null,
+    source: deck.source ? String(deck.source) : null,
+    link: deck.link ? String(deck.link) : null,
+    observed_round: deck.observed_round ?? null,
+    alternatives: Array.isArray(deck.alternatives) ? deck.alternatives.slice(0, 8) : [],
+    preview_path: deck.preview_path ? String(deck.preview_path) : null,
+    image_path: deck.image_path ? String(deck.image_path) : null,
+    label_source: deck.label_source ? String(deck.label_source) : null,
+  };
+}
+
+function playerRoundStats(payload: any, playerId: string) {
+  const id = playerId.toLowerCase();
+  const result = {
+    wins: 0, losses: 0, draws: 0, double_losses: 0,
+    bye_wins: 0, bye_drops: 0, unknown: 0, rounds: 0, matches: 0,
+  };
+  for (const round of Array.isArray(payload?.rounds) ? payload.rounds : []) {
+    let appeared = false;
+    for (const match of Array.isArray(round?.matches) ? round.matches : []) {
+      const aId = String(match?.a?.id || "").toLowerCase();
+      const bId = String(match?.b?.id || "").toLowerCase();
+      const side = aId === id ? "a" : bId === id ? "b" : "";
+      if (!side) continue;
+      appeared = true;
+      result.matches++;
+      const outcome = String(match?.inferred_result?.outcome || "unknown");
+      if (outcome === "a_win") side === "a" ? result.wins++ : result.losses++;
+      else if (outcome === "b_win") side === "b" ? result.wins++ : result.losses++;
+      else if (outcome === "draw") result.draws++;
+      else if (outcome === "double_loss") result.double_losses++;
+      else if (outcome === "bye_win") result.bye_wins++;
+      else if (outcome === "bye_drop") result.bye_drops++;
+      else result.unknown++;
+    }
+    if (appeared) result.rounds++;
+  }
+  return result;
+}
+
+function playerName(player: any, playerId: string) {
+  return String(player?.real_name || player?.official_name || player?.name || playerId);
+}
+
+async function playerSearch(userId: string, body: any) {
+  const [events, favorites] = await Promise.all([archivePlayerRows(), playerFavoriteIds(userId)]);
+  const query = String(body?.query || "").trim().slice(0, 120).toLocaleLowerCase();
+  const division = ["Junior", "Senior", "Master", "Open"].includes(String(body?.division || ""))
+    ? String(body.division) : "";
+  const favoriteOnly = body?.favorite === true;
+  const players = new Map<string, any>();
+  for (const event of events || []) {
+    const list = Array.isArray(event.players) ? event.players : [];
+    const tid = String(event.tid || "");
+    const eventDate = String(event.event_date || "").slice(0, 10);
+    for (const player of list) {
+      const id = String(player?.player_id || "").toLowerCase();
+      if (!validPlayerId(id)) continue;
+      const deckName = playerDeckName(player);
+      const row = players.get(id) || {
+        player_id: id,
+        name: playerName(player, id),
+        division: String(event.division || ""),
+        latest_date: "",
+        latest_title: "",
+        latest_deck: "",
+        latest_deck_source: "",
+        event_count: 0,
+        events: new Set<string>(),
+      };
+      if (!row.events.has(tid)) {
+        row.events.add(tid);
+        row.event_count++;
+      }
+      if (!row.latest_date || eventDate > row.latest_date || (eventDate === row.latest_date && tid > String(row.latest_tid || ""))) {
+        const candidateName = playerName(player, id);
+        if (candidateName !== id) row.name = candidateName;
+        row.division = String(event.division || "");
+        row.latest_date = eventDate;
+        row.latest_tid = tid;
+        row.latest_title = String(event.title || player?.event_title || "");
+        row.latest_deck = deckName;
+        row.latest_deck_source = String(player?.deck_source || player?.official_deck?.label_source || player?.manual_deck?.origin || "");
+      }
+      if (row.name === id && playerName(player, id) !== id) row.name = playerName(player, id);
+      players.set(id, row);
+    }
+  }
+  let rows = [...players.values()].map((row: any) => ({
+    player_id: row.player_id,
+    name: row.name,
+    division: row.division,
+    latest_date: row.latest_date,
+    latest_title: row.latest_title,
+    latest_deck: row.latest_deck,
+    latest_deck_source: row.latest_deck_source,
+    event_count: row.event_count,
+    favorite: favorites.has(row.player_id),
+  }));
+  if (query) rows = rows.filter((row: any) => [row.player_id, row.name, row.latest_deck].join(" ").toLocaleLowerCase().includes(query));
+  if (division) rows = rows.filter((row: any) => row.division === division);
+  if (favoriteOnly) rows = rows.filter((row: any) => row.favorite);
+  rows.sort((a: any, b: any) =>
+    String(b.latest_date).localeCompare(String(a.latest_date)) ||
+    Number(b.event_count) - Number(a.event_count) ||
+    String(a.name).localeCompare(String(b.name), "zh-Hant"),
+  );
+  const total = rows.length;
+  const offset = Math.max(0, Math.min(100000, Math.floor(Number(body?.offset) || 0)));
+  return {
+    rows: rows.slice(offset, offset + 50),
+    total,
+    archive_count: (events || []).length,
+  };
+}
+
+async function playerProfile(userId: string, playerId: string) {
+  const [events, favorites] = await Promise.all([archivePlayerRows(), playerFavoriteIds(userId)]);
+  const matching = (events || []).filter((event: any) =>
+    (Array.isArray(event.players) ? event.players : []).some((player: any) =>
+      String(player?.player_id || "").toLowerCase() === playerId,
+    ),
+  );
+  if (!matching.length) throw new ApiError(404, "找不到這位選手的已匯入封存紀錄");
+  const tids = matching.map((event: any) => String(event.tid)).filter(validTid);
+  const fullRows = await db(TABLE + "?select=tid,title,event_date,league,division,payload&tid=in.(" + tids.join(",") + ")&order=event_date.desc&limit=1000");
+  const history = (fullRows || []).map((row: any) => {
+    const payload = row.payload || {};
+    const player = (Array.isArray(payload.players) ? payload.players : []).find((item: any) =>
+      String(item?.player_id || "").toLowerCase() === playerId,
+    );
+    if (!player) return null;
+    const stats = playerRoundStats(payload, playerId);
+    const manual = compactDeck(player.manual_deck);
+    const official = compactDeck(player.official_deck);
+    const deckName = playerDeckName(player);
+    const rank = Number.isFinite(Number(player.rank)) && player.rank != null ? Number(player.rank) : null;
+    return {
+      tid: String(row.tid),
+      title: String(row.title || payload.event?.title || row.tid),
+      event_date: String(row.event_date || payload.event_date || "").slice(0, 10),
+      league: String(row.league || payload.league || ""),
+      division: String(row.division || payload.division || ""),
+      source_url: String(payload.event?.source_url || ""),
+      rank,
+      points: player.points == null ? null : Number(player.points),
+      status: String(player.status || "active"),
+      deck_name: deckName,
+      deck_source: String(player.deck_source || ""),
+      manual_deck: manual,
+      official_deck: official,
+      deck_available: !!(player.manual_deck || player.official_deck || deckName),
+      deck_image_available: !!(player.manual_deck?.picture || validDeckCode(player.manual_deck?.code) || player.official_deck?.preview_path || player.official_deck?.image_path || validDeckCode(player.official_deck?.code)),
+      record: stats,
+    };
+  }).filter(Boolean);
+  history.sort((a: any, b: any) => String(b.event_date).localeCompare(String(a.event_date)) || String(b.tid).localeCompare(String(a.tid)));
+  const latest = history[0] as any;
+  const sourcePlayer = (matching[0]?.players || []).find((item: any) => String(item?.player_id || "").toLowerCase() === playerId);
+  return {
+    player: {
+      player_id: playerId,
+      name: playerName(sourcePlayer, playerId),
+      division: latest?.division || "",
+    },
+    favorite: favorites.has(playerId),
+    history,
+  };
+}
+
+function resultForPlayer(outcome: string, side: string) {
+  if (outcome === "a_win") return side === "a" ? "勝利" : "敗北";
+  if (outcome === "b_win") return side === "b" ? "勝利" : "敗北";
+  if (outcome === "draw") return "平手";
+  if (outcome === "double_loss") return "雙敗";
+  if (outcome === "bye_win") return "輪空勝利";
+  if (outcome === "bye_drop") return "輪空後退賽";
+  return "未能判斷";
+}
+
+function resultNote(outcome: string, method: string) {
+  if (outcome === "double_loss") return "雙方本輪積分皆未增加，依台灣賽事規則推算雙敗。";
+  if (outcome === "bye_drop") return "輪空後未再出賽，且未列入官方最終排名，推算退賽。";
+  if (outcome === "bye_win") return "依下一輪或最終 TtlScore 增加 3 分，推算輪空勝利。";
+  if (outcome === "unknown") return "封存資料不足以判斷本輪結果。";
+  if (method === "next_round_ttl_score") return "依下一輪對戰前 TtlScore 差額推算。";
+  if (method === "final_standings_ttl_score") return "依官方最終排名積分推算。";
+  if (method === "ttl_score_plus_opponent_drop") return "依積分變化及對手後續退賽狀態推算。";
+  return "勝負為封存資料推算，並非官方逐桌公布。";
+}
+
+async function readArchivePayload(tid: string) {
+  const rows = await db(TABLE + "?select=tid,title,event_date,league,division,payload&tid=eq." + encodeURIComponent(tid) + "&limit=1");
+  const row = rows?.[0];
+  if (!row) throw new ApiError(404, "這場賽事尚未匯入");
+  return row;
+}
+
+async function playerMatches(playerId: string, tid: string) {
+  const row = await readArchivePayload(tid);
+  const payload = row.payload || {};
+  const players = Array.isArray(payload.players) ? payload.players : [];
+  const playersById = new Map(players.map((player: any) => [String(player?.player_id || "").toLowerCase(), player]));
+  const target = playersById.get(playerId);
+  if (!target) throw new ApiError(404, "這位選手不在指定賽事的封存名單中");
+  const matches: any[] = [];
+  for (const round of Array.isArray(payload.rounds) ? payload.rounds : []) {
+    for (const match of Array.isArray(round?.matches) ? round.matches : []) {
+      const aId = String(match?.a?.id || "").toLowerCase();
+      const bId = String(match?.b?.id || "").toLowerCase();
+      const side = aId === playerId ? "a" : bId === playerId ? "b" : "";
+      if (!side) continue;
+      const own = match?.[side] || {};
+      const other = match?.[side === "a" ? "b" : "a"] || null;
+      const opponentId = String(other?.id || "").toLowerCase();
+      const opponent = opponentId ? playersById.get(opponentId) : null;
+      const inferred = match?.inferred_result || {};
+      const outcome = String(inferred.outcome || "unknown");
+      const method = String(inferred.method || "");
+      matches.push({
+        round_no: Number(round.round_no || 0),
+        table: match?.table ?? match?.table_no ?? null,
+        result: resultForPlayer(outcome, side),
+        outcome,
+        opponent_id: validPlayerId(opponentId) ? opponentId : "",
+        opponent_name: opponentId ? playerName(opponent || other, opponentId) : "輪空",
+        opponent_deck_name: String(other?.deck_name || playerDeckName(opponent) || ""),
+        player_deck_name: String(own?.deck_name || playerDeckName(target) || ""),
+        source: inferred.status === "inferred" ? "TtlScore 推算" : "封存資料",
+        method,
+        note: resultNote(outcome, method),
+        points_delta: inferred.points_delta || null,
+      });
+    }
+  }
+  matches.sort((a, b) => a.round_no - b.round_no || Number(a.table || 0) - Number(b.table || 0));
+  return {
+    event: {
+      tid,
+      title: String(row.title || payload.event?.title || tid),
+      event_date: String(row.event_date || payload.event_date || "").slice(0, 10),
+      division: String(row.division || payload.division || ""),
+    },
+    player: { player_id: playerId, name: playerName(target, playerId) },
+    stats: playerRoundStats(payload, playerId),
+    matches,
+  };
+}
+
+async function playerDeck(playerId: string, tid: string, bearer: string) {
+  const row = await readArchivePayload(tid);
+  let payload = row.payload || {};
+  const player = (Array.isArray(payload.players) ? payload.players : []).find((item: any) =>
+    String(item?.player_id || "").toLowerCase() === playerId,
+  );
+  if (!player) throw new ApiError(404, "這位選手不在指定賽事的封存名單中");
+  let imageRefreshError: string | null = null;
+  if (player.official_deck?.preview_path || player.official_deck?.image_path) {
+    try {
+      const fresh = await source("images", bearer, tid);
+      payload = refreshPreviewUrls(payload, fresh.images || []);
+    } catch (error) {
+      imageRefreshError = String((error as Error)?.message || "官方牌組圖片暫時無法更新").slice(0, 160);
+    }
+  }
+  const refreshed = (Array.isArray(payload.players) ? payload.players : []).find((item: any) =>
+    String(item?.player_id || "").toLowerCase() === playerId,
+  ) || player;
+  return {
+    event: { tid, title: String(row.title || payload.event?.title || tid), event_date: String(row.event_date || payload.event_date || "").slice(0, 10) },
+    player: { player_id: playerId, name: playerName(refreshed, playerId) },
+    deck_name: playerDeckName(refreshed),
+    manual_deck: refreshed.manual_deck || null,
+    official_deck: refreshed.official_deck || null,
+    image_refresh_error: imageRefreshError,
+  };
+}
+
+async function savePlayerFavorite(userId: string, playerId: string, favorite: boolean) {
+  const filter = "owner_id=eq." + encodeURIComponent(userId) + "&player_id=eq." + encodeURIComponent(playerId);
+  if (favorite) {
+    await db("tw_player_favorites?on_conflict=owner_id,player_id", [{ owner_id: userId, player_id: playerId }], "resolution=ignore-duplicates,return=minimal");
+  } else {
+    await dbDelete("tw_player_favorites?" + filter);
+  }
+  return { favorite };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return reply({ error: "method not allowed" }, 405);
@@ -276,15 +603,43 @@ Deno.serve(async (req: Request) => {
   if (origin && origin !== ORIGIN) return reply({ error: "Forbidden" }, 403);
   try {
     const account = await auth(req);
-    if (!account) throw new ApiError(401, "請先登入並確認管理者授權");
-    if (account.role !== "admin") throw new ApiError(403, "此功能僅限管理者使用");
-    await rateLimit(account.id);
+    if (!account) throw new ApiError(401, "請先登入並確認研究會員授權");
 
     const raw = await req.text();
     if (raw.length > 10000) return reply({ error: "request too large" }, 413);
     let body: any;
     try { body = JSON.parse(raw); } catch { return reply({ error: "格式錯誤" }, 400); }
     const action = String(body?.action || "");
+    const memberActions = new Set(["player_search", "player_profile", "player_matches", "player_deck", "player_favorite"]);
+    if (account.role !== "admin" && !memberActions.has(action)) throw new ApiError(403, "封存匯入及管理功能僅限管理者使用");
+    const cost = action === "player_matches" || action === "player_deck" || action === "player_profile" ? 2 : memberActions.has(action) ? 1 : 5;
+    await rateLimit(account.id, cost);
+
+    if (action === "player_search") {
+      return reply({ ok: true, data: await playerSearch(account.id, body) });
+    }
+    if (action === "player_profile") {
+      const playerId = String(body?.player_id || "").toLowerCase();
+      if (!validPlayerId(playerId)) return reply({ error: "請確認台灣 PTCG ID" }, 400);
+      return reply({ ok: true, data: await playerProfile(account.id, playerId) });
+    }
+    if (action === "player_matches") {
+      const playerId = String(body?.player_id || "").toLowerCase();
+      const tid = String(body?.tid || "");
+      if (!validPlayerId(playerId) || !validTid(tid)) return reply({ error: "請確認玩家 ID 與賽事 TID" }, 400);
+      return reply({ ok: true, data: await playerMatches(playerId, tid) });
+    }
+    if (action === "player_deck") {
+      const playerId = String(body?.player_id || "").toLowerCase();
+      const tid = String(body?.tid || "");
+      if (!validPlayerId(playerId) || !validTid(tid)) return reply({ error: "請確認玩家 ID 與賽事 TID" }, 400);
+      return reply({ ok: true, data: await playerDeck(playerId, tid, account.bearer) });
+    }
+    if (action === "player_favorite") {
+      const playerId = String(body?.player_id || "").toLowerCase();
+      if (!validPlayerId(playerId) || typeof body?.favorite !== "boolean") return reply({ error: "收藏資料格式錯誤" }, 400);
+      return reply({ ok: true, data: await savePlayerFavorite(account.id, playerId, body.favorite) });
+    }
 
     if (action === "list") {
       return reply({ ok: true, events: await listEvents(account.bearer) });

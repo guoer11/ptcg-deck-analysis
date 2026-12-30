@@ -45,10 +45,15 @@ assert.match(source,/牌組代碼也會用來產生官方完整牌組圖片預�
 console.log('PASS: TtlScore result summaries, unpaired handling, and code-based official deck image preview');
 
 const html=fs.readFileSync("index.html","utf8");
-assert(html.includes('id="twImportedArchivePanel"'));
-assert(source.includes("function renderImportedArchiveList()"));
-assert(source.includes("async function viewImported(tid)"));
+assert(!html.includes('twImportedArchivePanel'));
+assert(!source.includes("function renderImportedArchiveList()"));
+assert(!source.includes("window.twMatchArchiveOnPage"));
 assert(source.includes("async function refreshEvents()"));
-assert(source.includes("window.twMatchArchiveOnPage=page=>"));
-assert(source.includes("已同步更新封存清單"));
-console.log("PASS: imported match archives are visible on Taiwan events and refresh after import");
+const syncTaiwan=html.indexOf('id="syncRegionPanelTW"'),archivePanel=html.indexOf('id="twArchivePanel"'),taiwanEvents=html.indexOf('data-view="tw"');
+assert(syncTaiwan>=0&&archivePanel>syncTaiwan&&archivePanel<taiwanEvents,"archive import remains in Update Events > Taiwan");
+assert(html.includes('id="prTwPanel"')&&html.includes('data-view="twPlayerProfile"'));
+const playerUi=fs.readFileSync("tw-player-research.js","utf8"),edge=fs.readFileSync("supabase/functions/tw-match-archive/index.ts","utf8");
+for(const action of ["player_search","player_profile","player_matches","player_deck","player_favorite"])assert(playerUi.includes('"'+action+'"')||edge.includes('"'+action+'"'));
+assert.match(edge,/memberActions = new Set\(\["player_search", "player_profile", "player_matches", "player_deck", "player_favorite"\]\)/);
+assert.match(edge,/owner_id: userId, player_id: playerId/);
+console.log("PASS: archive importer stays under Update Events > Taiwan; Taiwan player research reads stored archives");

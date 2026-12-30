@@ -43,7 +43,6 @@
   return validDeckCode(code)?safeImage("https://asia.pokemon-card.com/tw/deck-img/"+code+".png"):"";
  };
  function status(message,error=false){$("twArchiveStatus").textContent=message||"";$("twArchiveStatus").classList.toggle("tw-archive-error",!!error);}
- function importedStatus(message,error=false){const node=$("twImportedArchiveStatus");if(node){node.textContent=message||"";node.classList.toggle("tw-archive-error",!!error);}}
  function button(label,fn,cls=""){const b=el("button",label,cls);b.type="button";b.addEventListener("click",fn);return b;}
  async function call(action,extra={}){
   await refreshCredential();
@@ -57,27 +56,7 @@
   const q=$("twArchiveSearch").value.trim().toLowerCase(),league=$("twArchiveLeague").value,division=$("twArchiveDivision").value,show=$("twArchiveStatusFilter").value;
   return events.filter(e=>(!league||e.league===league)&&(!division||e.division===division)&&(!show||(show==="imported"?e.imported:!e.imported))&&(!q||[e.title,e.tid,e.event_date,e.league,e.division].join(" ").toLowerCase().includes(q)));
  }
- function renderImportedArchiveList(){
-  const root=$("twImportedArchiveRows");if(!root)return;root.replaceChildren();
-  const rows=events.filter(e=>e.imported).sort((a,b)=>String(b.event_date||"").localeCompare(String(a.event_date||""))||String(a.tid).localeCompare(String(b.tid)));
-  importedStatus(loaded?"已匯入 "+rows.length+" 場完整對戰封存。":"尚未讀取已匯入賽事。");
-  if(!rows.length){root.append(el("p","目前尚無已匯入的完整對戰封存。可至資料同步的「對戰封存匯入（排名站）」選擇場次匯入。","muted tw-archive-empty"));return;}
-  for(const e of rows){
-   const card=el("article",undefined,"tw-archive-card"),head=el("div",undefined,"tw-archive-card-head");
-   head.append(el("strong",e.title||("TID "+e.tid),"tw-archive-event-title"),el("span","已匯入","tw-archive-tag is-imported"));card.append(head);
-   card.append(el("p",dateText(e.event_date)+"｜"+(leagueName[e.league]||"聯盟未標示")+"｜"+(divisionName[e.division]||"組別未標示")+"｜TID "+e.tid,"muted"));
-   const stats=el("div",undefined,"tw-archive-stats"),previewCount=e.manual_preview_count??e.manual_picture_count??0;
-   for(const value of [(e.player_count||0)+" 位玩家",(e.round_count||0)+" 輪","人工牌組 "+(e.manual_deck_count||0),"可預覽牌組 "+previewCount,"官方牌組 "+(e.official_deck_count||0)])stats.append(el("span",value));
-   card.append(stats);
-   if(e.last_imported_at)card.append(el("p","最近匯入 "+new Date(e.last_imported_at).toLocaleString("zh-TW"),"muted tw-archive-timestamp"));
-   const actions=el("div",undefined,"row tw-archive-actions");
-   actions.append(button("查看完整紀錄",()=>viewImported(e.tid),"secondary"));
-   if(e.official_update_available)actions.append(button("更新官方牌組",()=>confirmImport(e.tid),"primary"));
-   card.append(actions);root.append(card);
-  }
- }
  function render(){
-  renderImportedArchiveList();
   const root=$("twArchiveRows");root.replaceChildren();
   const rows=filtered();
   $("twArchiveCount").textContent="顯示 "+rows.length+" / "+events.length+" 場已封存賽事";
@@ -105,7 +84,7 @@
  async function load(){
   if(busy)return;busy=true;$("twArchiveReload").disabled=true;status("正在讀取排名站已封存賽事…");
   try{const count=await refreshEvents();status("已讀取 "+count+" 場已完成封存的賽事。");}
-  catch(e){status("讀取失敗："+e.message,true);importedStatus("讀取失敗："+e.message,true);}
+  catch(e){status("讀取失敗："+e.message,true);}
   finally{busy=false;$("twArchiveReload").disabled=false;}
  }
  function addDeckThumb(parent,deck){
@@ -200,16 +179,10 @@
  function init(){
   if(!$("twArchivePanel"))return;
   $("twArchiveReload").addEventListener("click",load);
-  if($("twImportedArchiveReload"))$("twImportedArchiveReload").addEventListener("click",load);
   ["twArchiveSearch","twArchiveLeague","twArchiveDivision","twArchiveStatusFilter"].forEach(id=>$(id).addEventListener(id==="twArchiveSearch"?"input":"change",render));
   $("twArchiveImportConfirm").addEventListener("click",()=>{const tid=$("twArchiveImportConfirm").dataset.tid;if(tid)confirmImport(tid);});
   $("twArchiveDialogClose").addEventListener("click",()=>{if($("twArchiveDialog").open)$("twArchiveDialog").close();});
   $("twArchivePanel").addEventListener("toggle",()=>{if($("twArchivePanel").open&&!loaded)load();});
  }
- window.twMatchArchiveOnPage=page=>{
-  if(page!=="tw")return;
-  const panel=$("twImportedArchivePanel");if(!panel||panel.hidden||!canResearch())return;
-  if(!loaded&&!busy)load();else renderImportedArchiveList();
- };
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
