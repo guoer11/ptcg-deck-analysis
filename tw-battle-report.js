@@ -166,11 +166,11 @@ function twAnalysisSourceReports(data,filters={},environmentForDate=()=>null){
  function filtered(data,range){return twAnalysisSourceReports(data,currentAnalysisFilters(range),date=>researchEnvironmentFor("TW",date));}
  function summary(data,range){
   const filters=currentAnalysisFilters(range),fieldEvents=twAnalysisFieldEvents(data,filters,date=>researchEnvironmentFor("TW",date)),field=twAnalysisFieldAggregate(fieldEvents),map=new Map(),level=E("twLevel").value;
-  const ensure=(c)=>{let g=map.get(c.group_key);if(!g){g={...c,n:0,first_places:0,second_places:0,top4:0,top8:0,records:[],sources:{}};map.set(c.group_key,g);}return g;};
+  const ensure=(c)=>{let g=map.get(c.group_key);if(!g){g={...c,n:0,placement_n:0,first_places:0,second_places:0,top4:0,top8:0,records:[],sources:{}};map.set(c.group_key,g);}return g;};
   for(const deck of field.groups){const c=classification(deck.deck_name,data,level),g=ensure(c);g.n+=deck.players;g.dropped_players=(g.dropped_players||0)+deck.dropped_players;for(const [source,count] of Object.entries(deck.sources||{}))g.sources[source]=(g.sources[source]||0)+count;}
   const fieldTids=new Set(fieldEvents.map(event=>String(event.tid||"")));
   const reports=filtered(data,range).filter(event=>event.archive&&fieldTids.has(String(event.tid||"")));
-  for(const r of reports)for(const row of r.rows){const c=classification(row.archetype,data,level),g=ensure(c);if(row.band===1)g.first_places++;if(row.band===2)g.second_places++;if(row.band<=4)g.top4++;if(row.band<=8)g.top8++;g.records.push({event_id:r.event_id,tid:r.tid||"",archive:!!r.archive,source_event_id:r.source_event_id||"",title:r.title||"",event_date:r.event_date,venue:r.venue,region:r.region,band:row.band,archetype:row.archetype});}
+  for(const r of reports)for(const row of r.rows){const c=classification(row.archetype,data,level),g=ensure(c);g.placement_n++;if(row.band===1)g.first_places++;if(row.band===2)g.second_places++;if(row.band<=4)g.top4++;if(row.band<=8)g.top8++;g.records.push({event_id:r.event_id,tid:r.tid||"",archive:!!r.archive,source_event_id:r.source_event_id||"",title:r.title||"",event_date:r.event_date,venue:r.venue,region:r.region,band:row.band,archetype:row.archetype});}
   const dates=fieldEvents.map(r=>String(r.event_date||"").slice(0,10)).sort();
   return {groups:[...map.values()],events:field.events,total:field.total,identified:field.identified,missing:field.missing,ranked:field.ranked,dropped:field.dropped,start:range?.start||"",end:range?.end||"",first_date:dates[0]||"",last_date:dates.at(-1)||""};
  }
