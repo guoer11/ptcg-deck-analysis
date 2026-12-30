@@ -76,9 +76,6 @@ assert(!ui.includes('card.append(el("small","原始戰報：'));
 assert(ui.includes('panel.append(el("small","原始戰報：'));
 assert(ui.includes('el("button","還原原名")'));
 
-const html=fs.readFileSync("index.html","utf8");
-const ui=fs.readFileSync("tw-battle-report.js","utf8");
-const api=fs.readFileSync("supabase/functions/tw-battle-report/index.ts","utf8");
 assert(html.includes('<option value="">全部聯盟</option>'));
 assert(ui.includes('(loadLeague?leagues[loadLeague]+"聯盟賽":"全部聯盟")'));
 assert(api.includes('const leagueFilter=league?"&league=eq."+league:"";'));
