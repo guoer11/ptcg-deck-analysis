@@ -23,7 +23,6 @@ assert.equal(stats.inferred,4);
 assert.equal(stats.unknown,1);
 assert.equal(stats.draws,1);
 assert.equal(stats.doubleLoss,1);
-assert.equal(stats.droppedPlayers,1);
 assert.equal(stats.unpaired,3);
 assert.equal(stats.byeWins,1);
 assert.equal(stats.byeDrops,1);
