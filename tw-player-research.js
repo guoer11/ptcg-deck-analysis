@@ -274,7 +274,8 @@ function twprRenderMatches(){
  }
 
  const matchup=new Map();
- for(const item of matches){
+ const matchupMatches=[...matches,...knockoutMatches];
+ for(const item of matchupMatches){
   if(!["勝利","敗北","平手"].includes(item.result)||!item.opponent_deck_name)continue;
   const row=matchup.get(item.opponent_deck_name)||{name:item.opponent_deck_name,wins:0,losses:0,draws:0};
   if(item.result==="勝利")row.wins++;else if(item.result==="敗北")row.losses++;else row.draws++;

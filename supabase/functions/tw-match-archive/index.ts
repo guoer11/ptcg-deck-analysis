@@ -448,7 +448,16 @@ async function playerProfile(userId: string, playerId: string) {
     const manual = compactDeck(player.manual_deck);
     const official = compactDeck(player.official_deck);
     const deckName = playerDeckName(player);
-    const rank = Number.isFinite(Number(player.rank)) && player.rank != null ? Number(player.rank) : null;
+    const division = String(row.division || payload.division || "");
+    const preliminaryRank = Number.isFinite(Number(player.rank)) && player.rank != null ? Number(player.rank) : null;
+    const podiumResults = Array.isArray(payload?.knockout?.podium?.results) ? payload.knockout.podium.results : [];
+    const podiumResult = podiumResults.find((result: any) =>
+      String(result?.player_id || "").toLowerCase() === playerId,
+    );
+    const finalRankValue = Number(podiumResult?.final_rank);
+    const finalRank = Number.isInteger(finalRankValue) && finalRankValue >= 1 &&
+      finalRankValue <= archiveTopLimit(division) ? finalRankValue : null;
+    const rank = finalRank ?? preliminaryRank;
     return {
       tid: String(row.tid),
       title: String(row.title || payload.event?.title || row.tid),
