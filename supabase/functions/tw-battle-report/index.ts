@@ -14,7 +14,7 @@ const fields="event_id,event_date,league,division,venue,region,title,capacity,at
 async function existing(ids:string[]){if(!ids.length)return [];return await db(table+"?select=event_id,rows&event_id=in.("+[...new Set(ids)].join(",")+")&limit=1000");}
 async function types(){const [decks,families,members]=await Promise.all([db("research_deck_type?select=key,label,parent_key,image_url,secondary_image_url&retired=eq.false&limit=1000"),db("research_tier_family?select=key,label,image_url,secondary_image_url&limit=1000"),db("research_tier_family_member?select=group_key,family_key&limit=1000")]);return {decks,families,members};}
 function archiveTopLimit(division:string){return division==="Junior"||division==="Senior"?8:16;}
-function archiveDeckName(player:any){return String(player?.deck_name_override||player?.official_deck?.name||player?.manual_deck?.name||player?.deck_name||"").trim();}
+function archiveDeckName(player:any){return String(player?.official_deck?.name||player?.deck_name_override||player?.manual_deck?.name||player?.deck_name||"").trim();}
 function archiveDeckKey(value:string){return String(value||"").normalize("NFKC").trim().toLowerCase().replace(/[()\[\]{}「」『』【】（）]/g,"").replace(/[\s\u200b\uFEFF]/g,"");}
 function archivePlayerName(player:any){return String(player?.real_name||player?.official_name||player?.name||"").trim();}
 async function archivedTopEvents(start:string,end:string,league:string){
