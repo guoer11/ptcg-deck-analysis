@@ -45,10 +45,10 @@ assert.match(source,/牌組代碼也會用來產生官方完整牌組圖片預�
 console.log('PASS: TtlScore result summaries, unpaired handling, and code-based official deck image preview');
 
 const html=fs.readFileSync("index.html","utf8");
-assert.match(html,/id="twImportedArchivePanel"/);
-assert.match(source,/function renderImportedArchiveList\\(\\)/);
-assert.match(source,/async function viewImported\\(tid\\)/);
-assert.match(source,/async function refreshEvents\\(\\)/);
-assert.match(source,/window\\.twMatchArchiveOnPage=page=>/);
-assert.match(source,/已同步更新封存清單/);
+assert(html.includes('id="twImportedArchivePanel"'));
+assert(source.includes("function renderImportedArchiveList()"));
+assert(source.includes("async function viewImported(tid)"));
+assert(source.includes("async function refreshEvents()"));
+assert(source.includes("window.twMatchArchiveOnPage=page=>"));
+assert(source.includes("已同步更新封存清單"));
 console.log("PASS: imported match archives are visible on Taiwan events and refresh after import");
