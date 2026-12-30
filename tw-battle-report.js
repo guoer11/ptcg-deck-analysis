@@ -26,7 +26,8 @@ function twAnalysisFieldAggregate(events){
   const droppedCount=Math.max(0,Number(event?.dropped_count)||0);
   const deckCount=Math.max(0,Number(event?.deck_record_count)||0);
   total+=fieldCount;ranked+=rankedCount;dropped+=droppedCount;identified+=deckCount;
-  missing+=Math.max(0,Number(event?.missing_deck_count)??(fieldCount-deckCount));
+  const missingCount=Number(event?.missing_deck_count);
+  missing+=Math.max(0,Number.isFinite(missingCount)?missingCount:fieldCount-deckCount);
   for(const deck of Array.isArray(event?.field_decks)?event.field_decks:[]){
    const label=String(deck?.deck_name||"").trim(),key=twDeckLabelKey(label),players=Math.max(0,Number(deck?.players)||0);
    if(!key||!players)continue;
@@ -80,7 +81,7 @@ function twAnalysisSourceReports(data,filters={},environmentForDate=()=>null){
  const today=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,10),shift=(d,n)=>new Date(Date.parse(d+"T00:00:00Z")+n*86400000).toISOString().slice(0,10);
  const goodDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d+"T00:00:00Z").toISOString().slice(0,10)===d;
  const validRange=(a,b)=>goodDate(a)&&goodDate(b)&&a<=b&&b<=today()&&Date.parse(b)-Date.parse(a)<=730*86400000;
- let ticket=0,impTicket=0,loadData=null,loadLeague="",preview=null,rawSnapshot="",importBusy=false,mode="share",tab="tier",tierSnapshot=null,trendSnapshot=null,loadedEnv=false;
+ let ticket=0,impTicket=0,loadData=null,loadLeague="",preview=null,rawSnapshot="",importBusy=false,mode="share",tab="tier",analysisMode="across",lastAnalysisLeague="Ultra",tierSnapshot=null,trendSnapshot=null,loadedEnv=false;
  async function call(action,payload={}){
   await refreshCredential();if(!canResearch()||!credential?.Authorization)throw Error("需授權會員登入");
   const r=await fetch(BASE+"/functions/v1/tw-battle-report",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json",...credential},body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(60000)});const v=await r.json();if(!r.ok)throw Error(v.error||"HTTP "+r.status);return v;
@@ -153,13 +154,55 @@ function twAnalysisSourceReports(data,filters={},environmentForDate=()=>null){
  }
  function envOptions(){const s=E("twEnv"),old=s.value;const all=researchEnvs.filter(x=>x.market_code==="TW"&&x.effective_from<=today()).sort((a,b)=>b.effective_from.localeCompare(a.effective_from));const dates=[...new Set(all.map(e=>e.effective_from))].slice(0,2),env=all.filter(e=>dates.includes(e.effective_from));s.replaceChildren(new Option("全部台灣環境",""),...env.map(e=>new Option(researchEnvironmentLabel(e)+"（"+e.effective_from+" 起）",e.id)),new Option("尚未設定環境","unassigned"));s.value=loadedEnv&&[...s.options].some(o=>o.value===old)?old:(env[0]?.id||"");loadedEnv=true;}
  async function load(page,force=false){if(!canResearch()||!["tw","twAnalysis"].includes(page))return;const id=page==="tw"?"twReportListStatus":"twAnalysisStatus",league=E(page==="tw"?"twReportLeague":"twLeague").value,mine=++ticket,epoch=sessionEpoch;txt(id,"正在讀取已收錄戰報…");if(!loadData||loadLeague!==league||force){loadData=null;loadLeague=league;if(page==="tw")E("twReportList").replaceChildren();else{E("twTierRows").replaceChildren();E("twTrendRows").replaceChildren();tierSnapshot=null;trendSnapshot=null;E("twTierExport").disabled=E("twTrendExport").disabled=true;}}
-  try{const data=loadData||await call("list",{league,start:shift(today(),-730),end:today()});if(mine!==ticket||epoch!==sessionEpoch||activePage!==page)return;loadData=data;loadLeague=league;if(page==="tw"){await loadResearchEnvs();if(mine!==ticket||epoch!==sessionEpoch||activePage!==page)return;listEnvOptions();listReports(data);return;}await loadResearchEnvs();if(mine!==ticket||epoch!==sessionEpoch||activePage!==page)return;envOptions();render();}
+  try{const data=loadData||await call("list",{league,start:shift(today(),-730),end:today()});if(mine!==ticket||epoch!==sessionEpoch||activePage!==page)return;loadData=data;loadLeague=league;if(page==="tw"){await loadResearchEnvs();if(mine!==ticket||epoch!==sessionEpoch||activePage!==page)return;listEnvOptions();listReports(data);return;}await loadResearchEnvs();if(mine!==ticket||epoch!==sessionEpoch||activePage!==page)return;envOptions();syncAnalysisMode();render();}
   catch(e){if(mine===ticket&&epoch===sessionEpoch)txt(id,"讀取失敗："+e.message);}
  }
  function classification(label,data,level){const matches=data.decks.filter(x=>twDeckLabelKey(x.label)===twDeckLabelKey(label));if(matches.length!==1)return {group_key:"raw:"+norm(label),label,image:null,secondary_image:null,raw:true};const leaf=matches[0],parent=level==="group"&&leaf.parent_key?data.decks.find(x=>x.key===leaf.parent_key)||leaf:leaf,member=level==="group"?data.members.find(x=>x.group_key===parent.key):null,family=member?data.families.find(x=>x.key===member.family_key):null,item=family||parent;return {group_key:item.key,label:item.label,image:item.image_url,secondary_image:item.secondary_image_url,raw:false};}
- function filtered(data,range){return twAnalysisSourceReports(data,{division:E("twDivision").value,environment:E("twEnv").value,top:Number(E("twTop").value)||16,start:range?.start||"",end:range?.end||""},date=>researchEnvironmentFor("TW",date));}
- function summary(data,range){const reports=filtered(data,range),map=new Map(),level=E("twLevel").value;let total=0;for(const r of reports)for(const row of r.rows){const c=classification(row.archetype,data,level);let g=map.get(c.group_key);if(!g){g={...c,n:0,first_places:0,second_places:0,top4:0,top8:0,records:[]};map.set(c.group_key,g);}g.n++;total++;if(row.band===1)g.first_places++;if(row.band===2)g.second_places++;if(row.band<=4)g.top4++;if(row.band<=8)g.top8++;g.records.push({event_id:r.event_id,tid:r.tid||"",archive:!!r.archive,source_event_id:r.source_event_id||"",title:r.title||"",event_date:r.event_date,venue:r.venue,region:r.region,band:row.band,archetype:row.archetype});}const dates=reports.map(r=>r.event_date).sort();return {groups:[...map.values()],events:reports.length,total,start:range?.start||"",end:range?.end||"",first_date:dates[0]||"",last_date:dates.at(-1)||""};}
- function tierRange(){const days=E("twDays").value;E("twCustomDates").hidden=days!=="custom";if(days==="0")return null;if(days==="custom"){const start=E("twStart").value,end=E("twEnd").value;if(!validRange(start,end))throw Error("請確認統計日期（最多 731 天）");return {start,end};}return {start:shift(today(),1-Number(days)),end:today()};}
+ function selectedSingleEvent(){const value=String(E("twSingleEvent")?.value||""),split=value.indexOf("|");return split>0?{tid:value.slice(0,split),division:value.slice(split+1)}:null;}
+ function currentAnalysisFilters(range){
+  const single=analysisMode==="single",selected=single?selectedSingleEvent():null;
+  return {league:loadLeague,division:single?"":E("twDivision").value,eventDivision:selected?.division||"",tid:selected?.tid||"",requireTid:single,environment:single?"":E("twEnv").value,top:16,start:single?"":range?.start||"",end:single?"":range?.end||""};
+ }
+ function filtered(data,range){return twAnalysisSourceReports(data,currentAnalysisFilters(range),date=>researchEnvironmentFor("TW",date));}
+ function summary(data,range){
+  const filters=currentAnalysisFilters(range),fieldEvents=twAnalysisFieldEvents(data,filters,date=>researchEnvironmentFor("TW",date)),field=twAnalysisFieldAggregate(fieldEvents),map=new Map(),level=E("twLevel").value;
+  const ensure=(c)=>{let g=map.get(c.group_key);if(!g){g={...c,n:0,first_places:0,second_places:0,top4:0,top8:0,records:[],sources:{}};map.set(c.group_key,g);}return g;};
+  for(const deck of field.groups){const c=classification(deck.deck_name,data,level),g=ensure(c);g.n+=deck.players;g.dropped_players=(g.dropped_players||0)+deck.dropped_players;for(const [source,count] of Object.entries(deck.sources||{}))g.sources[source]=(g.sources[source]||0)+count;}
+  const reports=filtered(data,range);
+  for(const r of reports)for(const row of r.rows){const c=classification(row.archetype,data,level),g=ensure(c);if(row.band===1)g.first_places++;if(row.band===2)g.second_places++;if(row.band<=4)g.top4++;if(row.band<=8)g.top8++;g.records.push({event_id:r.event_id,tid:r.tid||"",archive:!!r.archive,source_event_id:r.source_event_id||"",title:r.title||"",event_date:r.event_date,venue:r.venue,region:r.region,band:row.band,archetype:row.archetype});}
+  const dates=fieldEvents.map(r=>String(r.event_date||"").slice(0,10)).sort();
+  return {groups:[...map.values()],events:field.events,total:field.total,identified:field.identified,missing:field.missing,ranked:field.ranked,dropped:field.dropped,start:range?.start||"",end:range?.end||"",first_date:dates[0]||"",last_date:dates.at(-1)||""};
+ }
+ function singleEventOptions(){
+  const select=E("twSingleEvent");if(!select||!loadData)return;
+  const old=select.value,events=twAnalysisFieldEvents(loadData,{league:loadLeague},()=>null).slice().sort((a,b)=>String(b.event_date).localeCompare(String(a.event_date))||String(a.title).localeCompare(String(b.title),"zh-Hant")||String(a.division).localeCompare(String(b.division)));
+  select.replaceChildren(new Option("請選擇單場賽事",""),...events.map(event=>new Option(String(event.event_date||"")+"｜"+String(event.title||event.tid)+"｜"+(divisions[event.division]||event.division),String(event.tid)+"|"+String(event.division))));
+  if(events.some(event=>String(event.tid)+"|"+String(event.division)===old))select.value=old;else select.value=events.length?String(events[0].tid)+"|"+String(events[0].division):"";
+ }
+ function syncAnalysisMode(){
+  const acrossAllowed=loadLeague==="Ultra";
+  if(!acrossAllowed)analysisMode="single";else if(lastAnalysisLeague!=="Ultra")analysisMode="across";
+  lastAnalysisLeague=loadLeague;
+  E("twAcross").hidden=!acrossAllowed;
+  E("twAcross").classList.toggle("active",analysisMode==="across");
+  E("twSingle").classList.toggle("active",analysisMode==="single");
+  E("twSingleEventField").hidden=analysisMode!=="single";
+  E("twEnvField").hidden=analysisMode==="single";
+  E("twDivisionField").hidden=analysisMode==="single";
+  E("twDaysField").hidden=analysisMode!=="across";
+  E("twCustomDates").hidden=analysisMode!=="across"||E("twDays").value!=="custom";
+  E("twTrendTab").hidden=analysisMode==="single";
+  E("twModeNote").textContent=acrossAllowed?"高級球可跨賽事統計，也可選擇單場賽事；使用率以整場參賽紀錄為分母。":(loadLeague==="Premier"||loadLeague==="Master"?"紀念球與大師球目前僅提供單場賽事分析。":"目前賽事類型不支援全場牌組使用率分析。");
+  singleEventOptions();
+  if(analysisMode==="single"&&tab==="trend")setTab("tier");
+ }
+ function setAnalysisMode(value){
+  if(value==="across"&&loadLeague!=="Ultra")return;
+  analysisMode=value==="single"?"single":"across";
+  if(analysisMode==="single"&&tab==="trend")tab="tier";
+  syncAnalysisMode();setTab("tier");
+ }
+ function tierRange(){if(analysisMode==="single"){E("twCustomDates").hidden=true;return null;}const days=E("twDays").value;E("twCustomDates").hidden=days!=="custom";if(days==="0")return null;if(days==="custom"){const start=E("twStart").value,end=E("twEnd").value;if(!validRange(start,end))throw Error("請確認統計日期（最多 731 天）");return {start,end};}return {start:shift(today(),1-Number(days)),end:today()};}
  function showTierDetail(g){E("twTierRows").hidden=true;E("twTierDetail").hidden=false;txt("twTierDetailTitle",g.label+"｜入賞紀錄");const root=E("twTierDetailRows");root.replaceChildren();for(const r of g.records){const div=el("div",undefined,"tw-report-card");const go=el("button","查看賽事詳情");go.type="button";go.onclick=()=>r.archive?openArchiveDetail(r.tid):openDetail(r.event_id);div.append(el("strong",r.event_date+"｜"+(r.region?r.region+" ":"")+(r.venue||r.title||"排名站封存賽事")),el("p",ranks[r.band]+"｜"+r.archetype),go);if(!r.archive&&/^\d{3,12}$/.test(String(r.event_id||"")))div.append(officialLink(r.event_id));root.append(div);}}
  function closeTierDetail(){E("twTierRows").hidden=false;E("twTierDetail").hidden=true;E("twTierDetailRows").replaceChildren();}
  function tierCardTW(g,d){const b=el("button",undefined,"tier-card");b.type="button";const info=el("div",undefined,"tier-card-info"),pct=tierPercent(g,d,mode);info.append(el("strong",g.label),el("span",pct.toFixed(2)+"%","tier-share"),el("span",g.n+" 副入賞 · "+weightScore(g)+" 加權分","muted"),el("span","冠軍 "+g.first_places+" · 亞軍 "+g.second_places+" · TOP8 "+g.top8,"muted"));if(g.raw)info.append(el("small","尚未對應既有牌型分類","muted"));const line=el("div",undefined,"browser-share-bar"),bar=el("div");bar.style.width=Math.min(100,pct)+"%";line.append(bar);info.append(line);if(mode==="weighted")info.append(el("span","平均 "+(weightAverage(g)?.toFixed(2)??"—")+" 分／副","muted"));b.append(info);const art=browserGroupArt(g.image,g.secondary_image,g.label);if(art)b.append(art);if(mode==="weighted"){b.classList.add("tier-card-weighted");const v=weightBar(g);if(v)b.append(v);}b.onclick=()=>showTierDetail(g);return b;}
