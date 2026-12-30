@@ -29,7 +29,7 @@ assert.equal(context.manualDeckImageUrl({picture:'data:image/png;base64,AAAA',co
 assert.equal(context.manualDeckImageUrl({code:'bad-code'}),'');
 assert.match(source,/manual\.picture\|\|validDeckCode\(manual\.code\)/);
 assert.match(source,/雙方皆為 0\/0 時/);
-assert.match(source,/雙敗 "+roundStats.doubleLoss/);
+assert(source.includes('row.append(el("span","雙敗 "+roundStats.doubleLoss+" 組"));'));
 assert.match(source,/勝負以本輪對戰前 TtlScore/);
 assert.match(source,/牌組代碼也會用來產生官方完整牌組圖片預覽/);
 console.log('PASS: TtlScore result summaries, unpaired handling, and code-based official deck image preview');
