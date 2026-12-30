@@ -117,7 +117,7 @@
    identity.append(el("small",p.player_id||""));
    const deck=el("div",undefined,"tw-archive-player-deck"),official=p.official_deck,manual=p.manual_deck;
    if(official?.name){deck.append(el("strong",official.name));deck.append(el("span","官方牌組","tw-archive-source-official"));if(official.preview_url)addDeckThumb(deck,official);}
-   else if(manual?.name){deck.append(el("strong",manual.name));deck.append(el("span",manual.origin||"人工紀錄","tw-archive-source-manual"));if(manual.picture)addDeckThumb(deck,manual);}
+   else if(manual?.name){deck.append(el("strong",manual.name));deck.append(el("span",manual.origin||"人工紀錄","tw-archive-source-manual"));if(manual.picture||validDeckCode(manual.code))addDeckThumb(deck,manual);}
    else deck.append(el("span","尚無牌組紀錄","muted"));
    row.append(identity,deck);root.append(row);
   }

@@ -25,6 +25,7 @@ assert.equal(context.validDeckCode(code),true);
 assert.equal(context.manualDeckImageUrl({code}),'https://asia.pokemon-card.com/tw/deck-img/'+code+'.png');
 assert.equal(context.manualDeckImageUrl({picture:'data:image/png;base64,AAAA',code}), 'data:image/png;base64,AAAA');
 assert.equal(context.manualDeckImageUrl({code:'bad-code'}),'');
+assert.match(source,/manual\.picture\|\|validDeckCode\(manual\.code\)/);
 assert.match(source,/勝負以本輪對戰前 TtlScore/);
 assert.match(source,/牌組代碼也會用來產生官方完整牌組圖片預覽/);
 console.log('PASS: TtlScore result summaries, unpaired handling, and code-based official deck image preview');
