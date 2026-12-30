@@ -80,3 +80,17 @@ assert(html.includes('<option value="">全部聯盟</option>'));
 assert(ui.includes('(loadLeague?leagues[loadLeague]+"聯盟賽":"全部聯盟")'));
 assert(api.includes('const leagueFilter=league?"&league=eq."+league:"";'));
 console.log("PASS: all-league filter is wired from Taiwan events UI to the list API");
+
+
+const topStart=ui.indexOf(" function topLimitForDivision("),topEnd=ui.indexOf(" function listReports(",topStart);
+assert(topStart>=0&&topEnd>topStart,"Taiwan upper-cut helpers must remain directly before listReports");
+const topContext={};vm.runInNewContext(ui.slice(topStart,topEnd)+"\nthis.topLimitForDivision=topLimitForDivision;this.topRowsForEvent=topRowsForEvent;",topContext);
+assert.equal(topContext.topLimitForDivision("Junior"),8);
+assert.equal(topContext.topLimitForDivision("Senior"),8);
+assert.equal(topContext.topLimitForDivision("Master"),16);
+assert.equal(topContext.topLimitForDivision("Open"),16);
+const sample={division:"Junior",rows:[1,2,4,8,16].map((band,slot)=>({band,slot}))};
+assert.deepEqual(Array.from(topContext.topRowsForEvent(sample),x=>x.row.band),[1,2,4,8]);
+assert.deepEqual(Array.from(topContext.topRowsForEvent({...sample,division:"Master"}),x=>x.row.band),[1,2,4,8,16]);
+assert.match(ui,/TOP "\+topLimitForDivision\(r\.division\)/);
+console.log("PASS: Taiwan event cards only display Junior/Senior TOP 8 and Master/Open TOP 16");
