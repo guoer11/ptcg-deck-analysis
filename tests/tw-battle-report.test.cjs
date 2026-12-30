@@ -203,8 +203,8 @@ assert.equal(fullField.groups.reduce((n,x)=>n+x.players,0),105,"deck counts must
 const twoEventAggregate=fieldHelperContext.twAnalysisFieldAggregate(fullFieldSample.archive_events);
 assert.equal(twoEventAggregate.total,164,"cross-event totals are participant entries, not unique people");
 assert.equal(twoEventAggregate.groups.find(x=>x.deck_name==="火焰雞多龍").players,70);
-assert.match(ui,/const fieldEvents=twAnalysisFieldEvents\(data,filters/);
-assert.match(ui,/analysisMode==="single"\?"single":"across"/);
+assert.match(ui,/fieldEvents=twAnalysisFieldEvents\(data,filters/);
+assert.match(ui,/analysisMode=value==="single"\?"single":"across"/);
 assert.match(ui,/twSingleEvent/);
 assert.match(api,/const field_count=fieldPlayers\.length/);
 assert.match(api,/const deck_record_count=field_decks\.reduce/);
