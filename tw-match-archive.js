@@ -9,11 +9,12 @@
  const dateText=v=>v?String(v).slice(0,10):"日期未標示";
  const archiveStats=payload=>{
   const rounds=Array.isArray(payload?.rounds)?payload.rounds:[];
-  let records=0,pairs=0,unpaired=0,inferred=0,unknown=0,draws=0,doubleLoss=0;
+  let records=0,pairs=0,unpaired=0,inferred=0,unknown=0,draws=0,doubleLoss=0;const droppedPlayers=new Set();
   for(const round of rounds){
    const matches=Array.isArray(round?.matches)?round.matches:[];
    records+=matches.length;
    for(const match of matches){
+    for(const id of match?.inferred_result?.dropped_player_ids||[])droppedPlayers.add(String(id).toLowerCase());
     if(match?.a?.id&&match?.b?.id){
      pairs++;
      const outcome=match?.inferred_result?.outcome;
@@ -25,7 +26,7 @@
     }else unpaired++;
    }
   }
-  return {roundCount:rounds.length,records,pairs,unpaired,inferred,unknown,draws,doubleLoss};
+  return {roundCount:rounds.length,records,pairs,unpaired,inferred,unknown,draws,doubleLoss,droppedPlayers:droppedPlayers.size};
  };
  const validDeckCode=v=>typeof v==="string"&&/^[A-Za-z0-9]{6}-[A-Za-z0-9]{6}-[A-Za-z0-9]{6}$/.test(v);
  const safeImage=v=>typeof v==="string"&&(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(v)||/^https:\/\/[A-Za-z0-9./?=_&%-]+$/i.test(v))?v:"";
@@ -92,8 +93,8 @@
   const manualDecks=Array.isArray(payload.manual_decks)?payload.manual_decks:[];
   const manualPreviewCount=payload.manual_preview_count!=null&&Number.isFinite(Number(payload.manual_preview_count))
    ?Number(payload.manual_preview_count):manualDecks.filter(deck=>deck.picture||validDeckCode(deck.code)).length;
-  for(const value of ["玩家 "+(payload.players?.length||0)+" 人","完整輪次 "+stats.roundCount+" 輪","對戰配對 "+stats.pairs+" 組","勝負推算 "+stats.inferred+" 組","其中雙敗 "+stats.doubleLoss+" 組","未能推算 "+stats.unknown+" 組","未配對／輪空 "+stats.unpaired+" 筆","桌次紀錄 "+stats.records+" 筆","人工紀錄 "+(payload.manual_deck_count||0)+" 副","可預覽牌組 "+manualPreviewCount+" 副","官方牌組 "+(payload.official_deck_count||0)+" 副"])summary.append(el("span",value));
-  $("twArchivePreviewNote").textContent="勝負以本輪對戰前 TtlScore 與下一輪對戰前 TtlScore 的差額推算；最後一輪比對官方最終積分。差額符合 3/0、0/3、1/1 時分別標示勝負或平手；雙方皆為 0/0 時，依台灣賽事規則標示為推算雙敗。這是依積分變化推定，並非官方逐桌公布的結果；其他情況列為未判定。牌組代碼也會用來產生官方完整牌組圖片預覽。";
+  for(const value of ["玩家 "+(payload.players?.length||0)+" 人","完整輪次 "+stats.roundCount+" 輪","對戰配對 "+stats.pairs+" 組","勝負推算 "+stats.inferred+" 組","其中雙敗 "+stats.doubleLoss+" 組","中途退賽 "+stats.droppedPlayers+" 人","未能推算 "+stats.unknown+" 組","未配對／輪空 "+stats.unpaired+" 筆","桌次紀錄 "+stats.records+" 筆","人工紀錄 "+(payload.manual_deck_count||0)+" 副","可預覽牌組 "+manualPreviewCount+" 副","官方牌組 "+(payload.official_deck_count||0)+" 副"])summary.append(el("span",value));
+  $("twArchivePreviewNote").textContent="勝負以本輪對戰前 TtlScore 與下一輪對戰前 TtlScore 的差額推算；最後一輪比對官方最終積分。差額符合 3/0、0/3、1/1 時分別標示勝負或平手；雙方皆為 0/0 時，依台灣賽事規則標示為推算雙敗。玩家若在某輪後未再出現在任何後續對戰，且不在官方最終排名，標記為中途退賽；若對手該輪增加 3 分，則推算對手獲勝。這些是依封存資料推定，並非官方逐桌公布的結果；其他情況列為未判定。牌組代碼也會用來產生官方完整牌組圖片預覽。";
   const roundRoot=$("twArchiveRoundRows");roundRoot.replaceChildren();
   const rounds=Array.isArray(payload.rounds)?payload.rounds:[];
   $("twArchiveRoundDetails").hidden=!rounds.length;
@@ -107,6 +108,7 @@
    row.append(el("span","配對 "+pairs+" 組"));
    row.append(el("span","推算勝負 "+roundStats.inferred+" 組"));
    row.append(el("span","雙敗 "+roundStats.doubleLoss+" 組"));
+   row.append(el("span","中途退賽 "+roundStats.droppedPlayers+" 人"));
    row.append(el("span","未判定 "+roundStats.unknown+" 組"));
    row.append(el("span","未配對 "+unpaired+" 筆"));
    row.append(el("span","桌次紀錄 "+matches.length+" 筆"));
@@ -117,6 +119,7 @@
    const row=el("div",undefined,"tw-archive-player-row"),identity=el("div",undefined,"tw-archive-player-identity");
    identity.append(el("strong",(p.rank!=null?"#"+p.rank+" ":"")+(p.real_name||p.official_name||p.player_id)));
    identity.append(el("small",p.player_id||""));
+   if(p.status==="dropped")identity.append(el("span","中途退賽","tw-archive-source-manual"));
    const deck=el("div",undefined,"tw-archive-player-deck"),official=p.official_deck,manual=p.manual_deck;
    if(official?.name){deck.append(el("strong",official.name));deck.append(el("span","官方牌組","tw-archive-source-official"));if(official.preview_url)addDeckThumb(deck,official);}
    else if(manual?.name){deck.append(el("strong",manual.name));deck.append(el("span",manual.origin||"人工紀錄","tw-archive-source-manual"));if(manual.picture||validDeckCode(manual.code))addDeckThumb(deck,manual);}

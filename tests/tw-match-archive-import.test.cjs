@@ -9,7 +9,7 @@ assert(start>=0&&end>start,'archive helpers must remain grouped before status()'
 const context=vm.createContext({});
 vm.runInContext(source.slice(start,end)+';globalThis.archiveStats=archiveStats;globalThis.manualDeckImageUrl=manualDeckImageUrl;globalThis.validDeckCode=validDeckCode;',context);
 const stats=context.archiveStats({rounds:[{matches:[
- {kind:'match',a:{id:'tw10000001'},b:{id:'tw10000002'},inferred_result:{outcome:'a_win'}},
+ {kind:'match',a:{id:'tw10000001'},b:{id:'tw10000002'},inferred_result:{outcome:'a_win',dropped_player_ids:['tw10000002']}},
  {kind:'match',a:{id:'tw10000003'},b:{id:'tw10000004'},inferred_result:{outcome:'b_win'}},
  {kind:'match',a:{id:'tw10000005'},b:{id:'tw10000006'},inferred_result:{outcome:'draw'}},
  {kind:'match',a:{id:'tw10000007'},b:{id:'tw10000008'},inferred_result:{outcome:'unknown'}},
@@ -21,6 +21,7 @@ assert.equal(stats.inferred,4);
 assert.equal(stats.unknown,1);
 assert.equal(stats.draws,1);
 assert.equal(stats.doubleLoss,1);
+assert.equal(stats.droppedPlayers,1);
 assert.equal(stats.unpaired,1);
 const code='pVzeQx-vSNEIw-ppzXwN';
 assert.equal(context.validDeckCode(code),true);
@@ -30,6 +31,8 @@ assert.equal(context.manualDeckImageUrl({code:'bad-code'}),'');
 assert.match(source,/manual\.picture\|\|validDeckCode\(manual\.code\)/);
 assert.match(source,/雙方皆為 0\/0 時/);
 assert(source.includes('row.append(el("span","雙敗 "+roundStats.doubleLoss+" 組"));'));
+assert.match(source,/中途退賽 "+stats.droppedPlayers/);
+assert.match(source,/p.status==="dropped"/);
 assert.match(source,/勝負以本輪對戰前 TtlScore/);
 assert.match(source,/牌組代碼也會用來產生官方完整牌組圖片預覽/);
 console.log('PASS: TtlScore result summaries, unpaired handling, and code-based official deck image preview');
