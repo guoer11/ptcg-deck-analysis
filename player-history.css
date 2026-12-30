@@ -219,3 +219,15 @@
  .twpr-compare-grid{grid-template-columns:minmax(0,1fr)}
  .twpr-compare-card>img{max-height:65vh}
 }
+
+
+/* Taiwan ranking archive top-placement cards. */
+.tw-archive-top-card{display:grid;align-content:start;gap:9px;cursor:default;text-align:left;min-width:0}
+.tw-archive-top-card .browser-event-title{overflow-wrap:anywhere}
+.tw-archive-top-details{margin-top:3px;border-top:1px solid #dbe5ef;padding-top:9px}
+.tw-archive-top-details>summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #d4e1f0;border-radius:9px;background:#f3f7fc;color:#174c88;font-weight:700;list-style-position:inside}
+.tw-archive-top-details[open]>summary{margin-bottom:8px}
+.tw-archive-top-row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 10px;align-items:center;padding:8px 4px;border-bottom:1px solid #e7edf4}
+.tw-archive-top-rank{font-size:13px;color:#536c86;font-weight:650;white-space:nowrap}
+.tw-archive-top-deck{min-width:0;overflow-wrap:anywhere;color:#142b48}
+.tw-archive-top-row small{grid-column:2;overflow-wrap:anywhere;font-size:12px}
