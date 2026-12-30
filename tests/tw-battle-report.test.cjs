@@ -123,3 +123,18 @@ assert.match(html,/有代碼／圖片/);
 assert.doesNotMatch(html,/牌組圖片或代碼預覽為補充資料/);
 assert.match(ui,/r\.top_rows/);
 console.log("PASS: remove Taiwan external shortcuts, retain analysis/import, and display bracket-derived top placements with deck previews");
+
+const archiveUi=ui.slice(ui.indexOf("function renderArchiveDetailTW()"),ui.indexOf("function showImageBlob",ui.indexOf("function renderArchiveDetailTW()")));
+assert.match(ui,/function editArchiveDeckName\(card,actions,row\)/);
+assert.match(ui,/archiveCall\("archive_deck_name_update"/);
+assert.match(ui,/來源牌組名稱：/);
+assert.match(ui,/還原為官方／原始牌組名稱/);
+assert(archiveUi.indexOf("if(deckCode)")>=0);
+assert(archiveUi.indexOf('if(role==="admin")')>archiveUi.indexOf("if(deckCode)"),"admin rename is independent of whether a deck code exists");
+assert.match(archiveUi,/rename\.onclick=\(\)=>editArchiveDeckName\(card,actions,row\)/);
+const archiveApi=fs.readFileSync("supabase/functions/tw-match-archive/index.ts","utf8");
+assert.match(archiveApi,/async function saveArchiveDeckName\(/);
+assert.match(archiveApi,/method: "PATCH"/);
+assert.match(archiveApi,/deck_name_override/);
+assert.match(archiveApi,/action === "archive_deck_name_update"/);
+console.log("PASS: archived Taiwan event cards can rename every deck label, including entries without a code or image");

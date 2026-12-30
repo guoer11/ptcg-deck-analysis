@@ -118,17 +118,19 @@ function mergeDeckSnapshots(incoming: any, previous: any) {
     const old = oldPlayers.get(id);
     const manual = player.manual_deck || old?.manual_deck || null;
     const official = player.official_deck || old?.official_deck || null;
+    const deckNameOverride = String(player.deck_name_override || old?.deck_name_override || "").trim();
     return {
       ...player,
       manual_deck: manual,
       official_deck: official,
-      deck_name: official?.name || manual?.name || "",
+      deck_name_override: deckNameOverride || null,
+      deck_name: official?.name || manual?.name || player.deck_name || old?.deck_name || "",
       deck_source: official ? "官方" : manual?.origin || (manual ? "人工紀錄" : ""),
     };
   });
   const known = new Set(players.map((player: any) => player.player_id));
   for (const [id, old] of oldPlayers.entries()) {
-    if (known.has(id) || (!old?.manual_deck && !old?.official_deck)) continue;
+    if (known.has(id) || (!old?.manual_deck && !old?.official_deck && !old?.deck_name_override)) continue;
     players.push(old);
   }
   players.sort((a: any, b: any) => {
@@ -278,6 +280,26 @@ async function readImported(tid: string, bearer: string) {
 }
 
 
+async function dbPatch(path: string, body: unknown) {
+  const response = await fetch(BASE + "/rest/v1/" + path, {
+    method: "PATCH",
+    headers: {
+      apikey: KEY,
+      Authorization: "Bearer " + KEY,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error("資料庫 HTTP " + response.status + (detail ? "：" + detail.slice(0, 160) : ""));
+  }
+  const text = await response.text();
+  return text ? JSON.parse(text) : null;
+}
+
 async function dbDelete(path: string) {
   const response = await fetch(BASE + "/rest/v1/" + path, {
     method: "DELETE",
@@ -304,7 +326,7 @@ async function playerFavoriteIds(userId: string) {
 }
 
 function playerDeckName(player: any) {
-  return String(player?.official_deck?.name || player?.manual_deck?.name || player?.deck_name || "").trim();
+  return String(player?.deck_name_override || player?.official_deck?.name || player?.manual_deck?.name || player?.deck_name || "").trim();
 }
 
 function compactDeck(deck: any) {
@@ -445,10 +467,24 @@ async function playerProfile(userId: string, playerId: string) {
     );
     if (!player) return null;
     const stats = playerRoundStats(payload, playerId);
+    const division = String(row.division || payload.division || "");
+    if (division === "Junior" || division === "Senior") {
+      const players = Array.isArray(payload.players) ? payload.players : [];
+      const playersById = new Map(players.map((item: any) => [String(item?.player_id || "").toLowerCase(), item]));
+      const knockout = playerKnockoutMatches(payload, playerId, playersById);
+      for (const match of knockout.matches) {
+        stats.matches++;
+        if (match.result === "勝利") stats.wins++;
+        else if (match.result === "敗北") stats.losses++;
+        else if (match.result === "平手") stats.draws++;
+        else if (match.result === "雙敗") stats.double_losses++;
+        else if (match.result === "輪空勝利") stats.bye_wins++;
+        else if (match.result === "輪空後退賽") stats.bye_drops++;
+      }
+    }
     const manual = compactDeck(player.manual_deck);
     const official = compactDeck(player.official_deck);
     const deckName = playerDeckName(player);
-    const division = String(row.division || payload.division || "");
     const preliminaryRank = Number.isFinite(Number(player.rank)) && player.rank != null ? Number(player.rank) : null;
     const podiumResults = Array.isArray(payload?.knockout?.podium?.results) ? payload.knockout.podium.results : [];
     const podiumResult = podiumResults.find((result: any) =>
@@ -734,6 +770,8 @@ async function archiveEventDetail(tid: string, bearer: string) {
       player_id: playerId,
       player_name: playerName(player, playerId),
       deck_name: playerDeckName(player),
+      deck_name_original: String(officialDeck?.name || manualDeck?.name || player?.deck_name || "").trim(),
+      deck_name_override: player?.deck_name_override || null,
       deck_source: String(player?.deck_source || deck?.source || deck?.origin || ""),
       official_deck: officialDeck,
       manual_deck: manualDeck,
@@ -760,6 +798,40 @@ async function archiveEventDetail(tid: string, bearer: string) {
     top_limit: topLimit,
     top_rows: topRows,
     image_refresh_error: imageRefreshError,
+  };
+}
+
+async function saveArchiveDeckName(tid: string, playerId: string, rawName: unknown) {
+  const row = await readArchivePayload(tid);
+  const payload = row.payload || {};
+  const players = Array.isArray(payload.players) ? [...payload.players] : [];
+  const index = players.findIndex((player: any) =>
+    String(player?.player_id || "").toLowerCase() === playerId,
+  );
+  if (index < 0) throw new ApiError(404, "這位選手不在指定賽事的封存名單中");
+
+  let override: string | null = null;
+  if (rawName !== null) {
+    if (typeof rawName !== "string") throw new ApiError(400, "牌組名稱格式錯誤");
+    override = rawName.trim();
+    if (!override || override.length > 80 || /[\x00-\x1f\x7f-\x9f<>]/.test(override)) {
+      throw new ApiError(400, "牌組名稱需為 1–80 字，且不可包含控制字元或尖括號");
+    }
+  }
+
+  const player = { ...players[index] };
+  if (override === null) delete player.deck_name_override;
+  else player.deck_name_override = override;
+  players[index] = player;
+  const updated = await dbPatch(
+    TABLE + "?tid=eq." + encodeURIComponent(tid),
+    { payload: { ...payload, players } },
+  );
+  if (!Array.isArray(updated) || !updated.length) throw new ApiError(404, "找不到要更新的封存賽事");
+  return {
+    player_id: playerId,
+    deck_name: playerDeckName(player),
+    deck_name_override: player.deck_name_override || null,
   };
 }
 
@@ -822,6 +894,16 @@ Deno.serve(async (req: Request) => {
       const tid = String(body?.tid || "");
       if (!validTid(tid)) return reply({ error: "請確認賽事 TID" }, 400);
       return reply({ ok: true, data: await archiveEventDetail(tid, account.bearer) });
+    }
+
+    if (action === "archive_deck_name_update") {
+      const tid = String(body?.tid || "");
+      const playerId = String(body?.player_id || "").toLowerCase();
+      if (!validTid(tid) || !validPlayerId(playerId)) {
+        return reply({ error: "請確認賽事 TID 與玩家 ID" }, 400);
+      }
+      if (body?.confirm !== true) return reply({ error: "請先確認要修改牌組名稱" }, 400);
+      return reply({ ok: true, data: await saveArchiveDeckName(tid, playerId, body?.name) });
     }
 
     if (action === "list") {
