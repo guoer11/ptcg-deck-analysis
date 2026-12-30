@@ -9,7 +9,7 @@ const jp=fs.readFileSync("jp-player-research.js","utf8");
 const ui=fs.readFileSync("tw-player-research.js","utf8");
 const edge=fs.readFileSync("supabase/functions/tw-match-archive/index.ts","utf8");
 const css=fs.readFileSync("player-history.css","utf8");
-new vm.Script(ui);
+for(const file of ["app.js","player-research.js","jp-player-research.js","tw-player-research.js","tw-battle-report.js","tw-match-archive.js"])new vm.Script(fs.readFileSync(file,"utf8"));
 assert.match(html,/id="prMarketTw"[^>]+aria-controls="prTwPanel"/);
 assert.match(html,/id="prTwPanel"/);
 for(const heading of ["選手","組別","最近牌組","已收錄場次","收藏"])assert(html.includes("<th>"+heading+"</th>"));
