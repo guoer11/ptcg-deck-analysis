@@ -86,12 +86,24 @@ async function twprFavoriteWrite(playerId,favorite){
   }
  }finally{if(ticket===twprWriteTicket)buttons.forEach(button=>button.disabled=false);}
 }
+function twprClearProfileView(id,name){
+ $("twprName").textContent=twprName(name,id);
+ $("twprMeta").textContent="台灣｜PTCG ID "+id;
+ $("twprStar").textContent="☆ 收藏";$("twprStar").disabled=true;$("twprStar").setAttribute("aria-pressed","false");
+ $("twprProfileStatus").textContent="讀取選手歷史…";
+ for(const key of ["twprHistoryRows","twprMatchRows","twprMatchupRows","twprDeckRows","twprCompareRows","twprMatchMetrics"])$(key).replaceChildren();
+ for(const key of ["twprMatchStatus","twprDeckStatsNote","twprCompareStatus"])$(key).textContent="";
+ $("twprMatchEvent").replaceChildren(new Option("全部已收錄賽事","all"));$("twprMatchEvent").value="all";
+ $("twprMatchRun").disabled=false;$("twprMatchAll").disabled=false;$("twprMatchStop").disabled=true;$("twprCompareRun").disabled=true;
+ twprShowTab("history");
+}
 function twprOpen(playerId,name){
  const id=String(playerId||"").toLowerCase();if(!canResearch()||!/^tw[0-9]{8}$/.test(id))return;
  return navTransition(()=>{
   twprProfileTicket++;twprMatchTicket++;twprDeckTicket++;twprWriteTicket++;
   twprPlayerId=id;twprPlayerName=twprName(name,id);twprProfile=null;twprTab="history";twprMatchKey="";
   twprMatchData=new Map();twprMatchLoading=false;twprDeckItem=null;twprDeckData=null;
+  twprClearProfileView(id,name);
   showPage("twPlayerProfile");
  });
 }
@@ -185,6 +197,7 @@ async function twprLoadMatches(all=false){
  if(!twprProfileActive()||twprMatchLoading)return;
  const history=twprHistory(),selected=$("twprMatchEvent").value;
  const allTargets=all||selected==="all",targets=allTargets?history:history.filter(h=>String(h.tid)===String(selected||twprMatchKey));
+ $("twprMatchMetrics").replaceChildren();$("twprMatchRows").replaceChildren();$("twprMatchupRows").replaceChildren();
  if(!targets.length){$("twprMatchStatus").textContent="沒有可讀取的賽事。";return;}
  const ticket=++twprMatchTicket,epoch=sessionEpoch,id=twprPlayerId;
  const ok=()=>ticket===twprMatchTicket&&epoch===sessionEpoch&&twprProfileActive()&&id===twprPlayerId;
@@ -193,13 +206,13 @@ async function twprLoadMatches(all=false){
  try{
   for(let i=0;i<targets.length;i++){
    if(!ok())return;
-   const h=targets[i],tid=String(h.tid);
-   if(!twprMatchData.has(tid)){
+   const h=targets[i],tid=String(h.tid),cacheKey=id+":"+tid;
+   if(!twprMatchData.has(cacheKey)){
     $("twprMatchStatus").textContent="讀取 "+(h.title||tid)+"｜"+(i+1)+"/"+targets.length;
     try{
      const v=await twprCall("player_matches",{player_id:id,tid});
      if(!ok())return;
-     twprMatchData.set(tid,v.data);
+     twprMatchData.set(cacheKey,v.data);
     }catch(error){if(!ok())return;failures++;$("twprMatchStatus").textContent="讀取 "+tid+" 失敗："+error.message;}
    }
   }
@@ -213,7 +226,8 @@ async function twprLoadMatches(all=false){
 }
 function twprRenderMatches(){
  const history=twprHistory(),key=$("twprMatchEvent").value||twprMatchKey||"all";
- const datasets=key==="all"?history.map(h=>twprMatchData.get(String(h.tid))).filter(Boolean):[twprMatchData.get(String(key))].filter(Boolean);
+ const belongsToPlayer=data=>!!data&&String(data.player?.player_id||"").toLowerCase()===twprPlayerId;
+ const datasets=key==="all"?history.map(h=>twprMatchData.get(twprPlayerId+":"+String(h.tid))).filter(belongsToPlayer):[twprMatchData.get(twprPlayerId+":"+String(key))].filter(belongsToPlayer);
  const matches=datasets.flatMap(data=>(data.matches||[]).map(item=>({...item,event_title:data.event?.title||data.event?.tid||""})));
  const counts={勝利:0,敗北:0,平手:0,雙敗:0,輪空勝利:0,輪空後退賽:0,未能判斷:0};
  for(const item of matches)if(Object.hasOwn(counts,item.result))counts[item.result]++;
@@ -250,7 +264,7 @@ async function twprLoadDeckData(h){
  twprDeckCache.set(key,data.data);if(twprDeckCache.size>80)twprDeckCache.delete(twprDeckCache.keys().next().value);
  return data.data;
 }
-function twprCompareOptions(){
+function twprRenderCompareOptions(){
  if(!twprProfileActive())return;
  const history=twprHistory().filter(h=>h.deck_image_available),older=$("twprCompareOlder"),newer=$("twprCompareNewer");
  const makeOptions=()=>history.map(h=>new Option((h.event_date||"日期未收錄")+"｜"+(h.title||h.tid)+"｜"+(h.deck_name||"未命名"),String(h.tid)));
