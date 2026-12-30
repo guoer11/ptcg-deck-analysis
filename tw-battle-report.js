@@ -227,11 +227,11 @@
   panel.append(buttons,status);actions.hidden=true;card.append(panel);input.focus();input.select();
   async function apply(name){
    if(detailBusy||role!=="admin"||activePage!=="twDetail"||detailMode!=="archive")return;
-   if(name!==null&&(!name.trim()||name.trim().length>80||/[\\x00-\\x1f\\x7f-\\x9f<>]/.test(name))){
+   if(name!==null&&(!name.trim()||name.trim().length>80||/[\x00-\x1f\x7f-\x9f<>]/.test(name))){
     status.textContent="牌組名稱需為 1–80 字，且不可包含控制字元或尖括號。";return;
    }
    const id=detailId,tid=String(detailData?.event?.tid||""),epoch=sessionEpoch;
-   if(!/^\\d{3,12}$/.test(tid)||!/^tw\\d{8}$/.test(String(row.player_id||"")))return;
+   if(!/^[0-9]{3,12}$/.test(tid)||!/^tw[0-9]{8}$/.test(String(row.player_id||"")))return;
    detailBusy=true;save.disabled=cancel.disabled=input.disabled=true;if(reset)reset.disabled=true;status.textContent="儲存中…";
    try{
     await archiveCall("archive_deck_name_update",{tid,player_id:row.player_id,name:name===null?null:name.trim(),confirm:true});
