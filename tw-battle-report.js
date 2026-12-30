@@ -41,18 +41,43 @@
  function listReports(data){
   const root=E("twReportList"),q=norm(E("twReportSearch").value),division=E("twReportDivision").value,env=E("twReportEnv").value;
   const ordered=data.rows.filter(r=>{const e=researchEnvironmentFor("TW",r.event_date);return (!division||r.division===division)&&(!env||(e?.id||"unassigned")===env)&&(!q||norm([r.event_date,r.region,r.venue,r.title].join(" ")).includes(q));}).map(r=>({...r,visibleRows:topRowsForEvent(r)})).filter(r=>r.visibleRows.length).sort((a,b)=>b.event_date.localeCompare(a.event_date)||a.event_id.localeCompare(b.event_id));
-  root.replaceChildren();txt("twReportListStatus",(loadLeague?leagues[loadLeague]+"聯盟賽":"全部聯盟")+"｜符合 "+ordered.length+" 場／已收錄 "+data.rows.length+" 場、"+ordered.reduce((s,r)=>s+r.visibleRows.length,0)+" 副上位牌組（孩童／少年 TOP 8、大師／公開 TOP 16）。");if(!ordered.length){root.append(el("p","尚無符合條件的戰報。","muted"));if(typeof visitRefreshList==="function")visitRefreshList("TW");return;}
+  const archived=(Array.isArray(data.archive_events)?data.archive_events:[]).filter(r=>{
+   const e=researchEnvironmentFor("TW",r.event_date);
+   return (!division||r.division===division)&&(!env||(e?.id||"unassigned")===env)&&(!q||norm([r.event_date,r.title,r.tid,r.division].join(" ")).includes(q));
+  }).sort((a,b)=>String(b.event_date).localeCompare(String(a.event_date))||String(a.tid).localeCompare(String(b.tid)));
+  root.replaceChildren();
+  const deckCount=ordered.reduce((n,r)=>n+r.visibleRows.length,0)+archived.reduce((n,r)=>n+r.top_rows.length,0);
+  txt("twReportListStatus",(loadLeague?leagues[loadLeague]+"聯盟賽":"全部聯盟")+"｜符合 "+(ordered.length+archived.length)+" 場／戰報 "+ordered.length+" 場、排名站完整封存 "+archived.length+" 場，共 "+deckCount+" 副上位牌組（孩童／少年 TOP 8、大師／公開 TOP 16）。");
+  if(!ordered.length&&!archived.length){root.append(el("p","尚無符合條件的戰報或完整封存賽事。","muted"));if(typeof visitRefreshList==="function")visitRefreshList("TW");return;}
   let priorEnv=null,priorDate=null;
   for(const r of ordered){
-   const env=researchEnvironmentFor("TW",r.event_date),key=env?.id||"unassigned",date=eventDateInfo(r.event_date);
-   if(key!==priorEnv){const head=eventSetTheme(el("div",undefined,"browser-section-label event-env-section"),env);head.append(el("strong",env?researchEnvironmentLabel(env):"尚未設定環境"));if(env)head.append(el("span",env.effective_from+" 起","muted"));root.append(head);priorEnv=key;priorDate=null;}
+   const eventEnv=researchEnvironmentFor("TW",r.event_date),key=eventEnv?.id||"unassigned",date=eventDateInfo(r.event_date);
+   if(key!==priorEnv){const head=eventSetTheme(el("div",undefined,"browser-section-label event-env-section"),eventEnv);head.append(el("strong",eventEnv?researchEnvironmentLabel(eventEnv):"尚未設定環境"));if(eventEnv)head.append(el("span",eventEnv.effective_from+" 起","muted"));root.append(head);priorEnv=key;priorDate=null;}
    if(date.key!==priorDate){root.append(eventDateGroup(date));priorDate=date.key;}
    const card=el("button",undefined,"browser-event-card event-themed-card");card.type="button";card.title=r.venue+"｜"+r.event_date;
    const head=el("div",undefined,"browser-card-head browser-compact-head"),d=el("span",divisions[r.division],"browser-division");d.dataset.division=({Open:"オープン",Junior:"ジュニア",Senior:"シニア",Master:"マスター"})[r.division]||"";
    head.append(d,el("span",r.region,"event-location"),el("span","定員"+(r.capacity??"未知")+"人","event-size event-size-compact"));
    const season=String(r.title||"").match(/(?:Season|賽季)\s*(\d(?:-\d)?)/i)?.[1],title=leagues[r.league]+"聯盟賽"+(season?" 第 "+season+" 季":"");
    card.append(eventDateHeader(date,leagues[r.league]+"聯盟賽"),head,el("strong",title,"browser-event-title"),el("span",r.venue,"browser-shop"),el("span","TOP "+topLimitForDivision(r.division)+"｜"+r.visibleRows.length+" 副上位牌組","browser-original"));
-   const foot=eventSetTheme(el("div",undefined,"browser-foot event-theme-foot"),env);foot.append(el("span",env?researchEnvironmentLabel(env):"尚未設定環境","browser-env"),el("span","已收錄","browser-complete"));card.append(foot);if(typeof visitDecorate==="function")visitDecorate(card,"TW",r.event_id);card.onclick=()=>openDetail(r.event_id);root.append(card);
+   const foot=eventSetTheme(el("div",undefined,"browser-foot event-theme-foot"),eventEnv);foot.append(el("span",eventEnv?researchEnvironmentLabel(eventEnv):"尚未設定環境","browser-env"),el("span","已收錄","browser-complete"));card.append(foot);if(typeof visitDecorate==="function")visitDecorate(card,"TW",r.event_id);card.onclick=()=>openDetail(r.event_id);root.append(card);
+  }
+  if(archived.length){
+   const section=el("div",undefined,"browser-section-label event-env-section");section.append(el("strong","排名站完整對戰封存｜上位牌組"),el("span","完整對戰紀錄請至「選手研究」查看","muted"));root.append(section);
+   for(const r of archived){
+    const date=eventDateInfo(r.event_date),limit=Number(r.top_limit)||topLimitForDivision(r.division),card=el("article",undefined,"browser-event-card event-themed-card tw-archive-top-card");
+    const head=el("div",undefined,"browser-card-head browser-compact-head");
+    head.append(el("span",divisions[r.division]||"組別未確認","browser-division"),el("span","TID "+r.tid,"event-location"));
+    card.append(eventDateHeader(date,"排名站封存"),head,el("strong",r.title,"browser-event-title"),el("span","完整封存｜"+r.player_count+" 位玩家・"+r.round_count+" 輪・TOP "+limit,"browser-original"));
+    const details=document.createElement("details");details.className="tw-archive-top-details";
+    const summary=document.createElement("summary");summary.textContent="查看 TOP "+limit+" 牌組（"+r.top_rows.length+" 位）";details.append(summary);
+    for(const row of r.top_rows){
+     const line=el("div",undefined,"tw-archive-top-row");
+     line.append(el("span","第 "+row.rank+" 名","tw-archive-top-rank"),el("strong",row.deck_name||"未記錄牌組","tw-archive-top-deck"));
+     if(row.player_name)line.append(el("small",row.player_name+(row.player_id?"｜"+row.player_id:""),"muted"));
+     details.append(line);
+    }
+    card.append(details);root.append(card);
+   }
   }
   if(typeof visitRefreshList==="function")visitRefreshList("TW");
  }
