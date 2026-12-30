@@ -22,8 +22,10 @@ Deno.serve(async(req)=>{
  let p;try{p=JSON.parse(text)}catch{return reply({error:"格式錯誤"},400);}
  if(await db("rpc/analysis_api_rate_allow",{p_user:a.id,p_scope:"jp-research",p_cost:5})!==true)return reply({error:"請稍後再試"},429);
  if(p.action==="list"){
-  if(!Object.hasOwn(LEAGUES,p.league)||!dateOK(p.start)||!dateOK(p.end)||p.start>p.end||p.end>todayTW()||(Date.parse(p.end)-Date.parse(p.start))/86400000>730)return reply({error:"查詢條件錯誤"},400);
-  const rows=[];for(let offset=0;offset<5000;offset+=500){const chunk=await db(table+"?select="+fields+"&league=eq."+p.league+"&event_date=gte."+p.start+"&event_date=lte."+p.end+"&order=event_date.desc,event_id.asc&limit=500&offset="+offset);rows.push(...chunk);if(chunk.length<500)return reply({rows:rows.map(effectiveReport),...await types()});}
+  const league=String(p.league||"");
+  if((league&&!Object.hasOwn(LEAGUES,league))||!dateOK(p.start)||!dateOK(p.end)||p.start>p.end||p.end>todayTW()||(Date.parse(p.end)-Date.parse(p.start))/86400000>730)return reply({error:"查詢條件錯誤"},400);
+  const leagueFilter=league?"&league=eq."+league:"";
+  const rows=[];for(let offset=0;offset<5000;offset+=500){const chunk=await db(table+"?select="+fields+leagueFilter+"&event_date=gte."+p.start+"&event_date=lte."+p.end+"&order=event_date.desc,event_id.asc&limit=500&offset="+offset);rows.push(...chunk);if(chunk.length<500)return reply({rows:rows.map(effectiveReport),...await types()});}
   return reply({error:"資料超過 5000 場，請縮小日期"},400);
  }
  if(!["preview","save"].includes(p.action))return reply({error:"未知操作"},400);
