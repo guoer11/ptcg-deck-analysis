@@ -16,7 +16,7 @@ for(const heading of ["選手","組別","最近牌組","已收錄場次","收藏
 assert.match(html,/data-view="twPlayerProfile"/);
 assert.match(html,/data-view="twPlayerDeck"/);
 for(const tab of ["歷史賽事","對戰紀錄","常用牌組","歷史構築比較"])assert(ui.includes(tab)||html.includes(tab));
-assert(html.includes('tw-player-research.js?v=6.7.0-player-fix1'));
+assert(html.includes('tw-player-research.js?v=6.7.0-player-fix2'));
 assert(!html.includes("twImportedArchivePanel"));
 const events=html.indexOf('data-view="tw"'),syncPage=html.indexOf('data-view="sync"'),sync=html.indexOf('id="syncRegionPanelTW"'),archive=html.indexOf('id="twArchivePanel"'),members=html.indexOf('data-view="members"');
 assert(events>=0&&syncPage>events&&sync>syncPage&&archive>sync&&archive<members,"ranking archive import remains under Update Events > Taiwan");
