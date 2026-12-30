@@ -210,6 +210,41 @@
   const code=String(official.code||manual.code||"");
   return /^[A-Za-z0-9]{6}-[A-Za-z0-9]{6}-[A-Za-z0-9]{6}$/.test(code)?"https://asia.pokemon-card.com/tw/deck-img/"+code+".png":"";
  }
+ function editArchiveDeckName(card,actions,row){
+  if(role!=="admin"||activePage!=="twDetail"||detailMode!=="archive"||detailBusy||card.querySelector(".tw-name-editor"))return;
+  const panel=el("form",undefined,"tw-name-editor"),label=el("label","牌組名稱"),input=el("input");
+  input.type="text";input.maxLength=80;input.required=true;input.value=String(row.deck_name||"");input.setAttribute("aria-label","修改牌組名稱");
+  label.append(input);panel.append(label,el("small","來源牌組名稱："+(row.deck_name_original||"尚無原始名稱"),"muted"));
+  const buttons=el("div",undefined,"row"),save=el("button","儲存"),cancel=el("button","取消"),status=el("p","","muted");
+  save.type="submit";save.className="primary";cancel.type="button";cancel.onclick=()=>{panel.remove();actions.hidden=false;};
+  buttons.append(save,cancel);
+  let reset=null;
+  if(row.deck_name_override){
+   reset=el("button","還原原名");reset.type="button";
+   reset.onclick=()=>{if(confirm("還原為官方／原始牌組名稱？"))apply(null);};
+   buttons.append(reset);
+  }
+  panel.append(buttons,status);actions.hidden=true;card.append(panel);input.focus();input.select();
+  async function apply(name){
+   if(detailBusy||role!=="admin"||activePage!=="twDetail"||detailMode!=="archive")return;
+   if(name!==null&&(!name.trim()||name.trim().length>80||/[\\x00-\\x1f\\x7f-\\x9f<>]/.test(name))){
+    status.textContent="牌組名稱需為 1–80 字，且不可包含控制字元或尖括號。";return;
+   }
+   const id=detailId,tid=String(detailData?.event?.tid||""),epoch=sessionEpoch;
+   if(!/^\\d{3,12}$/.test(tid)||!/^tw\\d{8}$/.test(String(row.player_id||"")))return;
+   detailBusy=true;save.disabled=cancel.disabled=input.disabled=true;if(reset)reset.disabled=true;status.textContent="儲存中…";
+   try{
+    await archiveCall("archive_deck_name_update",{tid,player_id:row.player_id,name:name===null?null:name.trim(),confirm:true});
+    if(epoch!==sessionEpoch||detailId!==id)return;
+    if(activePage==="twDetail"&&detailMode==="archive")await loadDetail();
+   }catch(e){
+    if(epoch===sessionEpoch)status.textContent="修改失敗："+e.message;
+   }finally{
+    detailBusy=false;save.disabled=cancel.disabled=input.disabled=false;if(reset)reset.disabled=false;
+   }
+  }
+  panel.onsubmit=e=>{e.preventDefault();apply(input.value);};
+ }
  function renderArchiveDetailTW(){
   const r=detailData.event||{},rows=Array.isArray(detailData.top_rows)?detailData.top_rows:[],root=E("twDetailRows");
   root.replaceChildren();
@@ -242,9 +277,9 @@
     img.onerror=()=>{img.remove();state.textContent=deckCode?"已有牌組代碼":"僅有牌組名稱";state.className="muted";};
     card.append(img);
    }
+   const actions=el("div",undefined,"row event-deck-actions");
    if(deckCode){
-    const actions=el("div",undefined,"row event-deck-actions"),copy=el("button","複製代碼");
-    copy.type="button";
+    const copy=el("button","複製代碼");copy.type="button";
     copy.onclick=async()=>{
      try{
       await navigator.clipboard.writeText(deckCode);
@@ -252,8 +287,13 @@
       window.setTimeout(()=>{if(copy.isConnected)copy.textContent="複製代碼";},1500);
      }catch{window.prompt("請複製牌組代碼",deckCode);}
     };
-    actions.append(copy);card.append(actions);
+    actions.append(copy);
    }
+   if(role==="admin"){
+    const rename=el("button","修改牌組名稱");rename.type="button";
+    rename.onclick=()=>editArchiveDeckName(card,actions,row);actions.append(rename);
+   }
+   if(actions.childNodes.length)card.append(actions);
    root.append(card);
   }
  }
