@@ -130,7 +130,7 @@ function mergeDeckSnapshots(incoming: any, previous: any) {
   });
   const known = new Set(players.map((player: any) => player.player_id));
   for (const [id, old] of oldPlayers.entries()) {
-    if (known.has(id) || (!old?.manual_deck && !old?.official_deck)) continue;
+    if (known.has(id) || (!old?.manual_deck && !old?.official_deck && !old?.deck_name_override)) continue;
     players.push(old);
   }
   players.sort((a: any, b: any) => {
