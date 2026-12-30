@@ -206,7 +206,7 @@ assert.equal(twoEventAggregate.groups.find(x=>x.deck_name==="火焰雞多龍").p
 assert.match(ui,/fieldEvents=twAnalysisFieldEvents\(data,filters/);
 assert.match(ui,/analysisMode=value==="single"\?"single":"across"/);
 assert.match(ui,/twSingleEvent/);
-assert.match(api,/const field_count=fieldPlayers\.length/);
+assert.match(api,/function archiveDeckName\(player:any\)\{return String\(player\?\.official_deck\?\.name\|\|player\?\.deck_name_override/);\nassert.match(api,/const field_count=fieldPlayers\.length/);
 assert.match(api,/const deck_record_count=field_decks\.reduce/);
 assert.match(api,/missing_deck_count,field_decks/);
 const page=fs.readFileSync("index.html","utf8");
