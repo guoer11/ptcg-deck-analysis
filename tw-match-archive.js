@@ -7,6 +7,18 @@
  const leagueName={Ultra:"高級球",Premier:"紀念球",Master:"大師球",Great:"超級球"};
  const divisionName={Junior:"孩童組",Senior:"少年組",Master:"大師組",Open:"公開組"};
  const dateText=v=>v?String(v).slice(0,10):"日期未標示";
+ const archiveStats=payload=>{
+  const rounds=Array.isArray(payload?.rounds)?payload.rounds:[];
+  let records=0,pairs=0,unpaired=0;
+  for(const round of rounds){
+   const matches=Array.isArray(round?.matches)?round.matches:[];
+   records+=matches.length;
+   for(const match of matches){
+    if(match?.a?.id&&match?.b?.id)pairs++;else unpaired++;
+   }
+  }
+  return {roundCount:rounds.length,records,pairs,unpaired};
+ };
  const safeImage=v=>typeof v==="string"&&(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(v)||/^https:\/\/[A-Za-z0-9./?=_&%-]+$/i.test(v))?v:"";
  function status(message,error=false){$("twArchiveStatus").textContent=message||"";$("twArchiveStatus").classList.toggle("tw-archive-error",!!error);}
  function button(label,fn,cls=""){const b=el("button",label,cls);b.type="button";b.addEventListener("click",fn);return b;}
@@ -58,8 +70,23 @@
   $("twArchiveDialogTitle").textContent=event.title||("TID "+event.tid);
   $("twArchivePreviewMeta").textContent=dateText(payload.event_date)+"｜"+(leagueName[payload.league]||"聯盟未標示")+"｜"+(divisionName[payload.division]||"組別未標示")+"｜TID "+event.tid;
   const summary=$("twArchivePreviewSummary");summary.replaceChildren();
-  for(const value of ["玩家 "+(payload.players?.length||0)+" 人","對戰 "+(payload.round_count||0)+" 輪","人工紀錄 "+(payload.manual_deck_count||0)+" 副","人工圖片 "+(payload.manual_picture_count||0)+" 張","官方牌組 "+(payload.official_deck_count||0)+" 副"])summary.append(el("span",value));
-  $("twArchivePreviewNote").textContent=payload.official_deck_count?"已偵測到官方牌組；匯入及重新匯入時，官方牌組會優先顯示。":"目前尚未偵測到官方牌組，會先採用排名站的人工牌組紀錄。";
+  const stats=archiveStats(payload);
+  for(const value of ["玩家 "+(payload.players?.length||0)+" 人","完整輪次 "+stats.roundCount+" 輪","對戰配對 "+stats.pairs+" 組","未配對／輪空 "+stats.unpaired+" 筆","桌次紀錄 "+stats.records+" 筆","人工紀錄 "+(payload.manual_deck_count||0)+" 副","人工圖片 "+(payload.manual_picture_count||0)+" 張","官方牌組 "+(payload.official_deck_count||0)+" 副"])summary.append(el("span",value));
+  $("twArchivePreviewNote").textContent="匯入會保留所有輪次桌次、玩家 ID、最終排名與積分，以及人工／官方牌組資料。來源封存未提供單桌勝負欄位，因此不會自行推算勝負。";
+  const roundRoot=$("twArchiveRoundRows");roundRoot.replaceChildren();
+  const rounds=Array.isArray(payload.rounds)?payload.rounds:[];
+  $("twArchiveRoundDetails").hidden=!rounds.length;
+  for(const round of rounds){
+   const matches=Array.isArray(round.matches)?round.matches:[];
+   const pairs=matches.filter(match=>match?.a?.id&&match?.b?.id).length;
+   const unpaired=matches.length-pairs;
+   const row=el("div",undefined,"tw-archive-round-row");
+   row.append(el("strong","Round "+round.round_no));
+   row.append(el("span","配對 "+pairs+" 組"));
+   row.append(el("span","未配對 "+unpaired+" 筆"));
+   row.append(el("span","桌次紀錄 "+matches.length+" 筆"));
+   roundRoot.append(row);
+  }
   const root=$("twArchivePlayerRows");root.replaceChildren();
   for(const p of (Array.isArray(payload.players)?payload.players:[])){
    const row=el("div",undefined,"tw-archive-player-row"),identity=el("div",undefined,"tw-archive-player-identity");
@@ -95,7 +122,8 @@
   try{
    const result=await call("import",{tid,confirm:true}),record=result.record||{};
    if($("twArchiveDialog").open)$("twArchiveDialog").close();
-   status((result.updated?"已更新既有賽事":"已完成首次匯入")+"："+(record.title||tid)+"。人工牌組與圖片已保留，官方牌組優先。");
+   const stats=archiveStats(result.payload||{});
+   status((result.updated?"已更新既有賽事":"已完成首次匯入")+"："+(record.title||tid)+"。已匯入 "+stats.roundCount+" 輪、"+stats.pairs+" 組對戰配對及 "+stats.unpaired+" 筆未配對紀錄，並保留排名、積分與牌組資料。");
    await load();
   }catch(e){status("匯入失敗："+e.message,true);}
   finally{busy=false;$("twArchiveReload").disabled=false;$("twArchiveImportConfirm").disabled=false;}
