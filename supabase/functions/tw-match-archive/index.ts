@@ -72,7 +72,7 @@ async function rateLimit(userId: string) {
   if (allowed !== true) throw new ApiError(429, "查詢頻率過高，請稍後再試");
 }
 
-async function source(action: "list" | "get", bearer: string, tid?: string) {
+async function source(action: "list" | "get" | "images", bearer: string, tid?: string) {
   const response = await fetch(SOURCE_URL, {
     method: "POST",
     headers: {
@@ -153,14 +153,16 @@ async function fingerprint(value: unknown) {
   return [...hash].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function refreshPreviewUrls(stored: any, fresh: any) {
+function refreshPreviewUrls(stored: any, images: any[]) {
   const freshById = new Map<string, any>(
-    (fresh?.players || []).map((player: any) => [String(player.player_id || "").toLowerCase(), player.official_deck]),
+    (images || []).map((image: any) => [String(image.player_id || "").toLowerCase(), image]),
   );
   const refreshDeck = (deck: any, id: string) => {
     if (!deck) return deck;
     const current = freshById.get(id);
-    if (current && deck.preview_path && current.preview_path === deck.preview_path && current.preview_url) {
+    const storedPath = deck.preview_path || deck.image_path;
+    const freshPath = current?.preview_path || current?.image_path;
+    if (current && storedPath && freshPath === storedPath && current.preview_url) {
       return { ...deck, preview_url: current.preview_url };
     }
     return deck;
@@ -259,8 +261,8 @@ async function readImported(tid: string, bearer: string) {
   let payload = row.payload;
   let imageRefreshError: string | null = null;
   try {
-    const fresh = await source("get", bearer, tid);
-    payload = refreshPreviewUrls(payload, fresh.archive);
+    const fresh = await source("images", bearer, tid);
+    payload = refreshPreviewUrls(payload, fresh.images || []);
   } catch (error) {
     imageRefreshError = String((error as Error)?.message || "官方牌組圖片暫時無法更新").slice(0, 160);
   }
