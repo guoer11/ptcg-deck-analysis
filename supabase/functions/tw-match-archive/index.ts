@@ -510,6 +510,82 @@ async function readArchivePayload(tid: string) {
   return row;
 }
 
+function playerKnockoutMatches(
+  payload: any,
+  playerId: string,
+  playersById: Map<string, any>,
+) {
+  const podium = payload?.knockout?.podium || {};
+  const results = Array.isArray(podium?.results) ? podium.results : [];
+  const ranked = new Map<number, string>();
+  for (const result of results) {
+    const id = String(result?.player_id || "").toLowerCase();
+    const seed = Number(result?.preliminary_rank);
+    const finalRank = Number(result?.final_rank);
+    if (!validPlayerId(id) || !Number.isInteger(seed) || seed < 1 || seed > 8 ||
+        !Number.isInteger(finalRank) || finalRank < 1 || finalRank > 8 ||
+        ranked.has(seed) || [...ranked.values()].includes(id)) continue;
+    ranked.set(seed, id);
+  }
+  const uniquePlayers = new Set(ranked.values());
+  const available = ranked.size === 8 && uniquePlayers.size === 8;
+  const qualified = uniquePlayers.has(playerId);
+  if (!available) return { available: false, qualified: false, matches: [] as any[] };
+
+  const rawWinners = podium?.bracket?.winners || {};
+  const winners: Record<string, string> = {};
+  const matches: any[] = [];
+  const addMatch = (game: any, pair: string[]) => {
+    if (pair.length !== 2 || !pair[0] || !pair[1] || pair[0] === pair[1]) {
+      winners[game.key] = "";
+      return;
+    }
+    const rawWinner = String(rawWinners?.[game.key] || "").toLowerCase();
+    const winnerId = pair.includes(rawWinner) ? rawWinner : "";
+    winners[game.key] = winnerId;
+    if (!pair.includes(playerId)) return;
+    const opponentId = pair.find((id) => id !== playerId) || "";
+    const opponent = playersById.get(opponentId) || null;
+    const winner = winnerId ? playersById.get(winnerId) || null : null;
+    const winnerName = winnerId ? playerName(winner, winnerId) : "";
+    matches.push({
+      key: game.key,
+      stage_order: game.stage_order,
+      stage_label: game.stage_label,
+      result: winnerId ? (winnerId === playerId ? "勝利" : "敗北") : "待確認",
+      opponent_id: validPlayerId(opponentId) ? opponentId : "",
+      opponent_name: playerName(opponent, opponentId),
+      opponent_deck_name: playerDeckName(opponent),
+      player_deck_name: playerDeckName(playersById.get(playerId)),
+      winner_id: winnerId,
+      winner_name: winnerName,
+      source: "排名站複賽對戰樹",
+      note: winnerId ? "勝者："+winnerName : "複賽勝者尚未登記",
+    });
+  };
+
+  const quarterFinals = [
+    { key: "qf1", stage_order: 1, stage_label: "八強 ①", seeds: [1, 8] },
+    { key: "qf2", stage_order: 1, stage_label: "八強 ②", seeds: [4, 5] },
+    { key: "qf3", stage_order: 1, stage_label: "八強 ③", seeds: [3, 6] },
+    { key: "qf4", stage_order: 1, stage_label: "八強 ④", seeds: [2, 7] },
+  ];
+  for (const game of quarterFinals) {
+    addMatch(game, game.seeds.map((seed) => ranked.get(seed) || ""));
+  }
+
+  const laterRounds = [
+    { key: "sf1", stage_order: 2, stage_label: "四強 ①", from: ["qf1", "qf2"] },
+    { key: "sf2", stage_order: 2, stage_label: "四強 ②", from: ["qf3", "qf4"] },
+    { key: "final", stage_order: 3, stage_label: "冠軍賽", from: ["sf1", "sf2"] },
+  ];
+  for (const game of laterRounds) {
+    addMatch(game, game.from.map((key) => winners[key] || ""));
+  }
+  matches.sort((a, b) => a.stage_order - b.stage_order || a.key.localeCompare(b.key));
+  return { available: true, qualified, matches };
+}
+
 async function playerMatches(playerId: string, tid: string) {
   const row = await readArchivePayload(tid);
   const payload = row.payload || {};
@@ -548,16 +624,25 @@ async function playerMatches(playerId: string, tid: string) {
     }
   }
   matches.sort((a, b) => a.round_no - b.round_no || Number(a.table || 0) - Number(b.table || 0));
+  const division = String(row.division || payload.division || "");
+  const knockoutFormat = division === "Junior" || division === "Senior" ? "TOP8" : division === "Master" ? "TOP16" : "";
+  const knockout = knockoutFormat === "TOP8"
+    ? playerKnockoutMatches(payload, playerId, playersById)
+    : { available: false, qualified: false, matches: [] as any[] };
   return {
     event: {
       tid,
       title: String(row.title || payload.event?.title || tid),
       event_date: String(row.event_date || payload.event_date || "").slice(0, 10),
-      division: String(row.division || payload.division || ""),
+      division,
     },
     player: { player_id: playerId, name: playerName(target, playerId) },
     stats: playerRoundStats(payload, playerId),
     matches,
+    knockout_format: knockoutFormat,
+    knockout_available: knockout.available,
+    knockout_qualified: knockout.qualified,
+    knockout_matches: knockout.matches,
   };
 }
 
