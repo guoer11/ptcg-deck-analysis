@@ -18,16 +18,22 @@ function archiveDeckName(player:any){return String(player?.official_deck?.name||
 function archivePlayerName(player:any){return String(player?.real_name||player?.official_name||player?.name||"").trim();}
 async function archivedTopEvents(start:string,end:string,league:string){
  const leagueFilter=league?"&league=eq."+league:"";
- const rows=await db("tw_match_archive_imports?select=tid,title,event_date,league,division,player_count,round_count,players:payload->players&event_date=gte."+start+"&event_date=lte."+end+leagueFilter+"&order=event_date.desc,tid.asc&limit=1000");
+ const rows=await db("tw_match_archive_imports?select=tid,title,event_date,league,division,player_count,round_count,players:payload->players,knockout:payload->knockout&event_date=gte."+start+"&event_date=lte."+end+leagueFilter+"&order=event_date.desc,tid.asc&limit=1000");
  return (rows||[]).map((event:any)=>{
   const division=String(event.division||""),limit=archiveTopLimit(division);
-  const topRows=(Array.isArray(event.players)?event.players:[]).map((player:any)=>{
-   const rank=Number(player?.rank);
-   if(!Number.isInteger(rank)||rank<1||rank>limit)return null;
+  const players=Array.isArray(event.players)?event.players:[];
+  const playersById=new Map(players.map((player:any)=>[String(player?.player_id||"").toLowerCase(),player]));
+  const results=Array.isArray(event.knockout?.podium?.results)?event.knockout.podium.results:[];
+  const topRows=results.map((result:any)=>{
+   const rank=Number(result?.final_rank),playerId=String(result?.player_id||"").toLowerCase();
+   if(!Number.isInteger(rank)||rank<1||rank>limit||!/^tw\d{8}$/i.test(playerId))return null;
+   const player=playersById.get(playerId)||{},official=player.official_deck||{},manual=player.manual_deck||{};
+   const code=String(official.code||manual.code||"");
+   const deckImageAvailable=!!(official.preview_url||official.image_url||manual.picture||manual.preview_url||/^[A-Za-z0-9]{6}-[A-Za-z0-9]{6}-[A-Za-z0-9]{6}$/.test(code));
    const band=rank===1?1:rank===2?2:rank<=4?4:rank<=8?8:16;
-   return {rank,band,deck_name:archiveDeckName(player)||"未記錄牌組",player_id:String(player?.player_id||""),player_name:archivePlayerName(player)};
+   return {rank,finish:String(result?.finish||""),band,deck_name:archiveDeckName(player)||"未記錄牌組",player_id:playerId,player_name:archivePlayerName(player),deck_source:String(player?.deck_source||official.source||manual.source||manual.origin||""),deck_image_available:deckImageAvailable};
   }).filter(Boolean).sort((a:any,b:any)=>a.rank-b.rank||a.player_id.localeCompare(b.player_id));
-  return {tid:String(event.tid),title:String(event.title||event.tid),event_date:String(event.event_date||"").slice(0,10),league:String(event.league||""),division,player_count:Number(event.player_count||0),round_count:Number(event.round_count||0),top_limit:limit,top_rows:topRows};
+  return {tid:String(event.tid),title:String(event.title||event.tid),event_date:String(event.event_date||"").slice(0,10),league:String(event.league||""),division,player_count:Number(event.player_count||0),round_count:Number(event.round_count||0),top_limit:limit,bracket_event_id:String(event.knockout?.event_id||""),bracket_updated_at:event.knockout?.updated_at||null,top_rows:topRows};
  }).filter((event:any)=>event.top_rows.length>0);
 }
 Deno.serve(async(req)=>{
