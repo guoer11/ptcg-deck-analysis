@@ -184,7 +184,7 @@ function twprRenderDeckStats(){
 async function twprLoadMatches(all=false){
  if(!twprProfileActive()||twprMatchLoading)return;
  const history=twprHistory(),selected=$("twprMatchEvent").value;
- const targets=all?history:history.filter(h=>String(h.tid)===String(selected||twprMatchKey));
+ const targets=(all||selected==="all")?history:history.filter(h=>String(h.tid)===String(selected||twprMatchKey));
  if(!targets.length){$("twprMatchStatus").textContent="沒有可讀取的賽事。";return;}
  const ticket=++twprMatchTicket,epoch=sessionEpoch,id=twprPlayerId;
  const ok=()=>ticket===twprMatchTicket&&epoch===sessionEpoch&&twprProfileActive()&&id===twprPlayerId;
@@ -252,7 +252,7 @@ async function twprLoadDeckData(h){
 }
 function twprCompareOptions(){
  if(!twprProfileActive())return;
- const history=twprHistory().filter(h=>h.deck_available),older=$("twprCompareOlder"),newer=$("twprCompareNewer");
+ const history=twprHistory().filter(h=>h.deck_image_available),older=$("twprCompareOlder"),newer=$("twprCompareNewer");
  const makeOptions=()=>history.map(h=>new Option((h.event_date||"日期未收錄")+"｜"+(h.title||h.tid)+"｜"+(h.deck_name||"未命名"),String(h.tid)));
  older.replaceChildren(...makeOptions());newer.replaceChildren(...makeOptions());
  if(history.length>1){
@@ -331,7 +331,7 @@ async function twprRestore(state){
  twprListTicket++;twprProfileTicket++;twprMatchTicket++;twprDeckTicket++;
  jpprSetMarket("tw");
  twprPlayerId=String(state.playerId||"");twprPlayerName=String(state.playerName||"");twprProfile=state.profile||null;twprTab=state.tab||"history";twprMatchKey=state.matchKey||"";twprMatchData=new Map(state.matchData||[]);
- twprFavoriteOnly=!!state.favoriteOnly;twprOffset=Number(state.offset)||0;twprList=state.list||null;twprDeckItem=state.deckItem||null;twprDeckData=state.deckData||null;
+ twprFavoriteOnly=!!state.favoriteOnly;twprMatchLoading=false;twprOffset=Number(state.offset)||0;twprList=state.list||null;twprDeckItem=state.deckItem||null;twprDeckData=state.deckData||null;
  if(activePage==="players"){
   const inputs=state.inputs||["",""];[$("twprQuery").value,$("twprDivision").value]=inputs;
   if(state.rows)$("twprRows").replaceChildren(...state.rows);else $("twprRows").replaceChildren();
@@ -346,7 +346,7 @@ async function twprRestore(state){
  }
 }
 function twprOnPage(page,restore){
- if(page!=="twPlayerProfile")twprProfileTicket++;
+ if(page!=="twPlayerProfile"){twprProfileTicket++;twprMatchTicket++;twprMatchLoading=false;}
  if(page!=="twPlayerDeck")twprDeckTicket++;
  if(page==="twPlayerProfile"){if(!restore||!twprProfile)void twprLoadProfile();else twprRenderProfile();}
  if(page==="twPlayerDeck"){if(!restore||!twprDeckData)void twprLoadDeck();else twprRenderDeck();}
