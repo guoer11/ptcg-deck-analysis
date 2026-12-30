@@ -91,8 +91,8 @@ function twprClearProfileView(id,name){
  $("twprMeta").textContent="台灣｜PTCG ID "+id;
  $("twprStar").textContent="☆ 收藏";$("twprStar").disabled=true;$("twprStar").setAttribute("aria-pressed","false");
  $("twprProfileStatus").textContent="讀取選手歷史…";
- for(const key of ["twprHistoryRows","twprMatchRows","twprMatchupRows","twprDeckRows","twprCompareRows","twprMatchMetrics"])$(key).replaceChildren();
- for(const key of ["twprMatchStatus","twprDeckStatsNote","twprCompareStatus"])$(key).textContent="";
+ for(const key of ["twprHistoryRows","twprMatchRows","twprMatchupRows","twprKnockoutRows","twprDeckRows","twprCompareRows","twprMatchMetrics"])$(key).replaceChildren();
+ for(const key of ["twprMatchStatus","twprKnockoutStatus","twprDeckStatsNote","twprCompareStatus"])$(key).textContent="";
  $("twprMatchEvent").replaceChildren(new Option("全部已收錄賽事","all"));$("twprMatchEvent").value="all";
  $("twprMatchRun").disabled=false;$("twprMatchAll").disabled=false;$("twprMatchStop").disabled=true;$("twprCompareRun").disabled=true;
  twprShowTab("history");
@@ -197,7 +197,7 @@ async function twprLoadMatches(all=false){
  if(!twprProfileActive()||twprMatchLoading)return;
  const history=twprHistory(),selected=$("twprMatchEvent").value;
  const allTargets=all||selected==="all",targets=allTargets?history:history.filter(h=>String(h.tid)===String(selected||twprMatchKey));
- $("twprMatchMetrics").replaceChildren();$("twprMatchRows").replaceChildren();$("twprMatchupRows").replaceChildren();
+ $("twprMatchMetrics").replaceChildren();$("twprMatchRows").replaceChildren();$("twprMatchupRows").replaceChildren();$("twprKnockoutRows").replaceChildren();$("twprKnockoutStatus").textContent="";
  if(!targets.length){$("twprMatchStatus").textContent="沒有可讀取的賽事。";return;}
  const ticket=++twprMatchTicket,epoch=sessionEpoch,id=twprPlayerId;
  const ok=()=>ticket===twprMatchTicket&&epoch===sessionEpoch&&twprProfileActive()&&id===twprPlayerId;
@@ -242,6 +242,37 @@ function twprRenderMatches(){
   if(item.source)note.append(elem("small",item.source,"muted"));
   tr.append(round,result,opponent,deck,table,note);root.append(tr);
  }
+
+ const knockoutMatches=datasets.flatMap(data=>(data.knockout_matches||[]).map(item=>({...item,event_title:data.event?.title||data.event?.tid||""})));
+ const knockoutRoot=$("twprKnockoutRows");knockoutRoot.replaceChildren();
+ for(const item of knockoutMatches){
+  const tr=elem("tr"),stage=elem("td",item.stage_label||"淘汰賽"),result=elem("td",item.result||"待確認"),opponent=elem("td"),deck=elem("td",item.opponent_deck_name||"未記錄"),winner=elem("td",item.winner_name||"待確認");
+  if(key==="all"&&item.event_title)stage.append(elem("small",item.event_title,"muted twpr-knockout-event"));
+  result.className=item.result==="勝利"?"pr-win":item.result==="敗北"?"pr-loss":"twpr-knockout-pending";
+  if(item.opponent_id)opponent.append(prButton(item.opponent_name||item.opponent_id,()=>twprOpen(item.opponent_id,item.opponent_name),"intl-deck-link"));
+  else opponent.textContent=item.opponent_name||"待確認";
+  tr.append(stage,result,opponent,deck,winner);knockoutRoot.append(tr);
+ }
+ const knockoutStatus=$("twprKnockoutStatus"),selectedDataset=key==="all"?null:datasets[0]||null;
+ if(knockoutMatches.length){
+  knockoutStatus.textContent="共顯示 "+knockoutMatches.length+" 場複賽對戰；勝敗依排名站已記錄的複賽勝者。";
+ }else if(key==="all"){
+  const hasMaster=datasets.some(data=>data.knockout_format==="TOP16");
+  knockoutStatus.textContent=hasMaster
+   ?"目前沒有可顯示的 TOP8 複賽紀錄；大師組 TOP16 暫不顯示。"
+   :"目前已收錄賽事沒有可顯示的 TOP8 複賽紀錄。";
+ }else if(!selectedDataset){
+  knockoutStatus.textContent="請先讀取本場對戰表。";
+ }else if(selectedDataset.knockout_format==="TOP16"){
+  knockoutStatus.textContent="大師組採 TOP16 複賽，目前尚未納入這個 TOP8 顯示區塊。";
+ }else if(!selectedDataset.knockout_available){
+  knockoutStatus.textContent="本場尚未匯入完整的 TOP8 複賽名單。";
+ }else if(!selectedDataset.knockout_qualified){
+  knockoutStatus.textContent="本場已收錄 TOP8 複賽資料；此選手未進入複賽。";
+ }else{
+  knockoutStatus.textContent="此選手已進入 TOP8；目前尚無可顯示的複賽對戰場次。";
+ }
+
  const matchup=new Map();
  for(const item of matches){
   if(!["勝利","敗北","平手"].includes(item.result)||!item.opponent_deck_name)continue;
