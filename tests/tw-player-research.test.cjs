@@ -65,7 +65,7 @@ assert.match(edge,/from: \["qf3", "qf4"\]/);
 assert.match(edge,/from: \["sf1", "sf2"\]/);
 assert.match(edge,/stage_label: "冠軍賽"/);
 assert.match(edge,/knockout_matches: knockout\.matches/);
-assert.match(edge,/knockout_format = division === "Junior" \|\| division === "Senior" \? "TOP8"/);
+assert.match(edge,/const knockoutFormat = division === "Junior" \|\| division === "Senior" \? "TOP8"/);
 assert.match(css,/Taiwan TOP8 playoff results in player research/);
 assert.match(css,/twprKnockoutRows/);
 assert.match(edge,/memberActions = new Set\(\["player_search", "player_profile", "player_matches", "player_deck", "player_favorite", "archive_event_detail"\]\)/);
