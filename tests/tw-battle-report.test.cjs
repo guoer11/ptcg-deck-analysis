@@ -176,7 +176,7 @@ console.log("PASS: Taiwan environment analysis includes ranking archives, dedupl
 
 
 const fieldHelperContext={};
-vm.runInNewContext(ui.slice(helperStart,helperEnd)+"\\nthis.twAnalysisFieldEvents=twAnalysisFieldEvents;this.twAnalysisFieldAggregate=twAnalysisFieldAggregate;",fieldHelperContext);
+vm.runInNewContext(ui.slice(helperStart,helperEnd)+"\nthis.twAnalysisFieldEvents=twAnalysisFieldEvents;this.twAnalysisFieldAggregate=twAnalysisFieldAggregate;",fieldHelperContext);
 const fullFieldSample={archive_events:[
  {tid:"5610441",title:"2026/12/19 UBL 孩童組",event_date:"2026-12-19",league:"Ultra",division:"Junior",field_count:114,ranked_count:113,dropped_count:1,deck_record_count:105,missing_deck_count:9,field_decks:[
   {deck_name:"火焰雞多龍",players:25,dropped_players:0,sources:{"即時配對牌組紀錄":25}},
