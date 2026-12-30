@@ -104,7 +104,10 @@ assert.match(api,/function archiveTopLimit\(division:string\)\{return division==
 assert.match(api,/async function archivedTopEvents/);
 assert.match(api,/tw_match_archive_imports\?select=tid,title,event_date,league,division,player_count,round_count,players:payload->players,knockout:payload->knockout/);
 assert.match(api,/archive_events,\.\.\.await types\(\)/);
-assert.match(api,/rank>limit/);\nassert.match(api,/event\.knockout\?\.podium\?\.results/);\nassert.match(api,/result\?\.final_rank/);\nassert.doesNotMatch(api,/Number\(player\?\.rank\)/);
+assert.match(api,/rank>limit/);
+assert.match(api,/event\.knockout\?\.podium\?\.results/);
+assert.match(api,/result\?\.final_rank/);
+assert.doesNotMatch(api,/Number\(player\?\.rank\)/);
 assert.match(ui,/排名站複賽對戰樹封存｜上位牌組/);
 assert.match(ui,/查看 TOP \"\+limit\+\" 牌組/);
 assert.match(ui,/r\.top_rows/);
