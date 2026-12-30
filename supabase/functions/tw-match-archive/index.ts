@@ -590,6 +590,85 @@ async function playerDeck(playerId: string, tid: string, bearer: string) {
   };
 }
 
+function archiveTopLimit(division: string) {
+  return division === "Junior" || division === "Senior" ? 8 : 16;
+}
+
+async function archiveEventDetail(tid: string, bearer: string) {
+  const row = await readArchivePayload(tid);
+  let payload = row.payload || {};
+  const knockout = payload.knockout || null;
+  const podium = knockout?.podium || null;
+  const results = Array.isArray(podium?.results) ? podium.results : [];
+  const topLimit = archiveTopLimit(String(row.division || payload.division || ""));
+  if (!results.length) {
+    throw new ApiError(404, "這場封存尚未匯入複賽對戰樹結果；請從「更新賽事」重新匯入該場。");
+  }
+  let imageRefreshError: string | null = null;
+  const hasOfficialImage = (payload.players || []).some((player: any) =>
+    player?.official_deck?.preview_path || player?.official_deck?.image_path
+  );
+  if (hasOfficialImage) {
+    try {
+      const fresh = await source("images", bearer, tid);
+      payload = refreshPreviewUrls(payload, fresh.images || []);
+    } catch (error) {
+      imageRefreshError = String((error as Error)?.message || "官方牌組圖片暫時無法更新").slice(0, 160);
+    }
+  }
+  const playersById = new Map<string, any>(
+    (Array.isArray(payload.players) ? payload.players : []).map((player: any) => [
+      String(player?.player_id || "").toLowerCase(), player
+    ])
+  );
+  const topRows = results.map((result: any) => {
+    const playerId = String(result?.player_id || "").toLowerCase();
+    const rank = Number(result?.final_rank);
+    if (!validPlayerId(playerId) || !Number.isInteger(rank) || rank < 1 || rank > topLimit) return null;
+    const player = playersById.get(playerId) || {};
+    const officialDeck = player.official_deck || null;
+    const manualDeck = player.manual_deck || null;
+    const deck = officialDeck || manualDeck || null;
+    const code = String(officialDeck?.code || manualDeck?.code || "");
+    const hasImage = !!(
+      officialDeck?.preview_url || officialDeck?.image_url ||
+      manualDeck?.picture || manualDeck?.preview_url || validDeckCode(code)
+    );
+    return {
+      rank,
+      finish: String(result?.finish || (rank === 1 ? "冠軍" : rank === 2 ? "亞軍" : rank <= 4 ? "四強" : rank <= 8 ? "八強" : "十六強")),
+      player_id: playerId,
+      player_name: playerName(player, playerId),
+      deck_name: playerDeckName(player),
+      deck_source: String(player?.deck_source || deck?.source || deck?.origin || ""),
+      official_deck: officialDeck,
+      manual_deck: manualDeck,
+      deck_image_available: hasImage,
+    };
+  }).filter(Boolean).sort((a: any, b: any) => a.rank - b.rank || a.player_id.localeCompare(b.player_id));
+
+  return {
+    event: {
+      tid,
+      title: String(row.title || payload.event?.title || tid),
+      event_date: String(row.event_date || payload.event_date || "").slice(0, 10),
+      league: String(row.league || payload.league || ""),
+      division: String(row.division || payload.division || ""),
+      player_count: Number(payload.player_count || row.player_count || 0),
+      round_count: Number(payload.round_count || row.round_count || 0),
+      source_url: payload.event?.source_url || null,
+    },
+    knockout: {
+      event_id: String(knockout?.event_id || ""),
+      updated_at: knockout?.updated_at || null,
+      bracket_winners: podium?.bracket?.winners || null,
+    },
+    top_limit: topLimit,
+    top_rows: topRows,
+    image_refresh_error: imageRefreshError,
+  };
+}
+
 async function savePlayerFavorite(userId: string, playerId: string, favorite: boolean) {
   const filter = "owner_id=eq." + encodeURIComponent(userId) + "&player_id=eq." + encodeURIComponent(playerId);
   if (favorite) {
@@ -614,9 +693,9 @@ Deno.serve(async (req: Request) => {
     let body: any;
     try { body = JSON.parse(raw); } catch { return reply({ error: "格式錯誤" }, 400); }
     const action = String(body?.action || "");
-    const memberActions = new Set(["player_search", "player_profile", "player_matches", "player_deck", "player_favorite"]);
+    const memberActions = new Set(["player_search", "player_profile", "player_matches", "player_deck", "player_favorite", "archive_event_detail"]);
     if (account.role !== "admin" && !memberActions.has(action)) throw new ApiError(403, "封存匯入及管理功能僅限管理者使用");
-    const cost = action === "player_matches" || action === "player_deck" || action === "player_profile" ? 2 : memberActions.has(action) ? 1 : 5;
+    const cost = action === "player_matches" || action === "player_deck" || action === "player_profile" || action === "archive_event_detail" ? 2 : memberActions.has(action) ? 1 : 5;
     await rateLimit(account.id, cost);
 
     if (action === "player_search") {
@@ -643,6 +722,12 @@ Deno.serve(async (req: Request) => {
       const playerId = String(body?.player_id || "").toLowerCase();
       if (!validPlayerId(playerId) || typeof body?.favorite !== "boolean") return reply({ error: "收藏資料格式錯誤" }, 400);
       return reply({ ok: true, data: await savePlayerFavorite(account.id, playerId, body.favorite) });
+    }
+
+    if (action === "archive_event_detail") {
+      const tid = String(body?.tid || "");
+      if (!validTid(tid)) return reply({ error: "請確認賽事 TID" }, 400);
+      return reply({ ok: true, data: await archiveEventDetail(tid, account.bearer) });
     }
 
     if (action === "list") {
