@@ -184,7 +184,7 @@ function twprRenderDeckStats(){
 async function twprLoadMatches(all=false){
  if(!twprProfileActive()||twprMatchLoading)return;
  const history=twprHistory(),selected=$("twprMatchEvent").value;
- const targets=(all||selected==="all")?history:history.filter(h=>String(h.tid)===String(selected||twprMatchKey));
+ const allTargets=all||selected==="all",targets=allTargets?history:history.filter(h=>String(h.tid)===String(selected||twprMatchKey));
  if(!targets.length){$("twprMatchStatus").textContent="沒有可讀取的賽事。";return;}
  const ticket=++twprMatchTicket,epoch=sessionEpoch,id=twprPlayerId;
  const ok=()=>ticket===twprMatchTicket&&epoch===sessionEpoch&&twprProfileActive()&&id===twprPlayerId;
@@ -204,9 +204,9 @@ async function twprLoadMatches(all=false){
    }
   }
   if(!ok())return;
-  twprMatchKey=all?"all":String(targets[0].tid);$("twprMatchEvent").value=twprMatchKey;
+  twprMatchKey=allTargets?"all":String(targets[0].tid);$("twprMatchEvent").value=twprMatchKey;
   twprRenderMatches();
-  $("twprMatchStatus").textContent=(all?"已分析全部已收錄賽事":"已讀取本場對戰表")+"｜成功 "+(targets.length-failures)+" 場、失敗 "+failures+" 場。勝負依封存 TtlScore 推算，並非官方逐桌公布。";
+  $("twprMatchStatus").textContent=(allTargets?"已分析全部已收錄賽事":"已讀取本場對戰表")+"｜成功 "+(targets.length-failures)+" 場、失敗 "+failures+" 場。勝負依封存 TtlScore 推算，並非官方逐桌公布。";
  }finally{
   if(ok()){twprMatchLoading=false;$("twprMatchRun").disabled=$("twprMatchAll").disabled=false;$("twprMatchStop").disabled=true;twprRenderMatches();}
  }
