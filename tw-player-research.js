@@ -229,8 +229,9 @@ function twprRenderMatches(){
  const belongsToPlayer=data=>!!data&&String(data.player?.player_id||"").toLowerCase()===twprPlayerId;
  const datasets=key==="all"?history.map(h=>twprMatchData.get(twprPlayerId+":"+String(h.tid))).filter(belongsToPlayer):[twprMatchData.get(twprPlayerId+":"+String(key))].filter(belongsToPlayer);
  const matches=datasets.flatMap(data=>(data.matches||[]).map(item=>({...item,event_title:data.event?.title||data.event?.tid||""})));
+ const knockoutMatches=datasets.flatMap(data=>(data.knockout_matches||[]).map(item=>({...item,event_title:data.event?.title||data.event?.tid||""})));
  const counts={勝利:0,敗北:0,平手:0,雙敗:0,輪空勝利:0,輪空後退賽:0,未能判斷:0};
- for(const item of matches)if(Object.hasOwn(counts,item.result))counts[item.result]++;
+ for(const item of [...matches,...knockoutMatches])if(Object.hasOwn(counts,item.result))counts[item.result]++;
  const metrics=$("twprMatchMetrics");metrics.replaceChildren();
  for(const [label,value] of [["勝",counts.勝利],["敗",counts.敗北],["和",counts.平手],["雙敗",counts.雙敗],["輪空勝",counts.輪空勝利],["輪空退賽",counts.輪空後退賽],["未判定",counts.未能判斷]])metrics.append(twprMetric(label,value));
  const root=$("twprMatchRows");root.replaceChildren();
@@ -243,7 +244,6 @@ function twprRenderMatches(){
   tr.append(round,result,opponent,deck,table,note);root.append(tr);
  }
 
- const knockoutMatches=datasets.flatMap(data=>(data.knockout_matches||[]).map(item=>({...item,event_title:data.event?.title||data.event?.tid||""})));
  const knockoutRoot=$("twprKnockoutRows");knockoutRoot.replaceChildren();
  for(const item of knockoutMatches){
   const tr=elem("tr"),stage=elem("td",item.stage_label||"淘汰賽"),result=elem("td",item.result||"待確認"),opponent=elem("td"),deck=elem("td",item.opponent_deck_name||"未記錄"),winner=elem("td",item.winner_name||"待確認");
