@@ -41,7 +41,7 @@ assert.match(api,/select=event_id,rows&event_id=in/);
 assert.match(ui,/if\(has&&!detailData\.image_error\)addThumb/);
 assert.match(ui,/thumbActive<2/);
 assert.match(ui,/thumbCache\.get\(key\)/);
-assert.match(ui,/function closeDetail\(\)\{detailTicket\+\+;detailData=null;resetThumbs/);
+assert.match(ui,/function closeDetail\(\)\{detailTicket\+\+;detailData=null;detailMode="report";resetThumbs/);
 assert.match(ui,/URL\.revokeObjectURL\(url\)/);
 assert.match(fs.readFileSync("layout.css","utf8"),/\.tw-deck-thumb img\{[^}]*object-fit:contain/);
 console.log("PASS: authenticated image previews, two concurrent reads, full image proportions, cleanup and modal cache reuse");
