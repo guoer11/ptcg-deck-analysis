@@ -41,6 +41,7 @@ assert.match(edge,/owner_id: userId, player_id: playerId/);
 assert.match(css,/repeat\(3,minmax\(0,1fr\)\)/);
 assert.match(css,/#twprHistoryRows/);
 assert.equal(fs.readFileSync("VERSION","utf8").trim(),"6.7.0");
+assert.match(html,/INTERNATIONAL · v6\.7\.0/);
 assert.match(app,/SITE_RELEASE="6\.7\.0"/);
 assert(!ui.includes("innerHTML"));
 console.log("PASS: Taiwan player list, profile, match history, deck preview, favorites, navigation and member-only read API");
