@@ -49,7 +49,7 @@ assert.match(ui,/twprMatchRows"\)\.replaceChildren\(\)/);
 assert.match(html,/TOP8 複賽（獨立於預賽）/);
 assert.match(html,/id="twprKnockoutRows"/);
 assert.match(html,/id="twprKnockoutStatus"/);
-assert.match(html,/tw-player-research.js\?v=6\.7\.0-player-fix4/);
+assert.match(html,/tw-player-research.js\?v=6\.7\.1-player-fix4/);
 assert.match(ui,/const knockoutMatches=datasets\.flatMap/);
 assert.match(ui,/twprKnockoutRows/);
 assert.match(ui,/knockout_format==="TOP16"/);
