@@ -346,7 +346,7 @@ async function twprRestore(state){
  }
 }
 function twprOnPage(page,restore){
- if(page!=="twPlayerProfile"){twprProfileTicket++;twprMatchTicket++;twprMatchLoading=false;}
+ if(page!=="twPlayerProfile"){twprProfileTicket++;twprMatchTicket++;twprMatchLoading=false;if($("twprMatchRun"))$("twprMatchRun").disabled=false;if($("twprMatchAll"))$("twprMatchAll").disabled=false;if($("twprMatchStop"))$("twprMatchStop").disabled=true;}
  if(page!=="twPlayerDeck")twprDeckTicket++;
  if(page==="twPlayerProfile"){if(!restore||!twprProfile)void twprLoadProfile();else twprRenderProfile();}
  if(page==="twPlayerDeck"){if(!restore||!twprDeckData)void twprLoadDeck();else twprRenderDeck();}
