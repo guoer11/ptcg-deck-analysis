@@ -46,7 +46,7 @@ async function archivedTopEvents(start:string,end:string,league:string){
   const field_decks=[...fieldDeckMap.values()].sort((a,b)=>b.players-a.players||a.deck_name.localeCompare(b.deck_name,"zh-Hant"));
   const field_count=fieldPlayers.length;
   const dropped_count=fieldPlayers.filter(({player})=>String(player?.status||"").toLowerCase()==="dropped").length;
-  const ranked_count=field_count-dropped_count;
+  const ranked_count=Number(event.player_count||Math.max(0,field_count-dropped_count));
   const deck_record_count=field_decks.reduce((n,deck)=>n+deck.players,0);
   const missing_deck_count=Math.max(0,field_count-deck_record_count);
   const playersById=new Map(players.map((player:any)=>[String(player?.player_id||"").toLowerCase(),player]));
