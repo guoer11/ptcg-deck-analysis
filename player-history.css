@@ -240,3 +240,20 @@
 .tw-archive-detail-deck{display:grid;align-content:start;gap:9px;min-width:0}
 .tw-archive-deck-image{display:block;width:100%;max-width:520px;max-height:520px;object-fit:contain;justify-self:center;border:1px solid #dce5ef;border-radius:10px;background:#fff}
 @media(max-width:640px){.tw-archive-deck-image{max-height:380px}}
+
+
+/* Taiwan TOP8 playoff results in player research. */
+.twpr-knockout-event{display:block;margin-top:3px;font-size:12px;font-weight:500}
+.twpr-knockout-pending{color:#8a6514;font-weight:650}
+@media(max-width:900px){
+ #twprKnockoutTable{display:block;width:100%;min-width:0}
+ #twprKnockoutTable thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+ #twprKnockoutRows{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+ #twprKnockoutRows tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 10px;padding:12px;border:1px solid #d4e1f0;border-radius:12px;background:#f3f7fc}
+ #twprKnockoutRows td{display:block;min-width:0;padding:0;border:0;background:transparent;text-align:left;white-space:normal;overflow-wrap:anywhere}
+ #twprKnockoutRows td:nth-child(1){font-weight:700;color:#142b48}
+ #twprKnockoutRows td:nth-child(2){justify-self:end;font-weight:750}
+ #twprKnockoutRows td:nth-child(3),#twprKnockoutRows td:nth-child(4),#twprKnockoutRows td:nth-child(5){grid-column:1/-1}
+ #twprKnockoutRows td:nth-child(5){font-size:12px;color:#526981}
+ #twprKnockoutRows td:nth-child(5)::before{content:"勝者：";font-size:12px;color:#536c86}
+}
