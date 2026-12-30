@@ -62,21 +62,17 @@
    const foot=eventSetTheme(el("div",undefined,"browser-foot event-theme-foot"),eventEnv);foot.append(el("span",eventEnv?researchEnvironmentLabel(eventEnv):"尚未設定環境","browser-env"),el("span","已收錄","browser-complete"));card.append(foot);if(typeof visitDecorate==="function")visitDecorate(card,"TW",r.event_id);card.onclick=()=>openDetail(r.event_id);root.append(card);
   }
   if(archived.length){
-   const section=el("div",undefined,"browser-section-label event-env-section");section.append(el("strong","排名站完整對戰封存｜上位牌組"),el("span","完整對戰紀錄請至「選手研究」查看","muted"));root.append(section);
+   const section=el("div",undefined,"browser-section-label event-env-section");section.append(el("strong","排名站複賽對戰樹封存｜上位牌組"),el("span","依複賽最終名次整理；點選卡片查看 TOP 8／TOP 16 與牌組卡表。","muted"));root.append(section);
    for(const r of archived){
-    const date=eventDateInfo(r.event_date),limit=Number(r.top_limit)||topLimitForDivision(r.division),card=el("article",undefined,"browser-event-card event-themed-card tw-archive-top-card");
+    const date=eventDateInfo(r.event_date),limit=Number(r.top_limit)||topLimitForDivision(r.division),card=el("button",undefined,"browser-event-card event-themed-card tw-archive-top-card tw-archive-top-card-clickable");
+    card.type="button";card.title="查看 "+r.title+" 複賽上位名次";
     const head=el("div",undefined,"browser-card-head browser-compact-head");
     head.append(el("span",divisions[r.division]||"組別未確認","browser-division"),el("span","TID "+r.tid,"event-location"));
-    card.append(eventDateHeader(date,"排名站封存"),head,el("strong",r.title,"browser-event-title"),el("span","完整封存｜"+r.player_count+" 位玩家・"+r.round_count+" 輪・TOP "+limit,"browser-original"));
-    const details=document.createElement("details");details.className="tw-archive-top-details";
-    const summary=document.createElement("summary");summary.textContent="查看 TOP "+limit+" 牌組（"+r.top_rows.length+" 位）";details.append(summary);
-    for(const row of r.top_rows){
-     const line=el("div",undefined,"tw-archive-top-row");
-     line.append(el("span","第 "+row.rank+" 名","tw-archive-top-rank"),el("strong",row.deck_name||"未記錄牌組","tw-archive-top-deck"));
-     if(row.player_name)line.append(el("small",row.player_name+(row.player_id?"｜"+row.player_id:""),"muted"));
-     details.append(line);
-    }
-    card.append(details);root.append(card);
+    const leagueLabel=(leagues[r.league]||"聯盟")+"聯盟賽"+(r.league==="Ultra"?"（UBL）":"");
+    const deckCount=r.top_rows.filter(row=>row.deck_image_available).length;
+    card.append(eventDateHeader(date,leagueLabel),head,el("strong",leagueLabel,"browser-event-title"),el("span",r.title,"browser-shop"),el("span","複賽 TOP "+limit+"｜"+r.top_rows.length+" 位選手・"+deckCount+" 副可預覽牌組","browser-original"));
+    const foot=el("div",undefined,"browser-foot event-theme-foot");foot.append(el("span","TID "+r.tid,"browser-env"),el("span","查看名次與卡表　›","browser-complete"));card.append(foot);
+    card.onclick=()=>openArchiveDetail(r.tid);root.append(card);
    }
   }
   if(typeof visitRefreshList==="function")visitRefreshList("TW");
