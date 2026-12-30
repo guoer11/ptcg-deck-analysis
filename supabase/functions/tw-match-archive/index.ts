@@ -63,6 +63,10 @@ function validTid(value: unknown): value is string {
   return typeof value === "string" && /^[0-9]{3,12}$/.test(value);
 }
 
+function validDeckCode(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9]{6}-[A-Za-z0-9]{6}-[A-Za-z0-9]{6}$/.test(value);
+}
+
 function validPlayerId(value: unknown): value is string {
   return typeof value === "string" && /^tw[0-9]{8}$/i.test(value);
 }
