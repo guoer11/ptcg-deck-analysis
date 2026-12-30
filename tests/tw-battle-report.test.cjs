@@ -171,7 +171,7 @@ assert.equal(merged[0].rows.length,7);
 assert.match(ui,/r\.archive\?openArchiveDetail\(r\.tid\):openDetail\(r\.event_id\)/);
 assert.match(ui,/牌組已辨識 \"\+d\.identified\+\"\/\"\+d\.total/);
 assert.match(api,/source_event_id,player_count/);
-assert.match(api,/deck_name_override\|\|player\?\.official_deck/);
+assert.match(api,/official_deck\?\.name\|\|player\?\.deck_name_override/);
 console.log("PASS: Taiwan environment analysis includes ranking archives, deduplicates official event IDs, respects environment/rank filters, and opens archived details");
 
 
