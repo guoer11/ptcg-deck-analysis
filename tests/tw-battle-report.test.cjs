@@ -66,7 +66,7 @@ assert.match(ui,/tierExportOpenTaiwan\(s,/);
 assert.match(ui,/actualFrom:d\.first_date/);
 assert.match(exporter,/external\?external\.snapshot:tierExportSnapshot\(\)/);
 assert.match(exporter,/s\.market==="TW"\?"台灣 "\+s\.league/);
-assert.match(exporter,/s\.market==="TW"\?"均分 "/);
+assert.match(exporter,/s\.market==="TW"\?\(s\.mode==="weighted"\?"均分 "/);
 assert.match(exporter,/tierShareDraw\(ctx,s,layout,images,icon\)/);
 assert.match(exporter,/tierExportDraw\(ctx,s,layout,images\)/);
 assert.match(exporter,/tierExportExternal=null;tierExportRun\+\+/);
@@ -169,7 +169,70 @@ const merged=helperContext.twAnalysisSourceReports({...archiveSample,rows:[]},{t
 assert.equal(merged.length,1);
 assert.equal(merged[0].rows.length,7);
 assert.match(ui,/r\.archive\?openArchiveDetail\(r\.tid\):openDetail\(r\.event_id\)/);
-assert.match(ui,/共收錄 \"\+all\.length\+\" 場賽事（戰報 \"\+reports\+\" 場、排名封存 \"\+archives/);
+assert.match(ui,/牌組已辨識 \"\+d\.identified\+\"\/\"\+d\.total/);
 assert.match(api,/source_event_id,player_count/);
-assert.match(api,/deck_name_override\|\|player\?\.official_deck/);
+assert.match(api,/official_deck\?\.name\|\|player\?\.deck_name_override/);
 console.log("PASS: Taiwan environment analysis includes ranking archives, deduplicates official event IDs, respects environment/rank filters, and opens archived details");
+
+
+const fieldHelperContext={};
+vm.runInNewContext(ui.slice(helperStart,helperEnd)+"\nthis.twAnalysisFieldEvents=twAnalysisFieldEvents;this.twAnalysisFieldAggregate=twAnalysisFieldAggregate;",fieldHelperContext);
+const fullFieldSample={archive_events:[
+ {tid:"5610441",title:"2026/12/19 UBL 孩童組",event_date:"2026-12-19",league:"Ultra",division:"Junior",field_count:114,ranked_count:113,dropped_count:1,deck_record_count:105,missing_deck_count:9,field_decks:[
+  {deck_name:"火焰雞多龍",players:25,dropped_players:0,sources:{"即時配對牌組紀錄":25}},
+  {deck_name:"胡地(土龍)",players:20,dropped_players:1,sources:{"社群紀錄":1,"即時配對牌組紀錄":19}},
+  {deck_name:"胡地土龍",players:5,dropped_players:0,sources:{"配對追蹤":5}},
+  {deck_name:"魔靈多龍",players:55,dropped_players:0,sources:{"配對追蹤":55}}
+ ]},
+ {tid:"5610442",title:"2026/12/20 PBL 孩童組",event_date:"2026-12-20",league:"Premier",division:"Junior",field_count:50,ranked_count:50,dropped_count:0,deck_record_count:45,missing_deck_count:5,field_decks:[{deck_name:"火焰雞多龍",players:45,dropped_players:0,sources:{}}]}
+]};
+const ultraEvents=fieldHelperContext.twAnalysisFieldEvents(fullFieldSample,{league:"Ultra"},()=>null);
+assert.equal(ultraEvents.length,1,"cross-event filtering must respect the selected league");
+const singleEvents=fieldHelperContext.twAnalysisFieldEvents(fullFieldSample,{league:"Ultra",tid:"5610441",eventDivision:"Junior",requireTid:true},()=>null);
+assert.equal(singleEvents.length,1,"single-event mode must isolate one archived event and division");
+assert.equal(fieldHelperContext.twAnalysisFieldEvents(fullFieldSample,{league:"Ultra",requireTid:true},()=>null).length,0,"single-event mode without a selected event must not fall back to all events");
+const fullField=fieldHelperContext.twAnalysisFieldAggregate(ultraEvents);
+assert.equal(fullField.events,1);
+assert.equal(fullField.total,114,"field denominator includes the dropped participant record");
+assert.equal(fullField.ranked,113);
+assert.equal(fullField.dropped,1);
+assert.equal(fullField.identified,105);
+assert.equal(fullField.missing,9);
+assert.equal(fullField.groups.find(x=>x.deck_name==="胡地(土龍)").players,25,"punctuation variants should aggregate as one archetype");
+assert.equal(fullField.groups.reduce((n,x)=>n+x.players,0),105,"deck counts must include every known participant and not invent missing archetypes");
+const twoEventAggregate=fieldHelperContext.twAnalysisFieldAggregate(fullFieldSample.archive_events);
+assert.equal(twoEventAggregate.total,164,"cross-event totals are participant entries, not unique people");
+assert.equal(twoEventAggregate.groups.find(x=>x.deck_name==="火焰雞多龍").players,70);
+assert.match(ui,/fieldEvents=twAnalysisFieldEvents\(data,filters/);
+assert.match(ui,/analysisMode=value==="single"\?"single":"across"/);
+assert.match(ui,/twSingleEvent/);
+assert.match(api,/function archiveDeckName\(player:any\)\{return String\(player\?\.official_deck\?\.name\|\|player\?\.deck_name_override/);
+assert.match(api,/const field_count=fieldPlayers\.length/);
+assert.match(api,/const deck_record_count=field_decks\.reduce/);
+assert.match(api,/missing_deck_count,field_decks/);
+const page=fs.readFileSync("index.html","utf8");
+assert.match(page,/id="twModeBar"/);
+assert.match(page,/id="twAcross"/);
+assert.match(page,/id="twSingle"/);
+assert.match(page,/id="twSingleEvent"/);
+assert.match(page,/id="twLeague"><option value="Ultra" selected>/);
+console.log("PASS: Taiwan analysis uses full-field deck usage, coverage, dropped-player counts, and league-specific cross/single modes");
+
+
+const weightedSource=fs.readFileSync("weighted.js","utf8"),weightStart=weightedSource.indexOf("function weightCounts("),weightEnd=weightedSource.indexOf("function weightText(",weightStart);
+assert(weightStart>=0&&weightEnd>weightStart,"weighted helpers must support separate placement totals");
+const weightContext={};
+vm.runInNewContext(weightedSource.slice(weightStart,weightEnd)+"\nthis.weightCounts=weightCounts;this.weightScore=weightScore;this.weightAverage=weightAverage;",weightContext);
+const weightedFieldGroup={n:114,placement_n:8,first_places:1,second_places:0,top4:2,top8:4};
+const testWeights=[10,6,4,2,1];
+assert.deepEqual(Array.from(weightContext.weightCounts(weightedFieldGroup,testWeights)),[1,0,1,2,4],"weighted score must count only actual upper placements, not the full field");
+assert.equal(weightContext.weightScore(weightedFieldGroup,testWeights),22);
+assert.equal(weightContext.weightAverage(weightedFieldGroup,testWeights),2.75,"average weighted score denominator must be upper placements");
+const tierSource=fs.readFileSync("tier.js","utf8");
+assert.match(tierSource,/mode==="csp"\?g\.csp:g\.n/,"share Tier metric remains the full-field participant count");
+const trendSource=fs.readFileSync("trend.js","utf8");
+assert.match(trendSource,/trendNum\(g\?\.\[mode==="csp"\?"csp":"n"\]\)/);
+
+assert.match(exporter,/g\.n\.toLocaleString\("zh-TW"\)\+" 人次使用"/);
+assert.match(exporter,/g\.placement_n\?\?g\.n/);
+console.log("PASS: field usage percentages and upper-placement weighted scores use separate denominators");

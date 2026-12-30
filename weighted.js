@@ -3,11 +3,11 @@ const weightDefault=Object.freeze([10,6,4,2,1]),weightLabels=["冠軍","亞軍",
 function weightValid(w){return Array.isArray(w)&&w.length===5&&w.some(v=>v>0)&&w.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=100&&(i===0||v<=w[i-1]));}
 let weightValues=weightDefault.slice(),weightRevision=0,weightAccountKey=null;
 function weightAccountLoad(id,kind){weightValues=weightDefault.slice();weightAccountKey=id?"ptcg-analysis-weights-v2:"+id:null;try{const w=JSON.parse(localStorage.getItem(weightAccountKey)||(kind==="admin"?localStorage.getItem("ptcg-analysis-weights-v1"):null));if(weightValid(w))weightValues=w;}catch{}weightRevision++;weightSyncInputs();}
-function weightCounts(g){if(!g)return [0,0,0,0,0];const raw=[g.first_places,g.second_places,g.top4,g.top8,g.n];if(raw.some(v=>v==null||!Number.isSafeInteger(Number(v))||Number(v)<0))return null;const [a,b,c,d,n]=raw.map(Number);if(a+b>c||c>d||d>n)return null;return [a,b,c-a-b,d-c,n-d];}
+function weightCounts(g){if(!g)return [0,0,0,0,0];const raw=[g.first_places,g.second_places,g.top4,g.top8,g.placement_n??g.n];if(raw.some(v=>v==null||!Number.isSafeInteger(Number(v))||Number(v)<0))return null;const [a,b,c,d,n]=raw.map(Number);if(a+b>c||c>d||d>n)return null;return [a,b,c-a-b,d-c,n-d];}
 function weightParts(g,w=weightValues){const counts=weightCounts(g);return counts?counts.map((v,i)=>v*w[i]):null;}
 function weightScore(g,w=weightValues){const p=weightParts(g,w);return p?p.reduce((a,b)=>a+b,0):null;}
 function weightTotal(d,w=weightValues){if(!d||!Array.isArray(d.groups))return null;let sum=0;for(const g of d.groups){const s=weightScore(g,w);if(s===null)return null;sum+=s;}return sum;}
-function weightAverage(g,w=weightValues){const s=weightScore(g,w);return g&&Number(g.n)>0&&s!==null?s/Number(g.n):null;}
+function weightAverage(g,w=weightValues){const s=weightScore(g,w);const count=Number(g?.placement_n??g?.n);return g&&Number.isFinite(count)&&count>0&&s!==null?s/count:null;}
 function weightText(w=weightValues){return w.join(" / ");}
 function weightActiveIndices(w=weightValues){return w.map((v,i)=>v>0?i:-1).filter(i=>i>=0);}
 function weightModeLabel(m){return m==="weighted"?"加權積分占比":m==="csp"?"CSP 積分占比":"入賞占比";}
