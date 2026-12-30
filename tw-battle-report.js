@@ -213,33 +213,47 @@
  function renderArchiveDetailTW(){
   const r=detailData.event||{},rows=Array.isArray(detailData.top_rows)?detailData.top_rows:[],root=E("twDetailRows");
   root.replaceChildren();
-  const limit=Number(detailData.top_limit)||topLimitForDivision(r.division),imageCount=rows.filter(row=>row.deck_image_available||archiveDeckImage(row)).length;
+  const limit=Number(detailData.top_limit)||topLimitForDivision(r.division),imageCount=rows.filter(row=>!!archiveDeckImage(row)).length;
   const league=leagues[r.league]||"聯盟",division=divisions[r.division]||"組別未確認";
   txt("twDetailTitle",league+"聯盟賽｜"+division+"｜"+r.title);
   txt("twDetailMeta",String(r.event_date||"")+"｜"+league+"聯盟賽"+(r.league==="Ultra"?"（UBL）":"")+"｜"+division+"｜TID "+String(r.tid||""));
-  txt("twDetailStatus","依排名站「複賽對戰樹」最終結果排序｜TOP "+limit+"｜已收錄 "+rows.length+" 位選手、"+imageCount+" 副可預覽牌組。"+(detailData.image_refresh_error?"｜官方圖片更新提示："+detailData.image_refresh_error:""));
+  txt("twDetailStatus","依複賽最終名次排序｜TOP "+limit+"｜已收錄 "+rows.length+" 位選手、"+imageCount+" 副有牌組代碼／圖片。");
   txt("twDetailCount",rows.length);
   txt("twDetailImages",imageCount+" / "+rows.length);
   txt("twDetailAttendance",Number(r.player_count||0)+" 人");
   const official=E("twDetailOfficial");official.replaceChildren();
   if(r.source_url){try{const u=new URL(r.source_url);if(u.protocol==="https:"&&u.hostname==="tcg.sfc-jpn.jp"){const a=el("a","查看 TCG Meister 封存 ↗");a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";official.append(a);}}catch{}}
-  if(detailData.knockout?.event_id)official.append(el("span","複賽對戰樹 ID "+detailData.knockout.event_id,"muted"));
   const labels={1:"冠軍",2:"亞軍",3:"四強",5:"八強",9:"十六強"};
   for(const row of rows){
    const card=el("article",undefined,"browser-deck-card tw-detail-deck tw-archive-detail-deck");
+   const officialDeck=row.official_deck||{},manualDeck=row.manual_deck||{};
+   const deckCode=String(officialDeck.code||manualDeck.code||"");
+   const src=archiveDeckImage(row);
+   const hasSavedImage=[officialDeck.preview_url,officialDeck.image_url,manualDeck.picture,manualDeck.preview_url]
+    .some(value=>typeof value==="string"&&(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(value)||/^https:\/\//i.test(value)));
    const head=el("div",undefined,"browser-card-head");
-   head.append(el("span",row.finish||labels[row.rank]||("第 "+row.rank+" 名"),"browser-division"),el("span",row.deck_image_available||archiveDeckImage(row)?"已有牌組卡表":"僅有牌組名稱",row.deck_image_available||archiveDeckImage(row)?"browser-complete":"muted"));
+   const state=el("span",hasSavedImage?"已有牌組卡表":deckCode?"已有牌組代碼":"僅有牌組名稱",hasSavedImage?"browser-complete":"muted");
+   head.append(el("span",row.finish||labels[row.rank]||("第 "+row.rank+" 名"),"browser-division"),state);
    card.append(head,el("strong",row.deck_name||"尚未記錄牌組","browser-event-title"));
    if(row.player_name)card.append(el("span",row.player_name+(row.player_id?"｜"+row.player_id:""),"muted"));
-   const src=archiveDeckImage(row);
    if(src){
     const img=el("img");img.src=src;img.alt=(row.deck_name||"牌組")+"卡表預覽";img.loading="lazy";img.referrerPolicy="no-referrer";img.className="tw-archive-deck-image";
-    img.onerror=()=>{img.remove();card.append(el("small","牌組圖片暫時無法載入；保留牌組名稱與代碼。","muted"));};
+    img.onload=()=>{if(img.isConnected){state.textContent="已有牌組卡表";state.className="browser-complete";}};
+    img.onerror=()=>{img.remove();state.textContent=deckCode?"已有牌組代碼":"僅有牌組名稱";state.className="muted";};
     card.append(img);
    }
-   const deck=row.official_deck||row.manual_deck||{};
-   if(deck.code)card.append(el("small","牌組代碼："+deck.code,"muted"));
-   if(row.deck_source)card.append(el("small","資料來源："+row.deck_source,"muted"));
+   if(deckCode){
+    const actions=el("div",undefined,"row event-deck-actions"),copy=el("button","複製代碼");
+    copy.type="button";
+    copy.onclick=async()=>{
+     try{
+      await navigator.clipboard.writeText(deckCode);
+      copy.textContent="已複製";
+      window.setTimeout(()=>{if(copy.isConnected)copy.textContent="複製代碼";},1500);
+     }catch{window.prompt("請複製牌組代碼",deckCode);}
+    };
+    actions.append(copy);card.append(actions);
+   }
    root.append(card);
   }
  }
