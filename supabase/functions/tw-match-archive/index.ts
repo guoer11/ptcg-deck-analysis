@@ -383,7 +383,8 @@ async function playerSearch(userId: string, body: any) {
         row.event_count++;
       }
       if (!row.latest_date || eventDate > row.latest_date || (eventDate === row.latest_date && tid > String(row.latest_tid || ""))) {
-        row.name = playerName(player, id);
+        const candidateName = playerName(player, id);
+        if (candidateName !== id) row.name = candidateName;
         row.division = String(event.division || "");
         row.latest_date = eventDate;
         row.latest_tid = tid;
@@ -459,6 +460,7 @@ async function playerProfile(userId: string, playerId: string) {
       manual_deck: manual,
       official_deck: official,
       deck_available: !!(player.manual_deck || player.official_deck || deckName),
+      deck_image_available: !!(player.manual_deck?.picture || validDeckCode(player.manual_deck?.code) || player.official_deck?.preview_path || player.official_deck?.image_path || validDeckCode(player.official_deck?.code)),
       record: stats,
     };
   }).filter(Boolean);
