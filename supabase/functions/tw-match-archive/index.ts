@@ -631,7 +631,7 @@ async function archiveEventDetail(tid: string, bearer: string) {
     const deck = officialDeck || manualDeck || null;
     const code = String(officialDeck?.code || manualDeck?.code || "");
     const hasImage = !!(
-      officialDeck?.preview_url || officialDeck?.image_url ||
+      officialDeck?.preview_url || officialDeck?.image_url || officialDeck?.preview_path || officialDeck?.image_path ||
       manualDeck?.picture || manualDeck?.preview_url || validDeckCode(code)
     );
     return {
