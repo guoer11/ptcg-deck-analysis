@@ -29,7 +29,7 @@ async function archivedTopEvents(start:string,end:string,league:string){
    if(!Number.isInteger(rank)||rank<1||rank>limit||!/^tw\d{8}$/i.test(playerId))return null;
    const player=playersById.get(playerId)||{},official=player.official_deck||{},manual=player.manual_deck||{};
    const code=String(official.code||manual.code||"");
-   const deckImageAvailable=!!(official.preview_url||official.image_url||manual.picture||manual.preview_url||/^[A-Za-z0-9]{6}-[A-Za-z0-9]{6}-[A-Za-z0-9]{6}$/.test(code));
+   const deckImageAvailable=!!(official.preview_url||official.image_url||official.preview_path||official.image_path||manual.picture||manual.preview_url||/^[A-Za-z0-9]{6}-[A-Za-z0-9]{6}-[A-Za-z0-9]{6}$/.test(code));
    const band=rank===1?1:rank===2?2:rank<=4?4:rank<=8?8:16;
    return {rank,finish:String(result?.finish||""),band,deck_name:archiveDeckName(player)||"未記錄牌組",player_id:playerId,player_name:archivePlayerName(player),deck_source:String(player?.deck_source||official.source||manual.source||manual.origin||""),deck_image_available:deckImageAvailable};
   }).filter(Boolean).sort((a:any,b:any)=>a.rank-b.rank||a.player_id.localeCompare(b.player_id));
