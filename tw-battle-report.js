@@ -115,7 +115,7 @@
  }
  E("twReportRaw").oninput=clearPreview;E("twReportClear").onclick=()=>{E("twReportRaw").value="";clearPreview();txt("twReportStatus","");};E("twReportPreview").onclick=previewReports;E("twReportSave").onclick=saveReports;E("twReportReload").onclick=()=>load("tw",true);E("twReportLeague").onchange=()=>load("tw");E("twAnalysisReload").onclick=()=>load("twAnalysis",true);E("twLeague").onchange=()=>load("twAnalysis");for(const id of ["twEnv","twDivision","twLevel","twTop","twDays","twTrendMetric","twWeeks","twTrendSort","twTrendQuery"])E(id).onchange=()=>render();E("twDays").addEventListener("change",()=>{if(E("twDays").value==="custom"){if(!E("twStart").value)E("twStart").value=shift(today(),-29);if(!E("twEnd").value)E("twEnd").value=today();render();}});E("twDatesApply").onclick=render;E("twTrendRun").onclick=render;E("twTrendDeck").onchange=drawTrend;E("twTierTab").onclick=()=>setTab("tier");E("twCrossTab").onclick=()=>setTab("cross");E("twTrendTab").onclick=()=>setTab("trend");E("twShare").onclick=()=>setMode("share");E("twWeighted").onclick=()=>setMode("weighted");E("twTierBack").onclick=closeTierDetail;E("twPresetWeek").onclick=()=>preset("week");E("twPresetWeekend").onclick=()=>preset("weekend");E("twPresetDay").onclick=()=>preset("day");E("twWeightApply").onclick=()=>{const w=Array.from({length:5},(_,i)=>E("twWeight"+i).value.trim()===""?NaN:Number(E("twWeight"+i).value));if(!weightSet(w)){txt("twWeightStatus","請輸入合理的非遞增加權（0–100 整數）。");return;}syncWeights();render();};E("twWeightReset").onclick=()=>{weightSet(weightDefault);syncWeights();render();};E("twTierExport").onclick=tierExportTW;E("twTrendExport").onclick=()=>downloadCanvas(E("twTrendChart"),"taiwan-trend.png");window.addEventListener("resize",()=>{if(activePage==="twAnalysis"&&tab==="trend")drawTrend();});
 
- let detailId="",detailTicket=0,detailData=null,detailBusy=false,imageTicket=0,imageTarget=null,imageDraft=null,imageUrl="",imageBusy=false;
+ let detailId="",detailMode="report",detailTicket=0,detailData=null,detailBusy=false,imageTicket=0,imageTarget=null,imageDraft=null,imageUrl="",imageBusy=false;
  let thumbGeneration=0,thumbQueue=[],thumbActive=0;
  const thumbCache=new Map(),thumbPending=new Map(),thumbUrls=new Set();
  function resetThumbs(){
@@ -155,11 +155,19 @@
   if(!res.ok){let error;try{error=(await res.json()).error;}catch{}throw Error(error||"HTTP "+res.status);}
   return binary?res.blob():res.json();
  }
- function openDetail(id){if(!/^\d{3,12}$/.test(String(id)))return;detailId=String(id);showPage("twDetail");}
+ async function archiveCall(action,payload={}){
+  await refreshCredential();if(!canResearch()||!credential?.Authorization)throw Error("需授權會員登入");
+  const res=await fetch(BASE+"/functions/v1/tw-match-archive",{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json",...credential},body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(60000)});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok||data.error)throw Error(data.error||"HTTP "+res.status);
+  return data.data??data;
+ }
+ function openDetail(id){if(!/^\d{3,12}$/.test(String(id)))return;detailId=String(id);detailMode="report";showPage("twDetail");}
+ function openArchiveDetail(tid){if(!/^\d{3,12}$/.test(String(tid)))return;detailId="archive:"+String(tid);detailMode="archive";showPage("twDetail");}
  function resetImage(){imageTicket++;imageTarget=null;imageDraft=null;imageBusy=false;if(imageUrl)URL.revokeObjectURL(imageUrl);imageUrl="";E("twImagePreview").removeAttribute("src");E("twImagePreview").hidden=true;E("twImageFile").value="";E("twImageFile").disabled=false;E("twImageSave").disabled=true;E("twImageControls").hidden=true;txt("twImageStatus","");if(E("twImageDialog").open)E("twImageDialog").close();}
  function closeDetail(){detailTicket++;detailData=null;resetThumbs();resetImage();}
- async function loadDetail(){const id=detailId,mine=++detailTicket,epoch=sessionEpoch;resetThumbs();if(!id||!canResearch())return;detailData=null;E("twDetailRows").replaceChildren();E("twDetailOfficial").replaceChildren();txt("twDetailTitle","台灣賽事詳情");txt("twDetailMeta","");txt("twDetailStatus","正在讀取賽事…");for(const i of ["twDetailCount","twDetailImages","twDetailAttendance"])txt(i,"—");
-  try{const v=await imageCall("detail",{event_id:id});if(mine!==detailTicket||epoch!==sessionEpoch||activePage!=="twDetail"||id!==detailId)return;detailData=v;renderDetailTW();if(typeof visitMark==="function")visitMark("TW",id);}
+ async function loadDetail(){const id=detailId,mine=++detailTicket,epoch=sessionEpoch,isArchive=id.startsWith("archive:"),tid=isArchive?id.slice(8):"";resetThumbs();if(!id||!canResearch())return;detailData=null;E("twDetailRows").replaceChildren();E("twDetailOfficial").replaceChildren();txt("twDetailTitle","台灣賽事詳情");txt("twDetailMeta","");txt("twDetailStatus","正在讀取賽事…");for(const i of ["twDetailCount","twDetailImages","twDetailAttendance"])txt(i,"—");
+  try{const v=isArchive?await archiveCall("archive_event_detail",{tid}):await imageCall("detail",{event_id:id});if(mine!==detailTicket||epoch!==sessionEpoch||activePage!=="twDetail"||id!==detailId)return;detailData=isArchive?v:v;renderDetailTW();if(!isArchive&&typeof visitMark==="function")visitMark("TW",id);}
   catch(e){if(mine===detailTicket&&epoch===sessionEpoch&&activePage==="twDetail")txt("twDetailStatus","讀取失敗："+e.message+"；可按右上重新讀取。");}
  }
  function validSourceLink(value){try{const u=new URL(value);return u.protocol==="https:"&&["www.facebook.com","facebook.com"].includes(u.hostname)&&!u.username&&!u.password&&!u.port&&u.pathname!=="/"?u.href:null;}catch{return null;}}
@@ -181,7 +189,9 @@
   };root.append(btn);
  }
  function renderDetailTW(){
-  if(!detailData||activePage!=="twDetail")return;const r=detailData.event,images=new Map(detailData.images.map(x=>[x.slot,x])),visibleRows=topRowsForEvent(r),visibleImageCount=visibleRows.filter(item=>images.has(item.slot)).length,root=E("twDetailRows");root.replaceChildren();
+  if(!detailData||activePage!=="twDetail")return;
+  if(detailMode==="archive"){renderArchiveDetailTW();return;}
+  const r=detailData.event,images=new Map(detailData.images.map(x=>[x.slot,x])),visibleRows=topRowsForEvent(r),visibleImageCount=visibleRows.filter(item=>images.has(item.slot)).length,root=E("twDetailRows");root.replaceChildren();
   const topLimit=topLimitForDivision(r.division);txt("twDetailTitle",r.venue+"｜"+leagues[r.league]+"聯盟賽");txt("twDetailMeta",r.event_date+"｜"+r.region+"｜"+divisions[r.division]+"｜活動 ID "+r.event_id);txt("twDetailStatus","僅顯示前 "+topLimit+" 名｜已收錄 "+visibleRows.length+" 副上位牌組。"+(detailData.image_error?"｜圖片功能暫時無法讀取："+detailData.image_error+"；請重新讀取。":""));txt("twDetailCount",visibleRows.length);txt("twDetailImages",detailData.image_error?"暫時無法讀取":visibleImageCount+" / "+visibleRows.length);txt("twDetailAttendance",(r.attendance??"未知")+" / "+(r.capacity??"未知"));E("twDetailOfficial").replaceChildren(officialLink(r.event_id));renderSourceLink();
   const seen={};for(const {slot,row} of visibleRows){seen[row.band]=(seen[row.band]||0)+1;const count=visibleRows.filter(x=>Number(x.row.band)===Number(row.band)).length,rank=ranks[row.band]+(count>1?"（"+seen[row.band]+"/"+count+"）":""),has=images.has(slot),card=el("article",undefined,"browser-deck-card tw-detail-deck"),head=el("div",undefined,"browser-card-head");
    head.append(el("span",rank,"browser-division"),el("span",detailData.image_error?"圖片狀態未知":has?"已有卡表圖片":"尚無卡表圖片",has?"browser-complete":"muted"));card.append(head,el("strong",row.archetype,"browser-event-title"));
@@ -195,6 +205,47 @@
    card.append(actions);root.append(card);
   }
   pumpThumbs();
+ }
+ function archiveDeckImage(row){
+  const official=row?.official_deck||{},manual=row?.manual_deck||{};
+  for(const value of [official.preview_url,official.image_url,manual.picture,manual.preview_url]){
+   if(typeof value==="string"&&(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(value)||/^https:\/\//i.test(value)))return value;
+  }
+  const code=String(official.code||manual.code||"");
+  return /^[A-Za-z0-9]{6}-[A-Za-z0-9]{6}-[A-Za-z0-9]{6}$/.test(code)?"https://asia.pokemon-card.com/tw/deck-img/"+code+".png":"";
+ }
+ function renderArchiveDetailTW(){
+  const r=detailData.event||{},rows=Array.isArray(detailData.top_rows)?detailData.top_rows:[],root=E("twDetailRows");
+  root.replaceChildren();
+  const limit=Number(detailData.top_limit)||topLimitForDivision(r.division),imageCount=rows.filter(row=>row.deck_image_available||archiveDeckImage(row)).length;
+  const league=leagues[r.league]||"聯盟",division=divisions[r.division]||"組別未確認";
+  txt("twDetailTitle",league+"聯盟賽｜"+division+"｜"+r.title);
+  txt("twDetailMeta",String(r.event_date||"")+"｜"+league+"聯盟賽"+(r.league==="Ultra"?"（UBL）":"")+"｜"+division+"｜TID "+String(r.tid||""));
+  txt("twDetailStatus","依排名站「複賽對戰樹」最終結果排序｜TOP "+limit+"｜已收錄 "+rows.length+" 位選手、"+imageCount+" 副可預覽牌組。"+(detailData.image_refresh_error?"｜官方圖片更新提示："+detailData.image_refresh_error:""));
+  txt("twDetailCount",rows.length);
+  txt("twDetailImages",imageCount+" / "+rows.length);
+  txt("twDetailAttendance",Number(r.player_count||0)+" 人");
+  const official=E("twDetailOfficial");official.replaceChildren();
+  if(r.source_url){try{const u=new URL(r.source_url);if(u.protocol==="https:"&&u.hostname==="tcg.sfc-jpn.jp"){const a=el("a","查看 TCG Meister 封存 ↗");a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";official.append(a);}}catch{}}
+  if(detailData.knockout?.event_id)official.append(el("span","複賽對戰樹 ID "+detailData.knockout.event_id,"muted"));
+  const labels={1:"冠軍",2:"亞軍",3:"四強",5:"八強",9:"十六強"};
+  for(const row of rows){
+   const card=el("article",undefined,"browser-deck-card tw-detail-deck tw-archive-detail-deck");
+   const head=el("div",undefined,"browser-card-head");
+   head.append(el("span",row.finish||labels[row.rank]||("第 "+row.rank+" 名"),"browser-division"),el("span",row.deck_image_available||archiveDeckImage(row)?"已有牌組卡表":"僅有牌組名稱",row.deck_image_available||archiveDeckImage(row)?"browser-complete":"muted"));
+   card.append(head,el("strong",row.deck_name||"尚未記錄牌組","browser-event-title"));
+   if(row.player_name)card.append(el("span",row.player_name+(row.player_id?"｜"+row.player_id:""),"muted"));
+   const src=archiveDeckImage(row);
+   if(src){
+    const img=el("img");img.src=src;img.alt=(row.deck_name||"牌組")+"卡表預覽";img.loading="lazy";img.referrerPolicy="no-referrer";img.className="tw-archive-deck-image";
+    img.onerror=()=>{img.remove();card.append(el("small","牌組圖片暫時無法載入；保留牌組名稱與代碼。","muted"));};
+    card.append(img);
+   }
+   const deck=row.official_deck||row.manual_deck||{};
+   if(deck.code)card.append(el("small","牌組代碼："+deck.code,"muted"));
+   if(row.deck_source)card.append(el("small","資料來源："+row.deck_source,"muted"));
+   root.append(card);
+  }
  }
  function showImageBlob(blob){if(imageUrl)URL.revokeObjectURL(imageUrl);imageUrl=URL.createObjectURL(blob);E("twImagePreview").src=imageUrl;E("twImagePreview").hidden=false;}
  function editName(card,actions,slot,row){
