@@ -2,6 +2,44 @@
 function twDeckLabelKey(value){
  return String(value??"").normalize("NFKC").trim().toLowerCase().replace(/[()\[\]{}「」『』【】（）]/g,"").replace(/[\s\u200b\uFEFF]/g,"");
 }
+function twAnalysisFieldEvents(data,filters={},environmentForDate=()=>null){
+ const events=Array.isArray(data?.archive_events)?data.archive_events:[];
+ return events.filter(event=>{
+  if(filters.requireTid&&!filters.tid)return false;
+  if(filters.tid&&String(event?.tid||"")!==String(filters.tid))return false;
+  if(filters.eventDivision&&String(event?.division||"")!==String(filters.eventDivision))return false;
+  if(filters.league&&String(event?.league||"")!==String(filters.league))return false;
+  if(filters.division&&String(event?.division||"")!==String(filters.division))return false;
+  const date=String(event?.event_date||"").slice(0,10);
+  if(filters.start&&date<filters.start||filters.end&&date>filters.end)return false;
+  const currentEnvironment=environmentForDate(date);
+  if(filters.environment&&(filters.environment==="unassigned"?!!currentEnvironment:currentEnvironment?.id!==filters.environment))return false;
+  return Number(event?.field_count)>0&&Array.isArray(event?.field_decks);
+ });
+}
+function twAnalysisFieldAggregate(events){
+ const map=new Map();
+ let total=0,ranked=0,dropped=0,identified=0,missing=0;
+ for(const event of Array.isArray(events)?events:[]){
+  const fieldCount=Math.max(0,Number(event?.field_count)||0);
+  const rankedCount=Math.max(0,Number(event?.ranked_count)||0);
+  const droppedCount=Math.max(0,Number(event?.dropped_count)||0);
+  const deckCount=Math.max(0,Number(event?.deck_record_count)||0);
+  total+=fieldCount;ranked+=rankedCount;dropped+=droppedCount;identified+=deckCount;
+  missing+=Math.max(0,Number(event?.missing_deck_count)??(fieldCount-deckCount));
+  for(const deck of Array.isArray(event?.field_decks)?event.field_decks:[]){
+   const label=String(deck?.deck_name||"").trim(),key=twDeckLabelKey(label),players=Math.max(0,Number(deck?.players)||0);
+   if(!key||!players)continue;
+   let group=map.get(key);
+   if(!group){group={key,deck_name:label,players:0,dropped_players:0,events:0,sources:{}};map.set(key,group);}
+   group.players+=players;group.dropped_players+=Math.max(0,Number(deck?.dropped_players)||0);group.events++;
+   for(const [source,count] of Object.entries(deck?.sources&&typeof deck.sources==="object"?deck.sources:{})){
+    group.sources[source]=(group.sources[source]||0)+Math.max(0,Number(count)||0);
+   }
+  }
+ }
+ return {events:Array.isArray(events)?events.length:0,total,ranked,dropped,identified,missing,groups:[...map.values()].sort((a,b)=>b.players-a.players||a.deck_name.localeCompare(b.deck_name,"zh-Hant"))};
+}
 function twAnalysisSourceReports(data,filters={},environmentForDate=()=>null){
  const division=String(filters.division||""),environment=String(filters.environment||""),top=Number(filters.top)||16;
  const start=String(filters.start||""),end=String(filters.end||"");
@@ -24,6 +62,10 @@ function twAnalysisSourceReports(data,filters={},environmentForDate=()=>null){
   };
  }).filter(event=>event.tid&&event.rows.length);
  return [...manual,...archived].filter(event=>{
+  if(filters.requireTid&&!filters.tid)return false;
+  if(filters.tid&&String(event.tid||"")!==String(filters.tid))return false;
+  if(filters.eventDivision&&event.division!==filters.eventDivision)return false;
+  if(filters.league&&event.league!==filters.league)return false;
   if(division&&event.division!==division)return false;
   if(start&&event.event_date<start||end&&event.event_date>end)return false;
   const currentEnvironment=environmentForDate(event.event_date);
