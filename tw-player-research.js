@@ -310,6 +310,18 @@ async function twprLoadDeck(){
  try{twprDeckData=await twprLoadDeckData(h);if(ok())twprRenderDeck();}
  catch(error){if(ok())$("twprDeckCards").replaceChildren(elem("p","讀取失敗："+error.message,"warn"));}
 }
+function twprCopyDeckCodeButton(code){
+ const button=elem("button","複製代碼");
+ button.type="button";
+ button.onclick=async()=>{
+  try{
+   await navigator.clipboard.writeText(code);
+   button.textContent="已複製";
+   window.setTimeout(()=>{if(button.isConnected)button.textContent="複製代碼";},1500);
+  }catch{window.prompt("請複製牌組代碼",code);}
+ };
+ return button;
+}
 function twprRenderDeck(){
  if(!twprDeckActive()||!twprDeckItem||!twprDeckData)return;
  const h=twprDeckItem,d=twprDeckData,root=$("twprDeckCards");root.replaceChildren();
@@ -318,14 +330,11 @@ function twprRenderDeck(){
  const src=twprDeckImage(d);
  if(src){
   const img=elem("img");img.src=src;img.alt=(d.deck_name||h.deck_name||"完整牌組")+"圖片";img.loading="eager";img.referrerPolicy="no-referrer";img.className="twpr-deck-image";
-  img.onerror=()=>{img.remove();root.append(elem("p","牌組圖片暫時無法載入；仍保留牌組名稱與代碼。","muted"));};
+  img.onerror=()=>img.remove();
   root.append(img);
- }else root.append(elem("p","目前封存只有牌組名稱，尚無完整牌組圖片或官方牌組卡表。官方公布後，重新匯入該場封存即可更新。","muted"));
- const deck=d.official_deck||d.manual_deck||{};
- if(deck.code)root.append(elem("p","牌組代碼："+deck.code,"muted"));
- if(deck.source||deck.origin)root.append(elem("p","資料來源："+(deck.source||deck.origin),"muted"));
- if(deck.link&&/^https:\/\//i.test(deck.link)){const link=elem("a","查看牌組來源 ↗");link.href=deck.link;link.target="_blank";link.rel="noopener noreferrer";root.append(link);}
- if(d.image_refresh_error)root.append(elem("p","官方圖片更新提示："+d.image_refresh_error,"muted"));
+ }else root.append(elem("p","目前只有牌組名稱，尚無可用的牌組圖片。","muted"));
+ const code=String(d.official_deck?.code||d.manual_deck?.code||"");
+ if(twprValidDeckCode(code))root.append(twprCopyDeckCodeButton(code));
 }
 function twprBack(){
  if(typeof navBackTo==="function")navBackTo(s=>(s.page==="twPlayerProfile"&&s.player?.market==="tw")||(s.page==="players"&&s.player?.market==="tw"),()=>{jpprSetMarket("tw");showPage("players");});
