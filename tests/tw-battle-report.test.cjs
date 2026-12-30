@@ -221,7 +221,7 @@ console.log("PASS: Taiwan analysis uses full-field deck usage, coverage, dropped
 const weightedSource=fs.readFileSync("weighted.js","utf8"),weightStart=weightedSource.indexOf("function weightCounts("),weightEnd=weightedSource.indexOf("function weightText(",weightStart);
 assert(weightStart>=0&&weightEnd>weightStart,"weighted helpers must support separate placement totals");
 const weightContext={};
-vm.runInNewContext(weightedSource.slice(weightStart,weightEnd)+"\\nthis.weightCounts=weightCounts;this.weightScore=weightScore;this.weightAverage=weightAverage;",weightContext);
+vm.runInNewContext(weightedSource.slice(weightStart,weightEnd)+"\nthis.weightCounts=weightCounts;this.weightScore=weightScore;this.weightAverage=weightAverage;",weightContext);
 const weightedFieldGroup={n:114,placement_n:8,first_places:1,second_places:0,top4:2,top8:4};
 const testWeights=[10,6,4,2,1];
 assert.deepEqual(Array.from(weightContext.weightCounts(weightedFieldGroup,testWeights)),[1,0,1,2,4],"weighted score must count only actual upper placements, not the full field");
