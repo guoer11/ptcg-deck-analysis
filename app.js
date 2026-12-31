@@ -921,7 +921,7 @@ function renderSafetyQuota(prefix,d,legacy){
  note.textContent="安全上限 "+(legacy.limit/1000)+" 秒／"+legacy.cap+" 次；"+(daily?"台灣時間每日 08:00 切換週期，跨日請求保守計入；不依官方分析回報清除紀錄。":"舊版 Worker 仍使用滾動 24 小時，尚未切換每日週期。");
 }
 
-const SITE_RELEASE="6.8.0",SITE_BUILD="20261230-tw-full-field-usage";
+const SITE_RELEASE="6.9.0",SITE_BUILD="20261231-my-deck-compare";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);

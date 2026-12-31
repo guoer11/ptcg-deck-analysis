@@ -495,3 +495,15 @@ img.brand-mark{display:block;object-fit:cover;border-radius:11px;flex:none}
  #jpPage #eventRows>.browser-archetype .browser-art-stack .browser-art{width:52px;height:73px}
  #jpPage #eventRows>.browser-archetype .browser-art-secondary{width:37px;height:52px}
 }
+
+/* Saved deck comparison */
+#myCompareDialog{box-sizing:border-box;width:min(960px,calc(100% - 24px));max-width:none;max-height:90dvh;padding:20px;border:1px solid #cbd7e5;border-radius:14px;overflow:auto;background:#fff;color:#142d49}
+#myCompareDialog .my-compare-head{position:sticky;top:0;background:#fff;z-index:2;padding:8px 0;align-items:center}#myCompareDialog h2{margin:0}
+.my-compare-selects,.my-compare-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.my-compare-selects label,.my-compare-selects select{min-width:0;width:100%;box-sizing:border-box}.my-compare-actions{flex-wrap:wrap;gap:8px}
+.my-compare-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.my-compare-metric{display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid #d5e0ed;border-radius:10px}.my-compare-metric strong{font-size:24px}
+.my-compare-metric.plus strong,.my-compare-plus .my-compare-delta{color:#18633e}.my-compare-metric.minus strong,.my-compare-minus .my-compare-delta{color:#a12c31}
+.my-compare-only{display:flex;align-items:center;gap:8px;margin:12px 0}.my-compare-only input{width:auto;min-width:0}
+.my-compare-table table{width:100%;min-width:0;table-layout:fixed}.my-compare-table th:first-child{width:64%}.my-compare-table th:not(:first-child),.my-compare-table td:not(:first-child){text-align:center}
+.my-compare-card{display:flex;align-items:center;gap:10px;min-width:0}.my-compare-card img{width:58px;height:82px;object-fit:contain;flex:none}.my-compare-card div{min-width:0;overflow-wrap:anywhere}.my-compare-card small{display:block;font-size:11px;margin-top:3px}.my-compare-delta{font-weight:700}.my-compare-plus{background:#e5f3eb}.my-compare-minus{background:#f9e8e8}
+@media(max-width:600px){#myCompareDialog{width:calc(100% - 12px);padding:12px;max-height:94dvh}.my-compare-selects{grid-template-columns:minmax(0,1fr)}.my-compare-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.my-compare-table th:first-child{width:58%}.my-compare-table td,.my-compare-table th{padding:6px 4px}.my-compare-card{gap:6px}.my-compare-card img{width:40px;height:56px}.my-compare-card strong{font-size:13px}}
