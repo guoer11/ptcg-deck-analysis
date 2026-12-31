@@ -9,3 +9,23 @@ assert.match(css,/@media\(max-width:760px\)\{[\s\S]*?\.my-decks-heading\{display
 assert.match(css,/\.my-decks-actions\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 assert.match(css,/\.my-decks-actions button\{box-sizing:border-box;min-width:0;max-width:100%;white-space:normal/);
 console.log('PASS: independent deck title, mobile two-column actions, non-shrinking desktop title');
+
+const vm=require('node:vm'),compare=fs.readFileSync('my-deck-compare.js','utf8');
+new vm.Script(compare);
+for(const id of ['myDeckCompare','myCompareDialog','myCompareA','myCompareB','myCompareSwap','myCompareOnly','myCompareRun','myCompareExport'])assert(h.includes('id="'+id+'"'));
+assert(h.includes('my-deck-compare.js?v=6.9.0'));
+const ctx=vm.createContext({edBasicName:n=>n==='基本超能量'?'基本【超】能量':'',liveBasicType:n=>n==='Basic Psychic Energy'?'Psychic':'',edKey:c=>c.market+':'+c.card_id,edCategoryRank:()=>0,edName:c=>c.name});
+vm.runInContext(compare.slice(0,compare.indexOf('async function edCompareEvidence')),ctx);
+const card=(id,name,count,market='TW',zh='')=>({card_id:id,name,count,market,zh});
+const a=[card('1','同名寶可夢',2),card('2','同名寶可夢',1),card('3','基本超能量',8),card('5','奇樹',3)],b=[card('4','同名寶可夢',2),card('2','同名寶可夢',1),card('6','Basic Psychic Energy',8,'EN'),card('5','奇樹',2),card('7','粉碎之錘',1)];
+const r=ctx.edCompareDiff(a,b,[['TW:1','TW:4']]),t=ctx.edCompareTotals(r);
+assert.equal(t.a,14);assert.equal(t.b,14);assert.equal(t.added,1);assert.equal(t.removed,1);assert.equal(t.changed,2);assert.equal(t.same,13);
+assert.equal(r.filter(x=>x.delta===0).length,3);
+assert.equal(ctx.edCompareTotals(ctx.edCompareDiff(a,b)).changed,4,'same names must not imply same effect');
+assert.equal(ctx.edCompareTotals(ctx.edCompareDiff(b,a,[['TW:1','TW:4']])).added,t.removed);
+assert.equal(ctx.edCompareTotals(ctx.edCompareDiff(a,a)).changed,0);assert.equal(ctx.edCompareTotals(ctx.edCompareDiff([],b)).added,14);
+assert.equal(ctx.edCompareCandidates(a,b).some(x=>x.card_id==='1'),true);assert.equal(ctx.edCompareCandidates(a,b).some(x=>x.card_id==='5'),false);
+assert.equal(JSON.stringify(a[0]),JSON.stringify(card('1','同名寶可夢',2)),'comparison is read only');
+assert.match(compare,/edRest\("GET"/);assert.doesNotMatch(compare,/edRest\("(?:PATCH|POST|DELETE)"/);
+assert.match(compare,/researchCall\("effect_versions"/);assert.match(compare,/tierExportFetch\(url,valid\)/);
+console.log('PASS: saved deck comparison, verified aliases, basic energy, swap and read-only behavior');
