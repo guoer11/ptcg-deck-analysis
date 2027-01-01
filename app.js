@@ -109,7 +109,7 @@ function renderEvents(){eventSizeSeed(events);
 }
 async function refresh(){const d=await edge("events");eventSizeReset();events=d.events;hasMore=events.length===100;if(typeof browserInvalidate==="function")browserInvalidate();renderEvents();if(current)await loadEvent(current.event.event_id);else if(events.length)await loadEvent(events[0].event_id);}
 $("reload").onclick=()=>{if(typeof twReportReload==="function"&&twReportReload(activePage))return;if(activePage==="sync"&&role==="admin"){if(syncRegion==="JP"&&typeof jpCloudLoad==="function")jpCloudLoad(true);else if(syncRegion==="Intl"&&typeof autoLoad==="function")autoLoad();return;}if(typeof prReload==="function"&&prReload(activePage))return;if(activePage==="rankSync"&&typeof jpprRankLoadManageStatus==="function"){if(typeof jpRankCloudLoad==="function")jpRankCloudLoad();jpprRankLoadManageStatus();if(typeof jpprLoadQueue==="function")jpprLoadQueue();if(typeof jpprWcsLoadManage==="function")jpprWcsLoadManage();return;}if(activePage==="account"&&role==="admin"&&typeof capacityLoad==="function"){capacityLoad();return;}if(typeof intPageReload==="function"&&intPageReload(activePage))return;if(activePage==="eventDetail"&&eventDetailTarget){openEventDetail(eventDetailTarget);return;}if(activePage==="rules"&&typeof ruleRefresh==="function"){ruleRefresh();return;}if(typeof researchReload==="function"&&researchReload(activePage))return;guarded(refresh);};$("more").onclick=()=>guarded(async()=>{const d=await edge("events",{offset:events.length});const ids=new Set(events.map(e=>e.event_id));events.push(...d.events.filter(e=>!ids.has(e.event_id)));hasMore=d.events.length===100;renderEvents();});$("filter").oninput=renderEvents;$("filterType").onchange=renderEvents;$("filterEnv").onchange=renderEvents;
-async function loadEvent(id){
+async function loadEvent(id,markVisit=false){
  const ticket=++eventLoadTicket,epoch=sessionEpoch;const valid=()=>ticket===eventLoadTicket&&epoch===sessionEpoch&&!!credential;
  const data=await edge("event",{event_id:id});if(!valid())return false;
  if(!data?.event||Number(data.event.event_id)!==Number(id)||!Array.isArray(data.results)||!Array.isArray(data.decks))throw Error("賽事資料格式異常");
@@ -117,22 +117,22 @@ async function loadEvent(id){
  $("eventMappingStatus").textContent="繁中對照載入中…";
  renderDetail();renderAnalysisEvents();
  loadEventDeckLabels(data).catch(()=>{});
- if(activePage==="eventDetail"&&Number(eventDetailTarget?.event_id)===Number(id)){$("eventDetailStatus").textContent="已載入 "+data.results.length+" 筆排名｜"+data.decks.length+" 副完整牌組";$("eventDetailRetry").hidden=true;if(typeof visitMark==="function")visitMark("JP",id);}
+ if(activePage==="eventDetail"&&Number(eventDetailTarget?.event_id)===Number(id)){$("eventDetailStatus").textContent="已載入 "+data.results.length+" 筆排名｜"+data.decks.length+" 副完整牌組";$("eventDetailRetry").hidden=true;if(typeof visitDetail==="function")visitDetail("JP",id,"",markVisit);}
  await loadCatalogMapping();
  if(!valid()||current!==data)return false;
  coverage();if($("deckSearch").value.trim())renderDecks();renderStats();
  if($("modal").open&&activeDeck&&!activeDeck.mapping&&data.decks.some(d=>d.deck_code===activeDeck.r.deck_code))openDeck(activeDeck.r,activeDeck.d);
  return true;
 }
-function openEventDetail(e){
+function openEventDetail(e,markVisit=false){
  if(!credential||!Number.isSafeInteger(Number(e?.event_id))||Number(e.event_id)<=0)return;
  if(activePage==="jp")eventListScroll=window.scrollY;
- eventDetailTarget=e;current=null;resetEventStats();eventMappingTicket++;catalogById.clear();catalogByName.clear();manualNames.clear();
+ if(typeof visitDetailClear==="function")visitDetailClear();eventDetailTarget=e;current=null;resetEventStats();eventMappingTicket++;catalogById.clear();catalogByName.clear();manualNames.clear();
  $("detail").hidden=true;$("decks").replaceChildren();$("deckSearch").value="";$("eventMappingStatus").textContent="";
  $("eventDetailRetry").hidden=true;$("eventDetailStatus").textContent="正在讀取："+(typeof browserEventTitle==="function"?browserEventTitle(e):e.title||"賽事")+"…";
  showPage("eventDetail");
  const epoch=sessionEpoch;
- return loadEvent(Number(e.event_id)).catch(err=>{if(epoch===sessionEpoch&&activePage==="eventDetail"&&eventDetailTarget===e){$("eventDetailStatus").textContent="賽事讀取失敗："+err.message;$("eventDetailRetry").hidden=false;}});
+ return loadEvent(Number(e.event_id),markVisit).catch(err=>{if(epoch===sessionEpoch&&activePage==="eventDetail"&&eventDetailTarget===e){$("eventDetailStatus").textContent="賽事讀取失敗："+err.message;$("eventDetailRetry").hidden=false;}});
 }
 $("eventDetailBack").onclick=()=>navBackTo(s=>s.page!=="eventDetail",()=>{showPage("jp");window.scrollTo({top:eventListScroll,behavior:"auto"});});
 $("eventDetailRetry").onclick=()=>{if(eventDetailTarget)openEventDetail(eventDetailTarget);};
@@ -921,7 +921,7 @@ function renderSafetyQuota(prefix,d,legacy){
  note.textContent="安全上限 "+(legacy.limit/1000)+" 秒／"+legacy.cap+" 次；"+(daily?"台灣時間每日 08:00 切換週期，跨日請求保守計入；不依官方分析回報清除紀錄。":"舊版 Worker 仍使用滾動 24 小時，尚未切換每日週期。");
 }
 
-const SITE_RELEASE="6.9.0",SITE_BUILD="20261231-my-deck-compare";
+const SITE_RELEASE="6.9.1",SITE_BUILD="20270101-visit-intent";
 let releaseCheck=null,releaseCheckedAt=0,releaseNavigating=false;
 function releaseEntry(version=SITE_RELEASE,build=SITE_BUILD){
  return GOOGLE_REDIRECT+"index.html?v="+encodeURIComponent(version)+"&build="+encodeURIComponent(build);

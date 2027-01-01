@@ -6,6 +6,8 @@ const visitKey=(market,id,division="")=>market==="INT"?String(id)+":"+division:S
 const visitToken=(market,key)=>market+"|"+key;
 const visitValid=(market,key)=>typeof key==="string"&&visitMarkets.includes(market)&&(market==="INT"?/^[1-9]\d{0,15}:(JR|SR|MA)$/:/^[1-9]\d{0,15}$/).test(key);
 const visitHas=(market,key)=>visitSeen.has(visitToken(market,key));
+let visitDetailTarget=null;
+const visitDetailPages={JP:"eventDetail",TW:"twDetail",INT:"internationalDetail"};
 const visitOnly=market=>!!visitUser&&visitReady&&visitHide[market];
 function visitCurrent(epoch,user){return epoch===visitEpoch&&user===visitUser&&user===analysisUserId&&canResearch();}
 async function visitCall(action,payload,epoch,user){
@@ -14,7 +16,7 @@ async function visitCall(action,payload,epoch,user){
  const data=await r.json();if(!r.ok)throw Error(data.error||"同步失敗");return data;
 }
 function visitAccountLoad(user){
- visitEpoch++;visitUser=canResearch()&&user?user:null;visitReady=false;visitBusy=false;visitError="";visitLast=0;visitSeen=new Set();visitPending=new Map();visitHide={JP:false,INT:false,TW:false};
+ visitDetailTarget=null;visitEpoch++;visitUser=canResearch()&&user?user:null;visitReady=false;visitBusy=false;visitError="";visitLast=0;visitSeen=new Set();visitPending=new Map();visitHide={JP:false,INT:false,TW:false};
  for(const m of visitMarkets){$("visitBar"+m).hidden=!visitUser;$("visitOnly"+m).checked=false;}
  visitRefresh();if(visitUser)visitSync(true);
 }
@@ -55,6 +57,7 @@ function visitRefreshList(m){
  if(cards.length&&cards.every(c=>c.hidden))root.append(elem("p","目前篩選的賽事都已瀏覽。取消「只顯示未瀏覽」可重新查看。","muted browser-empty event-visit-empty"));
 }
 function visitRefresh(){
+ visitDetailPaint();
  if(activePage==="jp")visitRefreshList("JP");
  else if(activePage==="tw")visitRefreshList("TW");
  else if(activePage==="international"&&typeof intListCards==="function")intListCards();
@@ -68,11 +71,11 @@ async function visitSync(force=false){
    const data=await visitCall("list",{},epoch,user);if(!visitCurrent(epoch,user))return;
    if(!Array.isArray(data.rows))throw Error("資料格式異常");
    visitSeen=new Set(data.rows.filter(r=>visitValid(r.market,r.key)).map(r=>visitToken(r.market,r.key)));
-   for(const k of visitPending.keys())visitSeen.add(k);visitReady=true;visitLast=Date.now();
+   for(const [k,p] of visitPending)p.action==="unmark"?visitSeen.delete(k):visitSeen.add(k);visitReady=true;visitLast=Date.now();
   }
   while(visitPending.size&&visitCurrent(epoch,user)){
-   const [token,p]=visitPending.entries().next().value;const data=await visitCall("mark",p,epoch,user);if(!visitCurrent(epoch,user))return;
-   if(data.saved!==true)throw Error("儲存未完成");visitSeen.add(token);visitPending.delete(token);
+   const [token,p]=visitPending.entries().next().value;const data=await visitCall(p.action,{market:p.market,key:p.key},epoch,user);if(!visitCurrent(epoch,user))return;
+   if(data.saved!==true)throw Error("儲存未完成");if(visitPending.get(token)===p){if(p.action==="unmark")visitSeen.delete(token);else visitSeen.add(token);visitPending.delete(token);}
   }
  }catch(e){if(visitCurrent(epoch,user))visitError=e.message||"請重新同步";}
  finally{if(visitCurrent(epoch,user)){visitBusy=false;visitRefresh();}}
@@ -80,16 +83,43 @@ async function visitSync(force=false){
 function visitMark(market,id,division=""){
  if(!visitUser||!visitCurrent(visitEpoch,visitUser))return;const key=visitKey(market,id,division),token=visitToken(market,key);
  if(!visitValid(market,key)||visitSeen.has(token)){if(visitPending.has(token))visitSync();return;}
- visitSeen.add(token);visitPending.set(token,{market,key});visitSync();
+ visitSeen.add(token);visitPending.set(token,{market,key,action:"mark"});visitSync();visitDetailPaint();
 }
 async function visitResetRegion(market){
  if(!visitUser||!visitReady||visitBusy||!confirm("清除你在"+visitNames[market]+"的全部瀏覽標記？不會刪除賽事或牌組。"))return;
  const epoch=visitEpoch,user=visitUser,discarded=[...visitPending.keys()].filter(k=>k.startsWith(market+"|"));visitBusy=true;visitError="";visitRefresh();
- try{const data=await visitCall("reset",{market,confirm:true},epoch,user);if(!visitCurrent(epoch,user))return;if(data.saved!==true)throw Error("清除未完成");for(const k of discarded)visitPending.delete(k);visitSeen=new Set([...visitSeen].filter(k=>!k.startsWith(market+"|")));for(const k of visitPending.keys())visitSeen.add(k);visitHide[market]=false;visitLast=0;}
+ try{const data=await visitCall("reset",{market,confirm:true},epoch,user);if(!visitCurrent(epoch,user))return;if(data.saved!==true)throw Error("清除未完成");for(const k of discarded)visitPending.delete(k);visitSeen=new Set([...visitSeen].filter(k=>!k.startsWith(market+"|")));for(const [k,p] of visitPending)p.action==="unmark"?visitSeen.delete(k):visitSeen.add(k);visitHide[market]=false;visitLast=0;}
  catch(e){if(visitCurrent(epoch,user))visitError=e.message;}
  finally{if(visitCurrent(epoch,user)){visitBusy=false;visitRefresh();if(visitPending.size)visitSync();}}
 }
-function visitOnPage(page){if(!visitUser&&analysisUserId&&canResearch())visitAccountLoad(analysisUserId);if(!visitUser)return;if(["jp","tw","international"].includes(page)){visitRefresh();visitSync();}}
+function visitOnPage(page){if(visitDetailTarget&&visitDetailPages[visitDetailTarget.market]!==page)visitDetailClear();if(!visitUser&&analysisUserId&&canResearch())visitAccountLoad(analysisUserId);if(!visitUser)return;if(["jp","tw","international"].includes(page)){visitRefresh();visitSync();}}
+
+function visitDetailPaint(){
+ const b=$("visitUnread"),s=$("visitDetailState"),t=visitDetailTarget;
+ const visible=!!(visitUser&&visitReady&&t&&activePage===visitDetailPages[t.market]);
+ b.hidden=s.hidden=!visible;
+ if(!visible)return;
+ const token=visitToken(t.market,t.key),seen=visitHas(t.market,t.key);
+ b.disabled=!seen||visitBusy;
+ s.textContent=visitError?"瀏覽紀錄同步失敗："+visitError:visitPending.has(token)?"瀏覽紀錄同步中…":seen?"已瀏覽":"未瀏覽";
+}
+function visitDetailClear(market){
+ if(!market||visitDetailTarget?.market===market){visitDetailTarget=null;visitDetailPaint();}
+}
+function visitDetail(market,id,division="",mark=false){
+ if(!visitUser||activePage!==visitDetailPages[market])return;
+ const key=visitKey(market,id,division);if(!visitValid(market,key))return;
+ visitDetailTarget={market,key};
+ if(mark)visitMark(market,id,division);
+ visitDetailPaint();
+}
+function visitUnmark(market,key){
+ if(!visitUser||!visitCurrent(visitEpoch,visitUser)||!visitValid(market,key))return;
+ const token=visitToken(market,key);
+ visitSeen.delete(token);visitPending.set(token,{market,key,action:"unmark"});visitRefresh();visitSync();
+}
+$("visitUnread").onclick=()=>{const t=visitDetailTarget;if(t&&activePage===visitDetailPages[t.market])visitUnmark(t.market,t.key);};
+
 for(const m of visitMarkets){
  $("visitOnly"+m).onchange=()=>{visitHide[m]=$("visitOnly"+m).checked;if(m==="INT"&&typeof intListPage!=="undefined")intListPage=0;visitRefresh();};
  $("visitReset"+m).onclick=()=>visitResetRegion(m);

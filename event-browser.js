@@ -36,7 +36,7 @@ function browserEventCard(e){
  card.append(eventDateHeader(eventDateInfo(e.event_date),browserType(e.event_type)),head,elem("strong",browserCompactEventTitle(e),"browser-event-title"));
  const shop=browserShop(e.shop_name);if(shop)card.append(elem("span",shop,"browser-shop"));if(shop&&shop!==e.shop_name)card.append(elem("span",e.shop_name,"browser-original"));
  const foot=eventSetTheme(elem("div",undefined,"browser-foot event-theme-foot"),browserEnv(e));foot.append(elem("span",browserEnvName(e),"browser-env"),elem("span",stateLabel(e.sync_state),e.sync_state==="complete"?"browser-complete":"browser-partial"));card.append(foot);
- if(typeof visitDecorate==="function")visitDecorate(card,"JP",e.event_id);card.onclick=()=>openEventDetail(e);return card;
+ if(typeof visitDecorate==="function")visitDecorate(card,"JP",e.event_id);card.onclick=()=>openEventDetail(e,true);return card;
 }
 function browserEventList(){
  const q=$("filter").value.trim().toLowerCase(),type=$("filterType").value,division=$("filterDivision").value,env=$("filterEnv").value;
