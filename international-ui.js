@@ -74,7 +74,7 @@ intBrowseOpen=function(x,main){intOpenGroup(x,main);};
 intBrowseClose=function(){if(!intBusy)intShowDetail("groups",false);};
 intRender=function(){intBaseRender();if(activePage==="internationalDetail"){intShowDetail(intQueuedMode==="sub"?"groups":intQueuedMode,false);}else if(activePage==="internationalAnalysis"){intSetTab("Meta");intMeta();}else if(activePage==="international")$("intResult").hidden=true;};
 const intOldLoad=intLoad;
-intLoad=async function(refresh=false){if(intBusy)return;if(activePage==="internationalDetail")intQueuedMode=intDetailMode==="sub"?"groups":intDetailMode;await intOldLoad(refresh);if(activePage==="internationalDetail"&&intData&&!intBusy)intShowDetail(intDetailMode);};
+intLoad=async function(refresh=false,markVisit=false){if(intBusy)return;if(activePage==="internationalDetail")intQueuedMode=intDetailMode==="sub"?"groups":intDetailMode;await intOldLoad(refresh,markVisit);if(activePage==="internationalDetail"&&intData&&!intBusy)intShowDetail(intDetailMode);};
 const intOldMeta=intMeta;
 intMeta=function(){intOldMeta();if(!intData)return;const main=$("intGroup").value==="main",rows=igroups(intData.decks,main),sort=$("intSort").value,k=x=>sort==="win"?(iwin(x)??-1):sort==="day2"?(x.players?x.day2s/x.players:-1):x.players;rows.sort((a,b)=>k(b)-k(a)||b.players-a.players);
  const known=x=>x.id&&String(x.id)!=="other"&&x.name&&!/^other$|^unknown$/i.test(x.name),max=Math.max(0,...rows.filter(known).map(x=>x.players));
