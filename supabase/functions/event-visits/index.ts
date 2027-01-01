@@ -19,9 +19,16 @@ Deno.serve(async req=>{
   if(Number(req.headers.get("content-length")||0)>2048)return reply({error:"內容過大"},413);
   const raw=await req.text();if(raw.length>2048)return reply({error:"內容過大"},413);
   let p;try{p=JSON.parse(raw);}catch{return reply({error:"格式錯誤"},400);}
-  if(!p||!["list","mark","reset"].includes(p.action)||Object.hasOwn(p,"user_id")||Object.hasOwn(p,"p_user"))return reply({error:"操作無效"},400);
-  if(p.action!=="list"&&(!["JP","TW","INT"].includes(p.market)||p.action==="mark"&&!validKey(p.market,p.key)||p.action==="reset"&&p.confirm!==true))return reply({error:"請確認賽事或地區"},400);
+  if(!p||!["list","mark","unmark","reset"].includes(p.action)||Object.hasOwn(p,"user_id")||Object.hasOwn(p,"p_user"))return reply({error:"操作無效"},400);
+  if(p.action!=="list"&&(!["JP","TW","INT"].includes(p.market)||["mark","unmark"].includes(p.action)&&!validKey(p.market,p.key)||p.action==="reset"&&p.confirm!==true))return reply({error:"請確認賽事或地區"},400);
   if(await request("/rest/v1/rpc/analysis_api_rate_allow","POST",{p_user:u.id,p_scope:"jp-analysis",p_cost:1})!==true)return reply({error:"請稍後再同步"},429);
+  if(p.action==="unmark"){
+   // The verified account, market and exact event key are mandatory filters.
+   const q=new URLSearchParams({user_id:"eq."+u.id,market:"eq."+p.market,event_key:"eq."+p.key});
+   const r=await fetch(BASE+"/rest/v1/event_visit_v650?"+q.toString(),{method:"DELETE",headers:{apikey:KEY,Authorization:"Bearer "+KEY,Prefer:"return=minimal"},signal:AbortSignal.timeout(15000)});
+   if(!r.ok){await r.body?.cancel();throw Error("瀏覽紀錄清除失敗");}
+   return reply({saved:true});
+  }
   const result=await request("/rest/v1/rpc/event_visit_apply_v650","POST",{p_user:u.id,p_action:p.action,p_market:p.action==="list"?null:p.market,p_key:p.action==="mark"?p.key:null});
   return reply(result,result?.saved===false?409:200);
  }catch{return reply({error:"瀏覽紀錄暫時無法同步"},502);}

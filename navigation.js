@@ -136,7 +136,7 @@ function navDialogClosed(id){
 for(const id of ["modal","researchModal","crossUsageDialog","cardPreview","intDeckZoom"])$(id).addEventListener("close",()=>navDialogClosed(id));
 // Existing functions are still the source of authorization, requests and rendering.
 showPage=function(page,options){return navTransition(()=>navBaseShow(page,options));};
-openEventDetail=function(e){return navTransition(()=>navBaseEvent(e));};
+openEventDetail=function(e,markVisit=false){return navTransition(()=>navBaseEvent(e,markVisit));};
 tierOpenDetail=function(g){return navTransition(()=>{const result=navBaseTier(g);window.scrollTo({top:0,behavior:"auto"});return result;});};
 crossFromTier=function(key,filter){return navTransition(()=>navBaseCross(key,filter));};
 browserSwitch=function(mode){return navTransition(()=>navBaseBrowser(mode));};
@@ -151,7 +151,7 @@ async function navRestorePage(s){
  if(s.page==="twDetail"&&typeof twReportSetDetailTarget==="function")twReportSetDetailTarget(s.twEvent);
  if(s.page==="eventDetail"&&s.event?.target){
   const e=s.event;
-  if(e.current){eventLoadTicket++;eventMappingTicket++;eventDetailTarget=e.target;current=e.current;catalogById=new Map(e.byId);catalogByName=new Map(e.byName);manualNames=new Map(e.manual);$("deckSearch").value=e.search;navBaseShow(s.page,{restore:true});renderDetail();renderAnalysisEvents();$("eventDetailStatus").textContent="已載入 "+current.results.length+" 筆排名｜"+current.decks.length+" 副完整牌組";$("eventDetailRetry").hidden=true;$("eventMappingStatus").textContent="";if(current.deckLabelState==="loading")loadEventDeckLabels(current).catch(()=>{});}
+  if(e.current){eventLoadTicket++;eventMappingTicket++;eventDetailTarget=e.target;current=e.current;catalogById=new Map(e.byId);catalogByName=new Map(e.byName);manualNames=new Map(e.manual);$("deckSearch").value=e.search;navBaseShow(s.page,{restore:true});renderDetail();renderAnalysisEvents();if(typeof visitDetail==="function")visitDetail("JP",e.target.event_id);$("eventDetailStatus").textContent="已載入 "+current.results.length+" 筆排名｜"+current.decks.length+" 副完整牌組";$("eventDetailRetry").hidden=true;$("eventMappingStatus").textContent="";if(current.deckLabelState==="loading")loadEventDeckLabels(current).catch(()=>{});}
   else{await navBaseEvent(e.target);$("deckSearch").value=e.search;renderDecks();}
   return;
  }

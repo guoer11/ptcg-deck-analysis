@@ -48,10 +48,10 @@ function intListCards(){
 function intOpenEvent(id,mode="all"){if(intBusy||!canResearch())return;const x=intEvents.find(e=>String(e.id)===String(id));if(!x)return;intQueuedMode=mode;intDetailMode=mode;
  if(Number($("intSeason").value)!==Number(x.season)){$("intSeason").value=String(x.season);intOptions(id);}
  $("intEvent").value=String(id);if(intData&&(String(intData.id)!==String(id)||intData.division!==$("intDivision").value))intClear();
- showPage("internationalDetail");if(!intData)intLoad();else{intShowDetail(mode);}}
+ showPage("internationalDetail");if(!intData)intLoad(false,true);else{intShowDetail(mode);if(typeof visitDetail==="function")visitDetail("INT",intData.id,intData.division,true);}}
 function intShowDetail(mode="all",load=true){
  if(!intData||activePage!=="internationalDetail")return;
- if(typeof visitMark==="function"&&String(intData.id)===$("intEvent").value&&intData.division===$("intDivision").value)visitMark("INT",intData.id,intData.division);
+ if(typeof visitDetail==="function"&&String(intData.id)===$("intEvent").value&&intData.division===$("intDivision").value)visitDetail("INT",intData.id,intData.division);
  intDetailMode=mode;$("intResult").hidden=false;$("intTabs").hidden=true;$("intDetailTabs").hidden=false;
  for(const [id,key] of [["intDetailAll","all"],["intDetailGroups","groups"],["intDetailRank","rank"]])$(id).classList.toggle("active",mode===key||mode==="sub"&&key==="groups");
  $("intGroupGrid").hidden=mode!=="groups";$("intMetaPanel").hidden=true;$("intMatchPanel").hidden=true;
@@ -88,7 +88,7 @@ $("intListByEvent").onclick=()=>intListSwitch("event");$("intListByDeck").onclic
 function intListSwitch(mode){intListMode=mode;for(const [id,key] of [["intListByEvent","event"],["intListByDeck","deck"]])$(id).classList.toggle("active",mode===key);intListCards();}
 $("intEventPrev").onclick=()=>{intListPage--;intListCards();};$("intEventNext").onclick=()=>{intListPage++;intListCards();};
 $("intEventBack").onclick=()=>showPage("international");
-$("intDetailDivision").onchange=()=>{if(intBusy)return;$("intDivision").value=$("intDetailDivision").value;intClear();intLoad();};
+$("intDetailDivision").onchange=()=>{if(intBusy)return;$("intDivision").value=$("intDetailDivision").value;intClear();intLoad(false,true);};
 $("intDetailAll").onclick=()=>intShowDetail("all");$("intDetailGroups").onclick=()=>intShowDetail("groups");$("intDetailRank").onclick=()=>intShowDetail("rank");
 $("intToAnalysis").onclick=()=>{if(typeof iaMode!=="undefined")iaMode="single";showPage("internationalAnalysis");};
 $("intBrowseBack").onclick=()=>intBrowseClose();
